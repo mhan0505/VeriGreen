@@ -1,0 +1,104 @@
+{
+  "ok": true,
+  "baseUrl": "http://127.0.0.1:8080/",
+  "checks": [
+    "Pinned AAHK source package loads with three documents and no claims",
+    "DEV workspace exposes five pinned PDFs, 16 claims, 16 evidence rows and four links",
+    "DEV loader opens D005 at the source page with its 2023 wording",
+    "Pinned DEV replay loads four approved findings; R4 is UNVERIFIED/NEEDS_REVIEW and no alert is YES",
+    "A finding opens its cited claim in the source PDF at the evidence page",
+    "Replay 2024-09-01 returns only F-R4-B001 against the 2024-03-31 allocation claim",
+    "Replay 2023-01-15 returns an explicit empty findings result",
+    "A replay date without a pinned fixture leaves findings empty without a default status",
+    "D004 page 6 and D005 page 6 render their own cited allocation statements",
+    "Five documents, 16 claims and 16 evidence records restore from a clean IndexedDB state",
+    "Claim capture rejects an invalid quotation, then saves matching page evidence with bond scope",
+    "Document–bond applicability is a source-backed proposal, pending confirmation",
+    "Report retains exact PDF page, unknown publication date and pending review status",
+    "Human review history and captured claim survive a full reload",
+    "Record-pack restore returns the workspace and pinned PDF page after clearing IndexedDB",
+    "Evidence export includes history; analysis exports exclude human decisions and gate replay by publication date",
+    "Library, source reader and claim dialog fit a 390px mobile viewport",
+    "Extraction dialog shows page budget and estimate before starting; one page runs, records a full run snapshot and saves review-pending claims",
+    "Each extracted claim shows its extraction run, batch, model and prompt version",
+    "Identical page, model, prompt and rules replay from cache at zero cost without duplicating claims",
+    "Report is generated from selected findings, cites document and page, keeps unreviewed claims pending and exports with its prompt version",
+    "Report snapshot survives a reload and the report tab fits a 390px viewport",
+    "PDF.js extracts a real uploaded PDF and persists both page text and original PDF bytes across reload",
+    "Duplicate PDF copies and malformed uploads are rejected without replacing stored sources",
+    "First-run prompt appears in EN/VI/ZH-HK; the language choice persists across reload",
+    "Findings reason and next action localize correctly in EN, VI and ZH-HK",
+    "Interactive guide walks all six steps, locks Next until the highlighted control is used, and finishes",
+    "Quick guide reopens the tour from step 1 and can be skipped",
+    "Interactive guide stays inside a 390 px viewport without covering its control"
+  ],
+  "applicationErrors": [],
+  "expectedProviderErrors": [
+    {
+      "url": "http://127.0.0.1:8787/analyze",
+      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "url": "http://127.0.0.1:8787/analyze",
+      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "url": "http://127.0.0.1:8787/analyze",
+      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "url": "http://127.0.0.1:8787/analyze",
+      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "url": "http://127.0.0.1:8787/analyze",
+      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    }
+  ],
+  "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    }
+  ]
+}

@@ -1,0 +1,438 @@
+export const locales = { en: "English", vi: "Tiếng Việt", zh: "繁體中文（香港）" };
+export type Locale = keyof typeof locales;
+
+const rows = `Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
+Add bond|Thêm trái phiếu|新增債券
+Import PDF|Nhập PDF|匯入 PDF
+Watchlist|Danh sách theo dõi|監察清單
+All bonds|Tất cả trái phiếu|所有債券
+Your browser workspace|Không gian làm việc trên trình duyệt|瀏覽器工作區
+PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.|PDF và ghi chú rà soát được lưu trên thiết bị này. Hãy xuất gói bằng chứng để giữ bản sao hồ sơ.|PDF 和覆核備註儲存在此裝置。你可匯出證據包以備存紀錄。
+Export records|Xuất hồ sơ|匯出紀錄
+Import records (.json)|Nhập gói hồ sơ (.json)|匯入紀錄（.json）
+Load DEV sample (AAHK 2023)|Nạp gói DEV (AAHK 2023)|載入開發示範（AAHK 2023）
+Export analysis input|Xuất dữ liệu đầu vào phân tích|匯出分析輸入資料
+Disclosure monitoring|Theo dõi công bố thông tin|披露監察
+Document review|Rà soát tài liệu|文件覆核
+Documents below belong to this issuer. Applicability to this bond needs its own source evidence.|Các tài liệu bên dưới thuộc tổ chức phát hành này. Cần bằng chứng riêng để xác định tài liệu áp dụng cho trái phiếu này.|下列文件屬於此發行人。是否適用於此債券，須有獨立的來源證據。
+Restoring your workspace…|Đang khôi phục không gian làm việc…|正在還原工作區…
+Start with a source you can inspect.|Bắt đầu từ một tài liệu bạn có thể kiểm tra.|由可查閱的原始資料開始。
+The AAHK pilot includes a framework, second-party opinion and annual report. All three are pinned source PDFs. Claims and review decisions start empty.|Bộ thử AAHK gồm khung trái phiếu, ý kiến bên thứ hai và báo cáo thường niên. Cả ba PDF nguồn đã được lưu sẵn; chưa có nhận định hay quyết định rà soát.|AAHK 試用資料包括框架、第二方意見及年報，均為預先提供的原始 PDF，尚未建立陳述或覆核決定。
+Load AAHK pilot|Nạp bộ thử AAHK|載入 AAHK 試用資料
+Use my own documents|Dùng tài liệu của tôi|使用自己的文件
+Guided DEV pilot · publication dates UNKNOWN · excluded from historical replay until dated|Bộ thử DEV có hướng dẫn · chưa xác định ngày công bố · chỉ có thể phát lại sau khi bổ sung ngày|開發試用資料 · 公布日期不明 · 補上日期後才納入歷史重播
+Back to library|Về thư viện|返回文件庫
+Published|Ngày công bố|公布日期
+· Reporting period|· Kỳ báo cáo|· 報告期
+Edit metadata|Sửa thông tin tài liệu|編輯文件資料
+Open PDF|Mở PDF|開啟 PDF
+Original source|Nguồn gốc|原始來源
+pages ·|trang ·|頁 ·
+Source fingerprint & links|Dấu vân tay và liên kết tài liệu|來源指紋及連結
+Extraction runs on this document (|Lượt trích xuất từ tài liệu này (|此文件的擷取紀錄（
+No extraction runs recorded in this browser yet.|Chưa có lượt trích xuất nào được lưu trên trình duyệt này.|此瀏覽器尚無擷取紀錄。
+kept|được giữ lại|項獲保留
+run|lượt chạy|執行紀錄
+· prompt|· chỉ dẫn|· 提示詞
+Previous page|Trang trước|上一頁
+Page|Trang|頁碼
+PDF page|Trang PDF|PDF 頁碼
+Next page|Trang sau|下一頁
+Link bond|Liên kết trái phiếu|連結債券
+Extract with AI|Trích xuất bằng AI|以 AI 擷取
+Capture claim|Ghi nhận phát biểu|擷取陳述
+Select a passage before capturing a claim. Page text preserves source wording; use the PDF to check table layout and footnotes. Extract with AI opens a batch plan: choose pages, see the page budget and estimated cost before any call, and retry only failed pages. Every extracted claim is re-checked against the text and still needs review.|Chọn đoạn trích trước khi ghi nhận phát biểu. Văn bản giữ nguyên lời nguồn; dùng PDF để kiểm tra bảng và chú thích. Khi trích xuất bằng AI, chọn trang và xem ngân sách, chi phí dự kiến trước khi gửi yêu cầu; chỉ chạy lại các trang lỗi. Mỗi phát biểu trích xuất được đối chiếu với văn bản và vẫn cần rà soát.|擷取陳述前請先選取原文。頁面文字保留原文；表格及註腳請查閱 PDF。使用 AI 擷取時，先選取頁面並查看預算和估算費用，再發出請求；只需重試失敗頁面。擷取的陳述會與原文比對，仍須覆核。
+Workspace sections|Các mục làm việc|工作區分頁
+Search workspace|Tìm trong không gian làm việc|搜尋工作區
+Search documents or claims|Tìm tài liệu hoặc phát biểu|搜尋文件或陳述
+Replay as-of date (optional)|Ngày chốt phát lại (không bắt buộc)|重播截點日期（選填）
+Unknown publication dates are excluded from historical replay.|Phát lại lịch sử không gồm tài liệu chưa rõ ngày công bố.|未有公布日期的文件不納入歷史重播。
+Run analysis|Chạy phân tích|執行分析
+No analysis results yet. Findings appear only when the graph returns results.|Chưa có kết quả phân tích. Phát hiện chỉ hiển thị khi đồ thị trả kết quả.|尚無分析結果。只有圖譜傳回結果後才會顯示發現。
+No findings in this analysis result.|Không có finding trong kết quả phân tích này.|此分析結果沒有發現。
+Source:|Nguồn:|來源：
+Next action:|Bước tiếp theo:|下一步：
+Claims in finding|Phát biểu trong phát hiện|此項發現涉及的陳述
+Record a human decision for a claim in this finding.|Ghi lại quyết định rà soát cho một phát biểu trong phát hiện này.|為此項發現中的一項陳述記錄人工覆核決定。
+Claim to review|Phát biểu cần rà soát|待覆核陳述
+Review decision|Quyết định rà soát|覆核決定
+Supported by the cited evidence|Được bằng chứng trích dẫn hỗ trợ|所引證據支持
+Contradicted — comparable counter-evidence|Bị bác bỏ — có bằng chứng đối lập so sánh được|有矛盾 — 有可比較的反證
+Unverified — insufficient evidence|Chưa xác minh — chưa đủ bằng chứng|未核實 — 證據不足
+Outdated — explicit correction or replacement|Lỗi thời — đã được đính chính hoặc thay thế|已過時 — 有明確更正或替代
+Reason and source references|Lý do và nguồn tham chiếu|理由及來源引文
+Explain the evidence and any remaining uncertainty.|Giải thích bằng chứng và những điểm còn chưa chắc chắn.|說明證據及仍未確定之處。
+Record human review|Lưu quyết định rà soát|記錄人工覆核
+Source library ·|Thư viện nguồn ·|來源文件庫 ·
+documents|tài liệu|份文件
+No matching documents. Import a PDF or adjust your search.|Không có tài liệu phù hợp. Hãy nhập PDF hoặc điều chỉnh tìm kiếm.|找不到相符的文件。請匯入 PDF 或調整搜尋條件。
+Date unknown|Chưa rõ ngày|日期不明
+claims|phát biểu|項陳述
+Read document|Đọc tài liệu|查閱文件
+Manually captured claims with source evidence|Các phát biểu ghi nhận thủ công kèm bằng chứng nguồn|手動擷取並附來源證據的陳述
+Export report|Xuất báo cáo|匯出報告
+Open a source document and capture a claim with its exact passage and page.|Mở tài liệu nguồn và ghi nhận phát biểu kèm nguyên văn và số trang.|開啟原始文件，擷取陳述時附上原文及頁碼。
+Human review · decisions keep their reason and history|Rà soát thủ công · lưu lý do và lịch sử quyết định|人工覆核 · 保留決定理由及歷史
+Captured claims will appear here for review. No analysis findings have been generated.|Các phát biểu đã ghi nhận sẽ hiện ở đây để rà soát. Chưa tạo phát hiện phân tích nào.|已擷取的陳述會在此顯示以供覆核。尚未產生分析發現。
+For contradiction or replacement, record the comparable sources and their locations.|Nếu có mâu thuẫn hoặc thay thế, hãy ghi rõ các nguồn so sánh được và vị trí của chúng.|如有矛盾或替代，請記錄可比較的來源及所在位置。
+Explain what the evidence establishes and any remaining uncertainty.|Giải thích bằng chứng cho thấy điều gì và những điểm còn chưa chắc chắn.|說明證據能確立的內容及仍未確定之處。
+Generate report from selected findings|Tạo báo cáo từ các phát hiện đã chọn|從所選發現產生報告
+The model writes only from the selected claims and their source quotes. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A claim without human review stays pending and is never turned into a verification conclusion. This report is separate from automated graph analysis.|Mô hình chỉ dùng các phát biểu đã chọn và nguyên văn nguồn. Mỗi thông tin thực tế đều dẫn tài liệu và số trang, đồng thời phân biệt nội dung được báo cáo, cam kết, ước tính và ý kiến rà soát. Phát biểu chưa được rà soát vẫn ở trạng thái chờ. Báo cáo này tách riêng với phân tích đồ thị tự động.|模型只根據所選陳述及其原文撰寫。每項事實陳述均附文件及頁碼，並區分已披露事實、承諾、估算及覆核意見。尚未經人工覆核的陳述維持待覆核，不會視為核實結論。此報告與自動圖譜分析分開。
+Report title|Tiêu đề báo cáo|報告標題
+A label for the report only; the findings selected below are what is sent.|Tiêu đề chỉ để đặt tên báo cáo. Chỉ các phát hiện chọn bên dưới được gửi đi.|標題只用於標示報告。系統會傳送下方選取的發現。
+Findings ·|Phát hiện ·|分析發現 ·
+of|trên|／
+selected|đã chọn|已選
+Select all shown|Chọn tất cả mục đang hiển thị|全選顯示項目
+Clear selection|Bỏ chọn tất cả|清除選取
+No findings yet. Capture or extract claims first.|Chưa có phát hiện. Hãy ghi nhận hoặc trích xuất phát biểu trước.|尚無發現。請先擷取陳述。
+Generate report|Tạo báo cáo|產生報告
+Report prompt|Chỉ dẫn tạo báo cáo|報告提示詞
+· server model · snapshot saved with input hash and output time|· mô hình máy chủ · bản lưu kèm mã băm đầu vào và giờ tạo|· 伺服器模型 · 已儲存快照、輸入雜湊值及輸出時間
+Generated report|Báo cáo đã tạo|已產生的報告
+tokens · est. US$|token · ước tính US$|個詞元 · 估算 US$
+(not settled billing)|(chưa phải phí quyết toán)|（並非結算費用）
+Input hash|Mã băm đầu vào|輸入雜湊值
+Export Markdown|Xuất Markdown|匯出 Markdown
+Saved report snapshots|Các bản báo cáo đã lưu|已儲存的報告快照
+finding(s) · hash|phát hiện · mã băm|項發現 · 雜湊值
+Export|Xuất|匯出
+Claims stay unverified until reviewed — including claims proposed by the model, whose quotes are re-checked against the page. Automated analysis runs only when the graph service answers; an empty result is shown as empty. A publication date is required for historical replay.|Phát biểu vẫn chưa xác minh cho đến khi được rà soát, kể cả khi mô hình đề xuất và đoạn trích đã được đối chiếu. Phân tích tự động chỉ hiển thị kết quả do đồ thị trả về, kể cả kết quả rỗng. Phát lại lịch sử yêu cầu ngày công bố.|陳述在覆核前維持未核實，包括模型提出且已與頁面核對引文的陳述。自動分析只顯示圖譜服務傳回的結果，空白結果亦如實顯示。歷史重播需要公布日期。
+Model:|Mô hình:|模型：
+· rules|· quy tắc|· 規則
+· schema|· lược đồ|· 結構版本
+Checking the extraction service…|Đang kiểm tra dịch vụ trích xuất…|正在檢查擷取服務…
+No model key is configured on the server. Set SCNET_API_KEY (deploy) or .grok/scnet.local.json (local), then reopen this dialog.|Máy chủ chưa có khóa mô hình. Hãy cấu hình SCNET_API_KEY (triển khai) hoặc .grok/scnet.local.json (cục bộ), rồi mở lại hộp thoại.|伺服器尚未設定模型金鑰。請設定 SCNET_API_KEY（部署）或 .grok/scnet.local.json（本機），再開啟此視窗。
+Pages to extract ·|Trang cần trích xuất ·|待擷取頁面 ·
+Select all text pages|Chọn tất cả trang có văn bản|全選有文字的頁面
+Only page|Chỉ trang|只選第
+Clear|Xóa lựa chọn|清除
+Same page text, model, prompt and rules: no paid call needed|Văn bản trang, mô hình, chỉ dẫn và quy tắc không đổi: không cần yêu cầu tính phí|頁面文字、模型、提示詞及規則相同，無須付費呼叫
+Cached|Đã lưu đệm|已有快取
+Budget before running|Ngân sách trước khi chạy|執行前預算
+Checking cache…|Đang kiểm tra bộ nhớ đệm…|正在檢查快取…
+Pages to call|Số trang cần gửi|須發送的頁數
+Cache hits (no paid call)|Có trong bộ nhớ đệm (không tính phí gọi)|命中快取（無須付費呼叫）
+Characters to send|Số ký tự gửi đi|發送字元數
+Est. tokens in / out|Ước tính token vào / ra|估算輸入／輸出詞元
+Est. cost (USD)|Chi phí ước tính (USD)|估算費用（USD）
+Budget remaining (USD)|Ngân sách còn lại (USD)|剩餘預算（USD）
+Budget for this batch (USD)|Ngân sách cho lô này (USD)|此批次預算（USD）
+The run stops before any call that would exceed this budget.|Lượt chạy sẽ dừng trước khi gửi yêu cầu vượt ngân sách.|系統會在發出超出預算的請求前停止。
+Batch status:|Trạng thái lô:|批次狀態：
+Batch|Lô|批次
+Estimated spend so far: US$|Chi phí ước tính đến lúc này: US$|目前估算開支：US$
+page(s) pending in this batch.|trang đang chờ trong lô này.|頁仍待處理。
+Legal issuer name|Tên pháp lý của tổ chức phát hành|發行人法定名稱
+Issuer legal entity|Pháp nhân phát hành|發行法律實體
+Bond name|Tên trái phiếu|債券名稱
+Issue, currency, amount, maturity|Đợt phát hành, tiền tệ, giá trị, kỳ hạn|發行資料、貨幣、金額及到期日
+ISIN, if sourced|ISIN, nếu có nguồn|ISIN（如有來源）
+Identity source / items to confirm|Nguồn xác định danh tính / mục cần xác nhận|識別資料來源／待確認事項
+PDF file|Tệp PDF|PDF 檔案
+Issuer|Tổ chức phát hành|發行人
+Document title|Tiêu đề tài liệu|文件標題
+Uses the filename if left empty|Dùng tên tệp nếu để trống|留空則使用檔案名稱
+Document type|Loại tài liệu|文件類型
+Publisher|Đơn vị công bố|發布機構
+Original source URL|URL nguồn gốc|原始來源網址
+Publication date|Ngày công bố|公布日期
+Leave blank if unknown; not the assurance signing date.|Để trống nếu chưa biết; ngày ký đảm bảo không phải ngày công bố.|日期不明請留空；不可使用鑒證簽署日期代替。
+Reporting period|Kỳ báo cáo|報告期
+As stated in the source|Như trong tài liệu nguồn|按來源所載
+Claim|Phát biểu|陳述
+A single checkable statement, preserving estimated/reported wording|Một phát biểu có thể kiểm tra, giữ nguyên cách diễn đạt ước tính hoặc báo cáo|一項可查證的陳述，保留「估算」或「已披露」等原有用語
+Monitoring category|Nhóm theo dõi|監察類別
+Scope|Phạm vi|涵蓋範圍
+Claim basis|Cơ sở của phát biểu|陳述依據
+Scope description|Mô tả phạm vi|範圍說明
+Name the bond, portfolio or project covered|Nêu tên trái phiếu, danh mục hoặc dự án liên quan|列明所涵蓋的債券、投資組合或項目
+Event / effective date|Ngày sự kiện / ngày hiệu lực|事件／生效日期
+Optional metric fields|Thông tin chỉ số (không bắt buộc)|指標資料（選填）
+Metric name|Tên chỉ số|指標名稱
+Value as reported|Giá trị theo báo cáo|披露數值
+Unit / currency|Đơn vị / tiền tệ|單位／貨幣
+Relationship|Mối quan hệ|關係
+The quote must occur on this source page. Include the necessary table headings and units.|Đoạn trích phải nằm trên trang nguồn này. Hãy kèm tiêu đề bảng và đơn vị cần thiết.|引文須出現在此來源頁面，並包含所需的表格標題及單位。
+Only documents published on or before this day are included. UNKNOWN dates are excluded from replay. Human review decisions are never sent to analysis.|Chỉ gồm tài liệu công bố đến hết ngày này. Tài liệu chưa rõ ngày không được phát lại. Quyết định rà soát thủ công không được gửi đi phân tích.|只納入於該日或之前公布的文件。日期不明的文件不納入重播。人工覆核決定不會傳送至分析服務。
+A related bond does not turn project or portfolio figures into bond figures.|Liên kết trái phiếu không biến số liệu của dự án hay danh mục thành số liệu cấp trái phiếu.|即使有相關債券，項目或投資組合的數據也不會成為債券層面的數據。
+Not assigned|Chưa chọn|未指派
+Extraction ambiguity only — not a verification confidence|Chỉ mô tả điểm chưa rõ khi trích xuất, không phải mức tin cậy xác minh|只反映擷取歧義，並非核實信心
+Extraction uncertainty:|Điểm chưa rõ khi trích xuất:|擷取不確定性：
+Run|Lượt chạy|執行紀錄
+Describes source ambiguity only; it is not a verification confidence or review decision.|Chỉ mô tả điểm chưa rõ của nguồn, không thể hiện mức tin cậy hay quyết định rà soát.|只說明來源歧義，並非核實信心或覆核決定。
+Reconciliation — for human review (claim unchanged)|Đối chiếu để rà soát (giữ nguyên phát biểu)|對照結果供人工覆核（陳述不變）
+Review:|Rà soát:|覆核：
+Review history (|Lịch sử rà soát (|覆核歷史（
+Documents|Tài liệu|文件
+Evidence|Bằng chứng|證據
+Review queue|Hàng chờ rà soát|待覆核
+Findings|Phát hiện|分析發現
+Report|Báo cáo|報告
+Bond workspace|Không gian trái phiếu|債券工作區
+Evidence starts here.|Bắt đầu từ bằng chứng.|由證據開始。
+Collect source documents, capture what they say, and keep each review tied to its evidence.|Thu thập tài liệu nguồn, ghi nhận nội dung và liên kết mỗi quyết định rà soát với bằng chứng.|收集原始文件、擷取披露內容，並把每項覆核與證據連結。
+Finance|Tài chính|金融
+Use of proceeds|Sử dụng vốn thu được|募集資金用途
+Mixed|Hỗn hợp|混合
+Select all text pages|Chọn tất cả trang có văn bản|全選有文字的頁面
+Same page text, model, prompt and rules: no paid call needed|Văn bản trang, mô hình, chỉ dẫn và quy tắc không đổi: không cần yêu cầu tính phí|頁面文字、模型、提示詞及規則相同，無須付費呼叫
+image-only page|trang chỉ có ảnh|純圖像頁
+New bond|Trái phiếu mới|新債券
+Bond scope|Phạm vi trái phiếu|債券範圍
+Evidence|Bằng chứng|證據
+Estimated|Ước tính|估算
+Reported|Được báo cáo|已披露
+Commitment|Cam kết|承諾
+Project|Dự án|項目
+Portfolio|Danh mục|投資組合
+Issuer|Tổ chức phát hành|發行人
+Publication date UNKNOWN|Chưa rõ ngày công bố|公布日期不明
+Another page|Trang khác|其他頁面
+Reporting period|Kỳ báo cáo|報告期
+Supported|Được hỗ trợ|獲證據支持
+Contradicted|Bị bác bỏ|有矛盾
+Unverified|Chưa xác minh|未核實
+Outdated|Lỗi thời|已過時
+Translated|Đã dịch|已翻譯
+and|và|及
+or|hoặc|或
+Language|Ngôn ngữ|語言
+Quick guide|Hướng dẫn nhanh|快速指南
+Close dialog|Đóng hộp thoại|關閉視窗
+Green bond disclosure review|Rà soát công bố trái phiếu xanh|綠色債券披露覆核
+Loading AAHK documents…|Đang nạp tài liệu AAHK…|正在載入 AAHK 文件…
+Three pinned AAHK PDFs added. Publication dates and bond applicability await review.|Đã thêm ba PDF AAHK. Ngày công bố và phạm vi áp dụng cho trái phiếu còn chờ rà soát.|已加入三份 AAHK PDF。公布日期和債券適用性仍待覆核。
+Loading the AAHK DEV package…|Đang nạp gói DEV AAHK…|正在載入 AAHK 開發示範…
+Loaded the AAHK DEV sample: 5 documents, 16 claims.|Đã nạp gói DEV AAHK: 5 tài liệu, 16 phát biểu.|已載入 AAHK 開發示範：5 份文件、16 項陳述。
+The AAHK DEV sample is already loaded: 5 documents, 16 claims.|Gói DEV AAHK đã có sẵn: 5 tài liệu, 16 phát biểu.|AAHK 開發示範已載入：5 份文件、16 項陳述。
+Importing records…|Đang nhập gói hồ sơ…|正在匯入紀錄…
+Running graph analysis…|Đang phân tích đồ thị…|正在執行圖譜分析…
+graph service|dịch vụ đồ thị|圖譜服務
+approved file|tệp đã duyệt|已審閱的檔案
+ISIN not recorded|Chưa ghi ISIN|尚未記錄 ISIN
+not recorded|chưa ghi nhận|未記錄
+no model|không có mô hình|無模型
+No selectable text on this page. OCR is needed before capturing evidence.|Trang này không có văn bản để chọn. Cần OCR trước khi ghi nhận bằng chứng.|此頁無可選取文字。擷取證據前須先進行 OCR。
+Review pending|Chờ rà soát|待覆核
+no figure|không có số liệu|無數值
+Generating report…|Đang tạo báo cáo…|正在產生報告…
+unknown model|chưa rõ mô hình|模型不明
+Batch extraction plan|Kế hoạch trích xuất theo lô|批次擷取計劃
+Add a green bond|Thêm trái phiếu xanh|新增綠色債券
+Import a source PDF|Nhập PDF nguồn|匯入原始 PDF
+Capture a source-backed claim|Ghi nhận phát biểu kèm nguồn|擷取附來源的陳述
+Document metadata|Thông tin tài liệu|文件資料
+Propose a document–bond link|Đề xuất liên kết tài liệu với trái phiếu|建議文件與債券的連結
+Choose pages and review the page budget, cache hits and estimated cost before starting. No call is made on page load.|Chọn trang và xem ngân sách, dữ liệu đệm, chi phí dự kiến trước khi chạy. Mở hộp thoại không gửi yêu cầu.|開始前請選取頁面並查看預算、快取及估算費用。開啟視窗不會發出請求。
+Read and save the PDF in this browser. Up to 25 MB and 250 pages; text extraction does not run OCR.|Đọc và lưu PDF trong trình duyệt này. Tối đa 25 MB và 250 trang; không chạy OCR khi trích xuất văn bản.|在此瀏覽器讀取及儲存 PDF。上限為 25 MB 及 250 頁；擷取文字不會執行 OCR。
+Download a versioned input package for the analysis integration. Leave the date blank for document review.|Tải gói đầu vào có phiên bản để tích hợp phân tích. Để trống ngày nếu chỉ rà soát tài liệu.|下載附版本的分析輸入資料包。只覆核文件時可留空日期。
+Record only what the source establishes. Unknown fields can stay empty.|Chỉ ghi nội dung có căn cứ từ nguồn. Có thể để trống trường chưa rõ.|只記錄來源可確立的內容。未知欄位可留空。
+no text|không có văn bản|無文字
+Working…|Đang xử lý…|正在處理…
+Download input package|Tải gói đầu vào|下載輸入資料包
+Read and save PDF|Đọc và lưu PDF|讀取及儲存 PDF
+Save|Lưu|儲存
+Captured manually by an analyst|Do người phân tích ghi nhận thủ công|由分析員手動擷取
+AI-extracted|Trích xuất bằng AI|由 AI 擷取
+Manual|Thủ công|手動
+model unknown|chưa rõ mô hình|模型不明
+prompt unknown|chưa rõ chỉ dẫn|提示詞不明
+Period not recorded|Chưa ghi kỳ báo cáo|未記錄報告期
+Saving…|Đang lưu…|正在儲存…
+Saving review…|Đang lưu quyết định rà soát…|正在儲存覆核決定…
+Human review recorded. Earlier decisions remain in the history.|Đã lưu quyết định rà soát. Các quyết định trước vẫn có trong lịch sử.|已記錄人工覆核決定。過往決定仍保留於歷史紀錄。
+Bond added. Identity awaits source review.|Đã thêm trái phiếu. Thông tin định danh còn chờ đối chiếu nguồn.|已新增債券。識別資料仍待來源覆核。
+Evidence-backed claim saved. Human review pending.|Đã lưu phát biểu kèm bằng chứng. Đang chờ rà soát.|已儲存附證據的陳述，仍待人工覆核。
+Document metadata saved.|Đã lưu thông tin tài liệu.|已儲存文件資料。
+Document–bond link proposed with source evidence. Confirmation pending.|Đã đề xuất liên kết tài liệu với trái phiếu kèm bằng chứng. Đang chờ xác nhận.|已提出文件與債券的連結並附來源證據，仍待確認。
+Evidence pack exported with page text and review history. Original uploaded PDF bytes remain on this device.|Đã xuất gói bằng chứng gồm văn bản các trang và lịch sử rà soát. Tệp PDF gốc vẫn lưu trên thiết bị này.|已匯出含頁面文字及覆核歷史的證據包。上載的原始 PDF 仍儲存在此裝置。
+UNKNOWN|Chưa rõ|不明
+Quick guide|Hướng dẫn nhanh|快速指南
+First time using VeriGreen?|Bạn dùng VeriGreen lần đầu?|首次使用 VeriGreen？
+Follow a short guide to load the sample, replay a disclosure review and check the evidence.|Xem hướng dẫn ngắn để nạp dữ liệu mẫu, phát lại phân tích và kiểm tra bằng chứng.|透過簡短指南載入示範、重播披露分析，並核對來源證據。
+Yes, show me around|Có, xem hướng dẫn|是，查看指南
+No, go to workspace|Không, vào không gian làm việc|否，前往工作區
+Skip guide|Bỏ qua hướng dẫn|略過指南
+Back|Quay lại|上一步
+Next|Tiếp theo|下一步
+Finish guide|Hoàn tất hướng dẫn|完成指南
+Step|Bước|步驟
+Load the sample|Nạp dữ liệu mẫu|載入示範資料
+Choose Load DEV sample (AAHK 2023) in the sidebar. It includes five source documents and 16 claims for the AAHK 2023 green bond. For your own review, choose Add bond, then Import PDF.|Chọn Nạp gói DEV (AAHK 2023) ở thanh bên. Gói gồm 5 tài liệu nguồn và 16 phát biểu về trái phiếu xanh AAHK 2023. Nếu dùng tài liệu riêng, chọn Thêm trái phiếu rồi Nhập PDF.|在側欄選擇「載入開發示範（AAHK 2023）」。示範包括 AAHK 2023 綠色債券的 5 份原始文件和 16 項陳述。如要覆核自己的資料，請先選擇「新增債券」，再選擇「匯入 PDF」。
+Replay a disclosure review|Phát lại phân tích công bố|重播披露分析
+Open Findings, set the replay date to 2025-12-31, and choose Run analysis. Try 2024-09-01 or 2023-01-15 to see how the results change based on what had been published by then.|Mở mục Phát hiện, đặt ngày chốt là 2025-12-31 rồi chọn Chạy phân tích. Thử 2024-09-01 hoặc 2023-01-15 để xem kết quả thay đổi thế nào theo thông tin đã công bố đến từng ngày.|開啟「分析發現」，將重播截點日期設為 2025-12-31，再選擇「執行分析」。試用 2024-09-01 或 2023-01-15，看看截至各日期的已披露資料如何影響結果。
+Check the evidence|Kiểm tra bằng chứng|核對證據
+Open a claim ID or a quotation from a finding to jump to the cited PDF page. Check the original wording before recording a human review. Missing evidence alone does not establish greenwashing.|Chọn mã phát biểu hoặc đoạn trích trong một phát hiện để mở đúng trang PDF được dẫn. Kiểm tra nguyên văn trước khi lưu quyết định rà soát. Thiếu bằng chứng không đủ để kết luận tẩy xanh.|選擇分析發現中的陳述編號或引文，跳到所引的 PDF 頁面。記錄人工覆核前請先核對原文。單憑證據不足不能判定漂綠。
+Load the sample|Nạp dữ liệu mẫu|載入示範資料
+Choose Load DEV sample (AAHK 2023) in the sidebar. It includes five source documents and 16 claims for the AAHK 2023 green bond. For your own review, choose Add bond, then Import PDF.|Chọn Nạp gói DEV (AAHK 2023) ở thanh bên. Gói gồm 5 tài liệu nguồn và 16 phát biểu về trái phiếu xanh AAHK 2023. Nếu dùng tài liệu riêng, chọn Thêm trái phiếu rồi Nhập PDF.|在側欄選擇「載入開發示範（AAHK 2023）」。示範包括 AAHK 2023 綠色債券的 5 份原始文件和 16 項陳述。如要覆核自己的資料，請先選擇「新增債券」，再選擇「匯入 PDF」。
+Each selected page is sent as its own bounded request (API limits: max|Mỗi trang được gửi bằng một yêu cầu riêng có giới hạn (giới hạn API: tối đa|每個所選頁面都會以獨立且有上限的請求傳送（API 限制：最多
+pages per call,|trang mỗi lần gọi,|頁／次呼叫，
+characters per page,|ký tự mỗi trang,|字元／頁，
+total). Per-page calls keep failures isolated and let you retry only failed pages. Image-only pages are skipped. Bond-scoped claims are still dropped unless this document is linked to a bond.|tổng cộng). Gọi riêng từng trang giúp cô lập lỗi và chỉ chạy lại trang thất bại. Trang chỉ có hình ảnh sẽ bị bỏ qua. Phát biểu thuộc phạm vi trái phiếu sẽ bị loại nếu tài liệu chưa liên kết với trái phiếu.|總計）。逐頁呼叫可隔離失敗，只重試失敗頁面。純圖像頁會略過。文件尚未連結債券時，債券範圍的陳述仍會被剔除。
+Estimate only, using assumed price US$|Chỉ là ước tính, dựa trên đơn giá giả định US$|僅供估算，採用假設價格 US$
+/M input|/M token đầu vào|／百萬輸入詞元
+/M output tokens. Per-page usage is recorded as an estimated cost; settled billing comes from the provider invoice.|/M token đầu ra. Mức sử dụng theo trang được ghi là chi phí ước tính; hóa đơn quyết toán do nhà cung cấp phát hành.|／百萬輸出詞元。逐頁用量會記錄為估算費用；實際結算以服務提供者的帳單為準。
+VeriGreen|VeriGreen|VeriGreen
+Source library ·|Thư viện nguồn ·|來源文件庫 ·
+Publication date|Ngày công bố|公布日期
+Cannot restore browser workspace:|Không thể khôi phục không gian làm việc trên trình duyệt:|無法還原瀏覽器工作區：
+Something went wrong.|Đã xảy ra lỗi.|發生錯誤。
+No findings yet. Capture or extract claims first.|Chưa có phát hiện. Hãy ghi nhận hoặc trích xuất phát biểu trước.|尚無發現。請先擷取陳述。
+Documents below belong to this issuer. Applicability to this bond needs its own source evidence.|Các tài liệu bên dưới thuộc tổ chức phát hành này. Cần bằng chứng riêng để xác định tài liệu áp dụng cho trái phiếu này.|下列文件屬於此發行人。是否適用於此債券，須有獨立的來源證據。
+Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
+Disclosures|Công bố thông tin|披露資料
+Reason and source references|Lý do và nguồn tham chiếu|理由及來源引文
+Extraction run|Lượt trích xuất|擷取紀錄
+Evidence begins here.|Bắt đầu từ bằng chứng.|由證據開始。
+No selectable text on this page. OCR is needed before capturing evidence.|Trang này không có văn bản để chọn. Cần OCR trước khi ghi nhận bằng chứng.|此頁無可選取文字。擷取證據前須先進行 OCR。
+Capturing claim|Ghi nhận phát biểu|擷取陳述
+Search workspace|Tìm trong không gian làm việc|搜尋工作區
+Search documents or claims|Tìm tài liệu hoặc phát biểu|搜尋文件或陳述
+Documents|Tài liệu|文件
+Evidence|Bằng chứng|證據
+Review queue|Hàng chờ rà soát|待覆核
+Findings|Phát hiện|分析發現
+Report|Báo cáo|報告
+Open a source document and capture a claim with its exact passage and page.|Mở tài liệu nguồn và ghi nhận phát biểu kèm nguyên văn và số trang.|開啟原始文件，擷取陳述時附上原文及頁碼。
+Human review · decisions keep their reason and history|Rà soát thủ công · lưu lý do và lịch sử quyết định|人工覆核 · 保留決定理由及歷史
+Captured claims will appear here for review. No analysis findings have been generated.|Các phát biểu đã ghi nhận sẽ hiện ở đây để rà soát. Chưa tạo phát hiện phân tích nào.|已擷取的陳述會在此顯示以供覆核。尚未產生分析發現。
+For contradiction or replacement, record the comparable sources and their locations.|Nếu có mâu thuẫn hoặc thay thế, hãy ghi rõ các nguồn so sánh được và vị trí của chúng.|如有矛盾或替代，請記錄可比較的來源及所在位置。
+Explain what the evidence establishes and any remaining uncertainty.|Giải thích bằng chứng cho thấy điều gì và những điểm còn chưa chắc chắn.|說明證據能確立的內容及仍未確定之處。
+The model writes only from the selected claims and their source quotes. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A claim without human review stays pending and is never turned into a verification conclusion. This report is separate from automated graph analysis.|Mô hình chỉ dùng các phát biểu đã chọn và nguyên văn nguồn. Mỗi thông tin thực tế đều dẫn tài liệu và số trang, đồng thời phân biệt nội dung được báo cáo, cam kết, ước tính và ý kiến rà soát. Phát biểu chưa được rà soát vẫn ở trạng thái chờ. Báo cáo này tách riêng với phân tích đồ thị tự động.|模型只根據所選陳述及其原文撰寫。每項事實陳述均附文件及頁碼，並區分已披露事實、承諾、估算及覆核意見。尚未經人工覆核的陳述維持待覆核，不會視為核實結論。此報告與自動圖譜分析分開。
+Open a source document and capture a claim with its exact passage and page.|Mở tài liệu nguồn và ghi nhận phát biểu kèm nguyên văn và số trang.|開啟原始文件，擷取陳述時附上原文及頁碼。
+Supported|Được bằng chứng hỗ trợ|獲證據支持
+Contradicted|Bị bác bỏ|有矛盾
+Unverified|Chưa xác minh|未核實
+Outdated|Lỗi thời|已過時
+Budget stop|Đã dừng do ngân sách|因預算而停止
+Not run (stopped)|Chưa chạy (đã dừng)|未執行（已停止）
+Completed|Hoàn tất|已完成
+Partial|Một phần|部分完成
+Failed|Thất bại|失敗
+Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
+Analysis loaded from|Đã tải kết quả phân tích từ|已載入分析結果，來源：
+Imported|Đã nhập|已匯入
+review decisions.|quyết định rà soát.|項覆核決定。
+documents have metadata only and need the original PDF to verify.|tài liệu chỉ có metadata, cần PDF gốc để đối chiếu.|份文件只有中繼資料，須原始 PDF 核對。
+AnalysisResult.requestId does not match the current request.|AnalysisResult.requestId không khớp với request hiện tại.|AnalysisResult.requestId 與目前請求不符。
+No analysis result yet: the graph is not ready. The manual workflow still works.|Chưa có kết quả phân tích: đồ thị chưa sẵn sàng. Quy trình thủ công vẫn dùng được.|尚無分析結果：圖譜服務未就緒。仍可使用手動流程。
+Select a claim to review in this finding.|Chọn phát biểu cần rà soát trong phát hiện này.|請在此發現中選擇待覆核陳述。
+Every selected page is already finished or cached. Nothing was sent.|Mọi trang được chọn đã xong hoặc có trong bộ nhớ đệm. Không có yêu cầu nào được gửi.|所有已選頁面均已完成或已在快取中，未有發出請求。
+The batch failed. No claims were saved; check the message and retry the failed pages.|Lô trích xuất thất bại. Không có phát biểu nào được lưu; hãy xem thông báo và thử lại các trang lỗi.|批次擷取失敗。未儲存任何陳述；請查看訊息並重試失敗頁面。
+Extracting selected pages…|Đang trích xuất các trang đã chọn…|正在擷取所選頁面…
+Local storage is unavailable. Reload before editing to protect existing data.|Không thể dùng bộ nhớ trình duyệt. Hãy tải lại trước khi chỉnh sửa để bảo vệ dữ liệu hiện có.|瀏覽器儲存空間不可用。編輯前請重新載入以保護現有資料。
+Local storage is unavailable. Reload before restoring records.|Không thể dùng bộ nhớ trình duyệt. Hãy tải lại trước khi khôi phục hồ sơ.|瀏覽器儲存空間不可用。還原紀錄前請重新載入。
+Local storage is unavailable. Reload before generating a report.|Không thể dùng bộ nhớ trình duyệt. Hãy tải lại trước khi tạo báo cáo.|瀏覽器儲存空間不可用。產生報告前請重新載入。
+The extraction service is not available right now.|Dịch vụ trích xuất hiện không khả dụng.|擷取服務目前不可用。
+The extraction service is not configured or not reachable yet.|Dịch vụ trích xuất chưa được cấu hình hoặc chưa kết nối được.|擷取服務尚未設定或未能連接。
+Enter a budget of 0 or more US dollars.|Hãy nhập ngân sách từ 0 USD trở lên.|請輸入 0 美元或以上的預算。
+Choose a PDF to import.|Hãy chọn một PDF để nhập.|請選擇要匯入的 PDF。
+Select at least one finding to generate a report.|Hãy chọn ít nhất một phát hiện để tạo báo cáo.|請至少選擇一項發現以產生報告。
+This PDF is already in the library. A second copy is not an independent source.|PDF này đã có trong thư viện. Bản sao thứ hai không phải nguồn độc lập.|此 PDF 已在文件庫中。第二份副本並非獨立來源。
+The pinned pilot package could not be loaded.|Không tải được gói thử AAHK đã ghim.|無法載入已預先提供的 AAHK 試用資料。
+These pinned pilot documents are already in your library.|Các tài liệu thử AAHK này đã có trong thư viện.|這些預先提供的 AAHK 試用文件已在文件庫中。
+Pilot IDs conflict with records already in this workspace.|Mã của gói thử trùng với hồ sơ đã có trong không gian làm việc.|試用資料的編號與工作區現有紀錄衝突。
+The pinned AAHK DEV package could not be loaded.|Không tải được gói DEV AAHK đã ghim.|無法載入已預先提供的 AAHK 開發示範。
+The pinned legacy pilot could not be verified.|Không xác minh được gói thử AAHK cũ đã ghim.|無法驗證已預先提供的舊版 AAHK 試用資料。
+Local storage is unavailable. Reload before loading the DEV package.|Không thể dùng bộ nhớ trình duyệt. Hãy tải lại trước khi nạp gói DEV.|瀏覽器儲存空間不可用。載入開發示範前請重新載入。
+AAHK DEV record IDs already exist. Clear the duplicate pack before loading it again.|Mã hồ sơ DEV AAHK đã tồn tại. Hãy xóa gói trùng trước khi nạp lại.|AAHK 開發紀錄編號已存在。重新載入前請清除重複資料包。
+The report could not be generated.|Không thể tạo báo cáo.|無法產生報告。
+The generated report was rejected:|Báo cáo đã tạo bị từ chối:|產生的報告未通過檢查：`;
+
+const messages = new Map(rows.split("\n").map((row) => {
+  const [en, vi, zh] = row.split("|");
+  return [en, { vi, zh }] as const;
+}));
+
+const findingRows = `Trạng thái vốn của B001 cập nhật từ fully allocated or earmarked (tại 2023-03-31) sang fully allocated (tại 2025-03-31). Tổng phân bổ được báo cáo tại 2025-03-31 là 7,850 HK$ million. Đây là cập nhật trạng thái, không phải mâu thuẫn.|Tình trạng vốn của B001 được cập nhật từ fully allocated or earmarked (tại 2023-03-31) sang fully allocated (tại 2025-03-31). Tổng vốn phân bổ được báo cáo tại 2025-03-31 là 7.850 triệu HK$. Đây là cập nhật trạng thái, không phải mâu thuẫn.|B001 的資金狀況由 fully allocated or earmarked（截至 2023-03-31）更新為 fully allocated（截至 2025-03-31）。截至 2025-03-31 的已披露分配總額為 7,850 百萬港元。這是狀況更新，並非矛盾。
+Phân bổ cho T2 Concourse (riêng B001): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác.|Vốn phân bổ cho T2 Concourse (chỉ B001): 6.051 → 6.177 triệu HK$, tăng 126 triệu HK$ (+2,1%) từ 2024-03-31 đến 2025-03-31. Không cộng số liệu của đợt phát hành khác.|T2 Concourse（只限 B001）的已分配金額由 2024-03-31 至 2025-03-31 從 6,051 增至 6,177 百萬港元，增加 126 百萬港元（2.1%）。沒有合併其他批次的數據。
+Điện tiết kiệm ước tính giữ nguyên 45,000 MWh/year; CO₂e tránh được ước tính 17,500 → 17,100 tCO2e/year (-400, -2.3%) từ 2024-03-31 đến 2025-03-31. Các claim này chưa đủ khẳng định nguyên nhân duy nhất hay hiệu quả thực đo giảm.|Lượng điện tiết kiệm ước tính giữ nguyên ở mức 45.000 MWh/năm; lượng CO₂e tránh phát thải ước tính giảm từ 17.500 xuống 17.100 tCO₂e/năm (-400; -2,3%) từ 2024-03-31 đến 2025-03-31. Các phát biểu này chưa đủ để xác định nguyên nhân duy nhất hoặc kết luận hiệu quả thực tế đã giảm.|估算節省電量維持在每年 45,000 MWh；估算避免的 CO₂e 排放量由 2024-03-31 至 2025-03-31 從每年 17,500 降至 17,100 tCO2e（-400，-2.3%）。這些陳述不足以證明單一成因，亦不足以斷定實際成效下降。
+Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2025-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|Trong gói phát biểu hiện có, tỷ lệ vốn tài trợ mới/tái tài trợ được ghi nhận tại 2023-03-31 (51, 49), còn phát biểu về phân bổ của B001 được cập nhật đến 2025-03-31. Gói này không có phát biểu xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó không chứng minh báo cáo gốc thiếu thông tin.|在現有陳述資料包中，新融資／再融資比例只記錄於 2023-03-31（51、49），而 B001 的分配陳述更新至 2025-03-31。資料包沒有陳述確認 2025-03-31 期末比例；這並不證明原始報告沒有該資料。
+Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2024-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2024-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|Trong gói phát biểu hiện có, tỷ lệ vốn tài trợ mới/tái tài trợ được ghi nhận tại 2023-03-31 (51, 49), còn phát biểu về phân bổ của B001 được cập nhật đến 2024-03-31. Gói này không có phát biểu xác nhận tỷ lệ ở kỳ 2024-03-31; điều đó không chứng minh báo cáo gốc thiếu thông tin.|在現有陳述資料包中，新融資／再融資比例只記錄於 2023-03-31（51、49），而 B001 的分配陳述更新至 2024-03-31。資料包沒有陳述確認 2024-03-31 期末比例；這並不證明原始報告沒有該資料。
+Không phát cảnh báo mới; theo dõi kỳ báo cáo tiếp theo; tỷ lệ tài trợ/tái tài trợ cuối kỳ xem R4.|Không phát cảnh báo mới; tiếp tục theo dõi kỳ báo cáo tiếp theo. Xem R4 về tỷ lệ tài trợ/tái tài trợ cuối kỳ.|不發出新警示；繼續跟進下一報告期。期末新融資／再融資比例請參閱 R4。
+Không cần cảnh báo; theo dõi kỳ tiếp theo.|Không cần cảnh báo; tiếp tục theo dõi kỳ tiếp theo.|無須警示；繼續跟進下一期。
+Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành.|Không kết luận hiệu quả đo lường thực tế đã giảm; chờ số liệu thực đo hoặc giải trình từ tổ chức phát hành.|不應斷定實際成效下降；待取得實測數據或發行人解釋後再跟進。
+Giữ CHUA_DU/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Giữ trạng thái CHƯA ĐỦ/NEEDS_REVIEW; yêu cầu tổ chức phát hành cung cấp tỷ lệ cuối kỳ hoặc báo cáo cập nhật có bảng tính mới.|維持資料不足／NEEDS_REVIEW；向發行人索取期末比例，或補充附有更新表格的報告。`;
+
+const findingMessages = new Map(findingRows.split("\n").map((row) => {
+  const [en, vi, zh] = row.split("|");
+  return [en, { vi, zh }] as const;
+}));
+
+// The pinned DEV fixtures carry the rule engine's Vietnamese reason/nextAction
+// strings (the shared graph spec fixes that wording). The English locale must
+// still present English copy, so map the same keys to English as well.
+const findingEnglishRows = `Trạng thái vốn của B001 cập nhật từ fully allocated or earmarked (tại 2023-03-31) sang fully allocated (tại 2025-03-31). Tổng phân bổ được báo cáo tại 2025-03-31 là 7,850 HK$ million. Đây là cập nhật trạng thái, không phải mâu thuẫn.|The allocation status of B001 moved from fully allocated or earmarked (as of 2023-03-31) to fully allocated (as of 2025-03-31). Total proceeds reported as allocated at 2025-03-31 were HK$7,850 million. This is a status update, not a contradiction.
+Không phát cảnh báo mới; theo dõi kỳ báo cáo tiếp theo; tỷ lệ tài trợ/tái tài trợ cuối kỳ xem R4.|No new alert; monitor the next reporting period; see R4 for the latest financing/refinancing ratio.
+Phân bổ cho T2 Concourse (riêng B001): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác.|Allocation to T2 Concourse (2023 Green Bond only): HK$6,051m → HK$6,177m, up +126 (+2.1%) from 2024-03-31 to 2025-03-31. Do not add figures from other tranches.
+Không cần cảnh báo; theo dõi kỳ tiếp theo.|No alert needed; monitor the next period.
+Điện tiết kiệm ước tính giữ nguyên 45,000 MWh/year; CO₂e tránh được ước tính 17,500 → 17,100 tCO2e/year (-400, -2.3%) từ 2024-03-31 đến 2025-03-31. Các claim này chưa đủ khẳng định nguyên nhân duy nhất hay hiệu quả thực đo giảm.|Estimated annual energy savings are unchanged at 45,000 MWh/year; estimated avoided CO₂e is 17,500 → 17,100 tCO2e/year (-400, -2.3%) from 2024-03-31 to 2025-03-31. These claims do not establish a sole cause or measured performance improvement.
+Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành.|Do not conclude that measured performance improved; monitor when measured data or an issuer explanation is available.
+Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2025-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|In the current claim pack, the new financing/refinancing ratio is recorded at 2023-03-31 (51, 49), while B001 allocation claims are updated through 2025-03-31. The pack has no claim confirming the ratio for 2025-03-31; that does not prove the original report omitted it.
+Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2024-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2024-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|In the current claim pack, the new financing/refinancing ratio is recorded at 2023-03-31 (51, 49), while B001 allocation claims are updated through 2024-03-31. The pack has no claim confirming the ratio for 2024-03-31; that does not prove the original report omitted it.
+Giữ CHUA_DU/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Keep CHUA_DU/NEEDS_REVIEW; ask the issuer for the period-end ratio or add a report with a reconciliation table.`;
+
+const findingEnglish = new Map(findingEnglishRows.split("\n").map((row) => {
+  const [key, en] = row.split("|");
+  return [key, en] as const;
+}));
+
+export function translate(locale: Locale, text: string) {
+  return locale === "en" ? text : messages.get(text)?.[locale] ?? text;
+}
+
+const labelRows = `framework|khung trái phiếu|框架
+issuance terms|điều khoản phát hành|發行條款
+listing evidence|bằng chứng niêm yết|上市證據
+external review|ý kiến đánh giá độc lập|外部評估
+allocation report|báo cáo phân bổ vốn|資金分配報告
+impact report|báo cáo tác động|影響報告
+combined report|báo cáo kết hợp|綜合報告
+other|khác|其他
+bond|trái phiếu|債券
+programme|chương trình|計劃
+portfolio|danh mục|投資組合
+issuer|tổ chức phát hành|發行人
+project|dự án|項目
+unknown|chưa rõ|不明
+proceeds allocation|phân bổ vốn thu được|募集資金分配
+reporting evidence|bằng chứng báo cáo|報告證據
+commitment change inconsistency|điểm chưa nhất quán trong thay đổi cam kết|承諾變更不一致
+commitment|cam kết|承諾
+reported actual|số liệu thực tế được báo cáo|已披露實際數據
+estimate|ước tính|估算
+review opinion|ý kiến rà soát|覆核意見
+search observation|ghi nhận từ hoạt động tìm kiếm|搜尋觀察
+terms for|điều khoản áp dụng cho|適用條款
+framework applies to|khung áp dụng cho|框架適用於
+review covers|phạm vi rà soát|覆核涵蓋
+report covers|báo cáo đề cập|報告涵蓋
+confirmed|đã xác nhận|已確認
+needs review|cần rà soát|待覆核
+rejected|bị từ chối|已拒絕
+extraction ambiguous|trích xuất chưa rõ|擷取有歧義
+source incomplete|nguồn chưa đầy đủ|來源不完整
+scope ambiguous|phạm vi chưa rõ|範圍有歧義
+idle|chưa chạy|未執行
+running|đang chạy|執行中
+completed|hoàn tất|已完成
+partial|một phần|部分完成
+failed|thất bại|失敗
+stopped|đã dừng|已停止
+budget stop|đã dừng do ngân sách|因預算而停止
+not run (stopped)|chưa chạy (đã dừng)|未執行（已停止）`;
+
+const labels = new Map(labelRows.split("\n").map((row) => {
+  const [en, vi, zh] = row.split("|");
+  return [en, { vi, zh }] as const;
+}));
+
+export function translateLabel(locale: Locale, text: string) {
+  return locale === "en" ? text : labels.get(text.toLowerCase())?.[locale] ?? translate(locale, text);
+}
+
+export function translateFinding(locale: Locale, text: string) {
+  if (locale === "en") return findingEnglish.get(text) ?? text;
+  return findingMessages.get(text)?.[locale] ?? text;
+}

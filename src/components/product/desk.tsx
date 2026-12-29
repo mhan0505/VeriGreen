@@ -1,0 +1,3024 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { locales, translate, translateFinding, type Locale } from "./messages";
+import { QuickGuide } from "./quick-guide";
+import * as Tabs from "@radix-ui/react-tabs";
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ExternalLink,
+  FilePlus2,
+  FileText,
+  FolderOpen,
+  Leaf,
+  Link2,
+  LoaderCircle,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+import {
+  Badge,
+  Button,
+  Field,
+  Input,
+  Modal,
+  Panel,
+  Textarea,
+  inputClass,
+} from "@/components/ui/product";
+import {
+  SCHEMA_VERSION,
+  claimBases,
+  documentTypes,
+  eventTypes,
+  scopeLevels,
+  type Bond,
+  type Claim,
+  type AnalysisResult,
+  type ProductDocument,
+  type Workspace,
+} from "@/lib/product/contracts";
+import { fileProvider, httpProvider } from "@/lib/product/provider";
+import { parseRecordPack } from "@/lib/product/import";
+import {
+  createAnalysisRequest,
+  emptyWorkspace,
+  latestReview,
+  newId,
+  normalizeQuote,
+  renderReport,
+  validateWorkspace,
+} from "@/lib/product/workspace";
+import {
+  loadPdf,
+  hasMatchingPdf,
+  loadWorkspace,
+  replaceWorkspace,
+  saveWorkspace,
+  appendExtractionRun,
+  recordExtractionRun,
+  listExtractionRuns,
+  getCachedExtraction,
+  putCachedExtraction,
+  appendReport,
+  listReports,
+  type ExtractionRun,
+  type CachedExtraction,
+  type ReportRecord,
+} from "@/lib/product/storage";
+import { readPdf } from "@/lib/product/pdf";
+import {
+  EXTRACTION_MAX_CHARS,
+  EXTRACTION_MAX_PAGES,
+  EXTRACTION_PAGE_CHAR_LIMIT,
+  type ExtractedClaim,
+} from "@/lib/product/extraction";
+import {
+  DEFAULT_BUDGET_USD,
+  DEFAULT_EXTRACTION_MODEL,
+  EXTRACTION_PRICE_ASSUMPTION,
+  budgetAllows,
+  classifyExtractionFailure,
+  estimateBatch,
+  estimateCostUsd,
+  estimatePageTokens,
+  extractionCacheKey,
+  fitPagesToLimits,
+  sha256Hex,
+  type TokenUsage,
+} from "@/lib/product/pipeline";
+import {
+  workspaceReconciliation,
+  type ReconciliationIssue,
+} from "@/lib/product/reconcile";
+import {
+  REPORT_MAX_FINDINGS,
+  REPORT_PROMPT_VERSION,
+  basisLabel,
+  reportInputHash,
+  validateReportOutput,
+  type ReportFindingInput,
+} from "@/lib/product/report";
+
+type View = "documents" | "claims" | "reviews" | "findings" | "report";
+type DialogName = "bond" | "upload" | "claim" | "metadata" | "link" | "export" | "extract" | null;
+
+type PageStatus =
+  | "QUEUED"
+  | "RUNNING"
+  | "COMPLETED"
+  | "EMPTY"
+  | "CACHED"
+  | "FAILED"
+  | "STOPPED"
+  | "BUDGET_STOP";
+type PageState = {
+  status: PageStatus;
+  accepted: number;
+  rejected: number;
+  rejectedByCode: Record<string, number>;
+  message?: string;
+  runId?: string;
+  tokens?: TokenUsage;
+  costUsd?: number;
+  cached?: boolean;
+};
+type BatchStatus = "IDLE" | "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED" | "STOPPED";
+type ServerInfo = {
+  configured: boolean;
+  model: string;
+  promptVersion: string;
+  rulesVersion: string;
+  schemaVersion: string;
+};
+type ExtractResult = {
+  error?: string;
+  status?: number;
+  timedOut?: boolean;
+  model?: string;
+  ms?: number;
+  accepted?: ExtractedClaim[];
+  rejected?: { code?: string; reason: string }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+  promptVersion?: string;
+  rulesVersion?: string;
+  schemaVersion?: string;
+};
+
+const pageStatusLabel = (status: PageStatus) =>
+  status === "BUDGET_STOP"
+    ? "Budget stop"
+    : status === "STOPPED"
+      ? "Not run (stopped)"
+      : status.charAt(0) + status.slice(1).toLowerCase();
+const pretty = (value: string) => value.toLowerCase().replaceAll("_", " ");
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : "Something went wrong.";
+const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    return `{${Object.entries(value)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([key, item]) => `${JSON.stringify(key)}:${stableJson(item)}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function download(name: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const LocaleContext = createContext<Locale>("en");
+const languageKey = "verigreen.language";
+const guideKey = "verigreen.guide-seen";
+
+export function ProductDesk() {
+  const [locale, setLocale] = useState<Locale>("en");
+  const [guide, setGuide] = useState<"ask" | "steps" | null>(null);
+  const guideButton = useRef<HTMLButtonElement>(null);
+  const runsLoadRef = useRef(0);
+  const t = (text: string) => translate(locale, text);
+  const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
+  const [ready, setReady] = useState(false);
+  const [storageReady, setStorageReady] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [view, setView] = useState<View>("documents");
+  const [bondId, setBondId] = useState("all");
+  const [query, setQuery] = useState("");
+  const [docId, setDocId] = useState<string | null>(null);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [selection, setSelection] = useState("");
+  const [dialog, setDialog] = useState<DialogName>(null);
+  const [claimScope, setClaimScope] = useState<Claim["scope"]>("UNKNOWN");
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [runs, setRuns] = useState<ExtractionRun[]>([]);
+  const [extractPages, setExtractPages] = useState<number[]>([]);
+  const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
+  const [extractError, setExtractError] = useState("");
+  const [pageStates, setPageStates] = useState<Record<number, PageState>>({});
+  const [batchId, setBatchId] = useState<string | null>(null);
+  const [batchStatus, setBatchStatus] = useState<BatchStatus>("IDLE");
+  const [budgetInput, setBudgetInput] = useState(String(DEFAULT_BUDGET_USD));
+  const [cacheHits, setCacheHits] = useState<number[]>([]);
+  const [planning, setPlanning] = useState(false);
+  const [reportTitle, setReportTitle] = useState("Green bond disclosure review");
+  const [reportAsOf, setReportAsOf] = useState("");
+  const [reportSelection, setReportSelection] = useState<string[]>([]);
+  const [reportOutput, setReportOutput] = useState<{
+    markdown: string;
+    model: string;
+    promptVersion: string;
+    schemaVersion: string;
+    at: string;
+    inputHash: string;
+    tokens: TokenUsage;
+    estimatedCostUsd: number;
+  } | null>(null);
+  const [reportHistory, setReportHistory] = useState<ReportRecord[]>([]);
+  const [analysis, setAnalysis] = useState<{ result: AnalysisResult; source: string } | null>(null);
+  const [asOfDate, setAsOfDate] = useState("2025-12-31");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(languageKey);
+      if (saved === "en" || saved === "vi" || saved === "zh") setLocale(saved);
+      if (localStorage.getItem(guideKey) !== "1") setGuide("ask");
+    } catch {
+      setGuide("ask");
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale === "zh" ? "zh-HK" : locale;
+  }, [locale]);
+
+  function chooseLanguage(value: Locale) {
+    setLocale(value);
+    try { localStorage.setItem(languageKey, value); } catch { /* Session preference still works. */ }
+  }
+
+  function closeGuide() {
+    setGuide(null);
+    try { localStorage.setItem(guideKey, "1"); } catch { /* Closing still works for this visit. */ }
+    guideButton.current?.focus();
+  }
+
+  function changeGuideStep(step: number) {
+    // Keep the highlighted control mounted before QuickGuide measures it.
+    // The replay controls live inside Findings and the evidence records live
+    // inside Evidence, so those steps need to change the workspace view first.
+    if (step >= 1 && step <= 3) setView("findings");
+    if (step >= 4) setView("claims");
+  }
+
+  useEffect(() => {
+    let active = true;
+    loadWorkspace()
+      .then((saved) => {
+        if (!active) return;
+        if (saved) setWorkspace(saved);
+        setStorageReady(true);
+      })
+      .catch((reason) => {
+        if (active)
+          setError(
+            `Cannot restore browser workspace: ${messageOf(reason)}. Existing data has not been overwritten.`,
+          );
+      })
+      .finally(() => {
+        if (active) setReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeBond = workspace.bonds.find((bond) => bond.id === bondId);
+  const documents = useMemo(
+    () =>
+      workspace.documents.filter(
+        (doc) =>
+          (!activeBond || doc.issuerId === activeBond.issuerId) &&
+          `${doc.title} ${doc.publisher} ${doc.type}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [workspace.documents, activeBond, query],
+  );
+  const currentDoc = workspace.documents.find((doc) => doc.id === docId);
+  const currentPage = currentDoc?.pages.find((page) => page.number === pageNumber);
+  const claims = workspace.claims.filter(    (claim) =>
+      (!activeBond ||
+        (claim.issuerId === activeBond.issuerId &&
+          (!claim.bondId || claim.bondId === activeBond.id))) &&
+      `${claim.text} ${claim.scopeDescription}`.toLowerCase().includes(query.toLowerCase()),
+  );
+  const pending = claims.filter((claim) => !latestReview(workspace, claim));
+  const reconciliation = useMemo(() => workspaceReconciliation(workspace), [workspace]);
+  const budgetUsd = Number(budgetInput);
+  const budgetValid = Number.isFinite(budgetUsd) && budgetUsd >= 0;
+  const spentSoFar = Object.values(pageStates).reduce((sum, state) => sum + (state.costUsd ?? 0), 0);
+
+  useEffect(() => {
+    if (dialog !== "extract") return;
+    let active = true;
+    fetch("/api/extract")
+      .then(async (response) => {
+        if (!response.ok) throw new Error(t("The extraction service is not available right now."));
+        const info = (await response.json()) as ServerInfo;
+        if (active) setServerInfo(info);
+      })
+      .catch((reason) => {
+        if (active) {
+          setExtractError(messageOf(reason));
+          setPlanning(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [dialog]);
+
+  // Cache identity check before any paid call: same page text, model, prompt
+  // and rules means the page can be replayed from cache at no cost.
+  useEffect(() => {
+    if (dialog !== "extract" || !currentDoc || !serverInfo || batchStatus === "RUNNING") return;
+    let active = true;
+    setPlanning(true);
+    (async () => {
+      const hits: number[] = [];
+      for (const number of extractPages) {
+        const page = currentDoc.pages.find((row) => row.number === number);
+        if (!page?.text.trim()) continue;
+        const fitted = fitPagesToLimits([page]).pages[0].text;
+        const pageHash = await sha256Hex(fitted);
+        const key = extractionCacheKey({
+          pageHash,
+          model: serverInfo.model,
+          promptVersion: serverInfo.promptVersion,
+          rulesVersion: serverInfo.rulesVersion,
+          schemaVersion: serverInfo.schemaVersion,
+        });
+        if (await getCachedExtraction(key)) hits.push(number);
+      }
+      if (active) {
+        setCacheHits(hits);
+        setPlanning(false);
+      }
+    })().catch(() => {
+      if (active) {
+        setCacheHits([]);
+        setPlanning(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [dialog, currentDoc, serverInfo, extractPages, batchStatus]);
+
+  const extractPlan = useMemo(() => {
+    if (!currentDoc)
+      return {
+        selected: 0,
+        cachedCount: 0,
+        pending: [] as number[],
+        chars: 0,
+        estimate: estimateBatch([]),
+      };
+    const textPages = currentDoc.pages.filter((page) => page.text.trim());
+    const selected = extractPages.filter((number) =>
+      textPages.some((page) => page.number === number),
+    );
+    const pendingPages = selected.filter((number) => {
+      const status = pageStates[number]?.status;
+      return status !== "COMPLETED" && status !== "EMPTY" && status !== "CACHED";
+    });
+    const paidPages = pendingPages.filter((number) => !cacheHits.includes(number));
+    const charsPerPage = paidPages.map((number) => {
+      const page = textPages.find((row) => row.number === number)!;
+      return fitPagesToLimits([page]).pages[0].text.length;
+    });
+    return {
+      selected: selected.length,
+      cachedCount: pendingPages.length - paidPages.length,
+      pending: pendingPages,
+      chars: charsPerPage.reduce((sum, chars) => sum + chars, 0),
+      estimate: estimateBatch(charsPerPage),
+    };
+  }, [currentDoc, extractPages, pageStates, cacheHits]);
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl: string | null = null;
+    setPdfUrl(null);
+    if (!currentDoc) return;
+    if (currentDoc.pdfPath) {
+      setPdfUrl(currentDoc.pdfPath);
+      return;
+    }
+    loadPdf(currentDoc.id)
+      .then((blob) => {
+        if (active && blob) {
+          objectUrl = URL.createObjectURL(blob);
+          setPdfUrl(objectUrl);
+        }
+      })
+      .catch(() => {
+        if (active)
+          setError("Cannot open the stored PDF. The extracted page text is still available.");
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [currentDoc]);
+
+  const refreshRuns = async () => {
+    const loadId = ++runsLoadRef.current;
+    const documentId = currentDoc?.id;
+    if (!documentId) {
+      setRuns([]);
+      return;
+    }
+    try {
+      const rows = await listExtractionRuns(80);
+      if (loadId === runsLoadRef.current) {
+        setRuns(rows.filter((run) => run.documentId === documentId));
+      }
+    } catch {
+      if (loadId === runsLoadRef.current) setRuns([]);
+    }
+  };
+
+  async function persistRun(run: ExtractionRun) {
+    await appendExtractionRun(run);
+    if (currentDoc?.id === run.documentId) {
+      setRuns((previous) => [
+        run,
+        ...previous.filter((item) => item.runId !== run.runId),
+      ].slice(0, 80));
+    }
+  }
+
+  useEffect(() => {
+    void refreshRuns();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentDoc?.id]);
+
+  async function commit(
+    next: Workspace,
+    pdf?: { documentId: string; file: Blob },
+    invalidateAnalysis = true,
+  ) {
+    if (!storageReady)
+      throw new Error(t("Local storage is unavailable. Reload before editing to protect existing data."));
+    const checked = validateWorkspace(next);
+    await saveWorkspace(checked, pdf);
+    setWorkspace(checked);
+    if (invalidateAnalysis) setAnalysis(null);
+  }
+
+  async function perform(label: string, action: () => Promise<void>) {
+    setBusy(label);
+    setError("");
+    setNotice("");
+    try {
+      await action();
+    } catch (reason) {
+      setError(messageOf(reason));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function importPilot() {
+    await perform(t("Loading AAHK documents…"), async () => {
+      const response = await fetch("/pilot/workspace.json");
+      if (!response.ok) throw new Error(t("The pinned pilot package could not be loaded."));
+      const pilot = validateWorkspace(await response.json());
+      if (
+        workspace.documents.some((doc) =>
+          pilot.documents.some((item) => item.sha256 === doc.sha256),
+        )
+      )
+        throw new Error(t("These pinned pilot documents are already in your library."));
+      const allIds = [...workspace.issuers, ...workspace.bonds, ...workspace.documents].map(
+        (row) => row.id,
+      );
+      if (
+        [...pilot.issuers, ...pilot.bonds, ...pilot.documents].some((row) =>
+          allIds.includes(row.id),
+        )
+      )
+        throw new Error(t("Pilot IDs conflict with records already in this workspace."));
+      await commit({
+        ...workspace,
+        issuers: [...workspace.issuers, ...pilot.issuers],
+        bonds: [...workspace.bonds, ...pilot.bonds],
+        documents: [...workspace.documents, ...pilot.documents],
+      });
+      setNotice(
+        t("Three pinned AAHK PDFs added. Publication dates and bond applicability await review."),
+      );
+    });
+  }
+
+  async function importDevPack() {
+    await perform(t("Loading the AAHK DEV package…"), async () => {
+      const response = await fetch("/pilot/workspace.dev.json");
+      if (!response.ok) throw new Error(t("The pinned AAHK DEV package could not be loaded."));
+      const pack = validateWorkspace(await response.json());
+      const legacyResponse = await fetch("/pilot/workspace.json");
+      if (!legacyResponse.ok) throw new Error(t("The pinned legacy pilot could not be verified."));
+      const legacyPilot = validateWorkspace(await legacyResponse.json());
+      // Pinned PDFs are static release assets checked over HTTP by product QA.
+      // Do not preflight them with HEAD here: a preview server that re-compresses
+      // large PDFs turns each HEAD into a multi-second stall. The page text in
+      // the pack still lets the reviewer work if a PDF link later fails.
+      for (const doc of pack.documents) {
+        if (!doc.pdfPath) throw new Error(`Pinned PDF path is missing for ${doc.id}.`);
+      }
+      const currentRows = [
+        ...workspace.issuers,
+        ...workspace.bonds,
+        ...workspace.documents,
+        ...workspace.documentBondLinks,
+        ...workspace.claims,
+        ...workspace.evidence,
+        ...workspace.reviews,
+      ];
+      const incomingRows = [
+        ...pack.issuers,
+        ...pack.bonds,
+        ...pack.documents,
+        ...pack.documentBondLinks,
+        ...pack.claims,
+        ...pack.evidence,
+        ...pack.reviews,
+      ];
+      const matchesLegacyPilot = stableJson(workspace) === stableJson(legacyPilot);
+      if (matchesLegacyPilot) {
+        if (!storageReady)
+          throw new Error(t("Local storage is unavailable. Reload before loading the DEV package."));
+        await replaceWorkspace(pack);
+        setWorkspace(pack);
+        setAnalysis(null);
+        setBondId(pack.bonds[0]?.id ?? "all");
+        setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
+        return;
+      }
+      const matchesExistingDevPack = stableJson(workspace) === stableJson(pack);
+      if (matchesExistingDevPack) {
+        setBondId(pack.bonds[0]?.id ?? "all");
+        setNotice(t("The AAHK DEV sample is already loaded: 5 documents, 16 claims."));
+        return;
+      }
+      if (incomingRows.some((row) => currentRows.some((existing) => existing.id === row.id))) {
+        throw new Error(
+          t("AAHK DEV record IDs already exist. Clear the duplicate pack before loading it again."),
+        );
+      }
+      await commit({
+        schemaVersion: pack.schemaVersion,
+        issuers: [...workspace.issuers, ...pack.issuers],
+        bonds: [...workspace.bonds, ...pack.bonds],
+        documents: [...workspace.documents, ...pack.documents],
+        documentBondLinks: [...workspace.documentBondLinks, ...pack.documentBondLinks],
+        claims: [...workspace.claims, ...pack.claims],
+        evidence: [...workspace.evidence, ...pack.evidence],
+        reviews: [...workspace.reviews, ...pack.reviews],
+      });
+      setBondId(pack.bonds[0]?.id ?? "all");
+      setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
+    });
+  }
+
+  async function importRecords(file: File) {
+    await perform(t("Importing records…"), async () => {
+      const imported = parseRecordPack(await file.text());
+      let missingPdfs = 0;
+      const retainedPdfIds = new Set<string>();
+      for (const doc of imported.documents) {
+        if (doc.pdfPath) continue;
+        if (await hasMatchingPdf(doc.id, doc.sha256)) retainedPdfIds.add(doc.id);
+        else missingPdfs += 1;
+      }
+      if (!storageReady)
+        throw new Error(t("Local storage is unavailable. Reload before restoring records."));
+      await replaceWorkspace(imported, retainedPdfIds);
+      setWorkspace(imported);
+      setAnalysis(null);
+      setBondId("all");
+      setNotice(
+        `${t("Imported")} ${imported.documents.length} ${t("documents")}, ${imported.claims.length} ${t("claims")}, ${imported.reviews.length} ${t("review decisions.")}${missingPdfs ? ` ${missingPdfs} ${t("documents have metadata only and need the original PDF to verify.")}` : ""}`,
+      );
+    });
+  }
+
+  async function runAnalysis() {
+    await perform(t("Running graph analysis…"), async () => {
+      const request = createAnalysisRequest(workspace, asOfDate || null);
+      const base = import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787";
+      const replayFile =
+        !asOfDate || asOfDate === "2025-12-31"
+          ? "/pilot/analysis_result_dev.json"
+          : `/pilot/analysis_result_dev_${asOfDate}.json`;
+      let isPinnedDevReplay = false;
+      if (["2025-12-31", "2024-09-01", "2023-01-15"].includes(request.asOfDate ?? "")) {
+        try {
+          const pinnedResponse = await fetch("/pilot/workspace.dev.json");
+          if (pinnedResponse.ok) {
+            const pinnedWorkspace = validateWorkspace(await pinnedResponse.json());
+            const pinnedRequest = createAnalysisRequest(pinnedWorkspace, request.asOfDate);
+            isPinnedDevReplay = stableJson(request.workspace) === stableJson(pinnedRequest.workspace);
+          }
+        } catch {
+          // A missing or invalid local pack disables file replay but leaves HTTP analysis available.
+        }
+      }
+      if (isPinnedDevReplay) request.requestId = `run-dev-replay-${request.asOfDate}`;
+      const providers = [
+        httpProvider(base),
+        ...(isPinnedDevReplay ? [fileProvider(replayFile)] : []),
+      ];
+      let lastError: unknown;
+      for (const provider of providers) {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 3000);
+        try {
+          const providerRequest =
+            provider.name === "file" && isPinnedDevReplay
+              ? { ...request, requestId: `run-dev-replay-${request.asOfDate}` }
+              : request;
+          const result = await provider.analyze(providerRequest, controller.signal);
+          if (result.requestId !== providerRequest.requestId)
+            throw new Error(t("AnalysisResult.requestId does not match the current request."));
+          setAnalysis({ result, source: provider.name });
+          setView("findings");
+          setNotice(
+            `${t("Analysis loaded from")} ${t(provider.name === "http" ? "graph service" : "approved file")}.`,
+          );
+          return;
+        } catch (reason) {
+          lastError = reason;
+        } finally {
+          window.clearTimeout(timer);
+        }
+      }
+      setAnalysis(null);
+      throw new Error(
+        `${t("No analysis result yet: the graph is not ready. The manual workflow still works.")} ${messageOf(lastError)}`,
+      );
+    });
+  }
+
+  function openExtraction() {
+    if (!currentDoc || !currentPage) return;
+    setExtractPages([currentPage.number]);
+    setPageStates({});
+    setBatchId(null);
+    setBatchStatus("IDLE");
+    setExtractError("");
+    setServerInfo(null);
+    setCacheHits([]);
+    setPlanning(true);
+    setDialog("extract");
+  }
+
+  /**
+   * Batch extraction: each selected page is one bounded call through
+   * /api/extract (well within 6 pages / 6,000 chars per page / 20,000 total).
+   * The model only proposes; quotes are re-checked server-side, every claim
+   * lands in the review queue, and every page attempt is persisted as a run
+   * snapshot. Cache hits cost nothing; the run stops before exceeding the
+   * budget or on auth / rate-limit / timeout / missing-credit errors.
+   */
+  async function runExtractionBatch() {
+    if (!currentDoc || !storageReady) return;
+    const info = serverInfo;
+    if (!info) throw new Error(t("The extraction service is not configured or not reachable yet."));
+    if (!info.configured) throw new Error(t("No model key is configured on the server."));
+    if (!budgetValid) throw new Error(t("Enter a budget of 0 or more US dollars."));
+
+    const textPages = currentDoc.pages.filter((page) => page.text.trim());
+    const selected = extractPages.filter((number) =>
+      textPages.some((page) => page.number === number),
+    );
+    const pendingPages = selected.filter((number) => {
+      const status = pageStates[number]?.status;
+      return status !== "COMPLETED" && status !== "EMPTY" && status !== "CACHED";
+    });
+    if (!pendingPages.length) {
+      setNotice(t("Every selected page is already finished or cached. Nothing was sent."));
+      return;
+    }
+
+    const doc = currentDoc;
+    const id = batchId ?? newId("batch");
+    setBatchId(id);
+    setBatchStatus("RUNNING");
+    setExtractError("");
+
+    const links = workspace.documentBondLinks.filter(
+      (link) => link.documentId === doc.id && link.status !== "REJECTED",
+    );
+    const linked =
+      links.find((link) => link.status === "CONFIRMED") ??
+      links.find((link) => link.status === "NEEDS_REVIEW") ??
+      undefined;
+    const bond =
+      (linked && workspace.bonds.find((row) => row.id === linked.bondId)) ||
+      (bondId !== "all" &&
+        workspace.bonds.find((row) => row.id === bondId && row.issuerId === doc.issuerId)) ||
+      undefined;
+
+    const updatePage = (number: number, state: PageState) =>
+      setPageStates((previous) => ({ ...previous, [number]: state }));
+
+    let nextWorkspace = workspace;
+    let spent = 0;
+    let stopped = false;
+    let stopMessage = "";
+    let failedCount = 0;
+    let finishedCount = 0;
+    let stoppedRemaining = false;
+
+    const stopWith = (message: string) => {
+      stopped = true;
+      stopMessage = message;
+      setExtractError(message);
+    };
+
+    for (let index = 0; index < pendingPages.length; index += 1) {
+      const number = pendingPages[index];
+      const page = textPages.find((row) => row.number === number)!;
+      const fitted = fitPagesToLimits([page]);
+      const pageText = fitted.pages[0].text;
+      const pageHash = await sha256Hex(pageText);
+      const cacheKey = extractionCacheKey({
+        pageHash,
+        model: info.model,
+        promptVersion: info.promptVersion,
+        rulesVersion: info.rulesVersion,
+        schemaVersion: info.schemaVersion,
+      });
+
+      if (stopped || stoppedRemaining) {
+        updatePage(number, {
+          status: "STOPPED",
+          accepted: 0,
+          rejected: 0,
+          rejectedByCode: {},
+          message: stopMessage,
+        });
+        continue;
+      }
+
+      const estimate = estimatePageTokens(pageText.length);
+      const estimateUsd = estimateCostUsd(estimate);
+      if (!budgetAllows(budgetUsd, spent, estimateUsd)) {
+        const message = `Budget limit of US$${budgetUsd.toFixed(5)} would be exceeded by page ${number} (estimated US$${estimateUsd.toFixed(5)}; estimated spend so far US$${spent.toFixed(5)}). Raise the budget or deselect pages, then retry the unfinished pages.`;
+        updatePage(number, {
+          status: "BUDGET_STOP",
+          accepted: 0,
+          rejected: 0,
+          rejectedByCode: {},
+          message,
+        });
+        stopWith(message);
+        stoppedRemaining = true;
+        continue;
+      }
+
+      updatePage(number, {
+        status: "RUNNING",
+        accepted: 0,
+        rejected: 0,
+        rejectedByCode: {},
+      });
+
+      const existingKeys = new Set<string>();
+      const existingIds = new Map<string, string>();
+      for (const existing of nextWorkspace.claims) {
+        if (existing.documentId !== doc.id) continue;
+        for (const ref of existing.evidenceIds) {
+          const ev = nextWorkspace.evidence.find((row) => row.id === ref);
+          if (!ev) continue;
+          const key = `${ev.page}::${normalizeQuote(ev.quote)}::${existing.eventType}`;
+          existingKeys.add(key);
+          existingIds.set(key, existing.id);
+        }
+      }
+
+      // Cache hit: replay stored accepted claims without a paid call.
+      const cached = await getCachedExtraction(cacheKey);
+      if (cached) {
+        const runId = newId("run");
+        const at = new Date().toISOString();
+        const evidenceRows: Workspace["evidence"] = [];
+        const claimRows: Claim[] = [];
+        const claimIds: string[] = [];
+        for (const claim of cached.accepted) {
+          const key = `${claim.page}::${normalizeQuote(claim.quote)}::${claim.eventType}`;
+          const already = existingIds.get(key);
+          if (already) {
+            claimIds.push(already);
+            continue;
+          }
+          if (claim.scope === "BOND" && !bond) continue;
+          const evidenceId = newId("evidence");
+          const claimId = newId("claim");
+          evidenceRows.push({ id: evidenceId, documentId: doc.id, page: claim.page, quote: claim.quote });
+          claimRows.push({
+            id: claimId,
+            issuerId: doc.issuerId,
+            bondId: claim.scope === "BOND" && bond ? bond.id : null,
+            documentId: doc.id,
+            evidenceIds: [evidenceId],
+            text: claim.text,
+            eventType: claim.eventType,
+            scope: claim.scope,
+            scopeDescription: claim.scopeDescription,
+            basis: claim.basis,
+            eventDate: claim.eventDate,
+            reportingPeriod: claim.reportingPeriod || doc.reportingPeriod,
+            metricName: claim.metricName,
+            valueRaw: claim.valueRaw,
+            unit: claim.unit,
+            createdAt: at,
+            extractionMethod: "LLM",
+            extractionModel: cached.model,
+            extractionPromptVersion: cached.promptVersion,
+            extractionAt: at,
+            extractionTokens: cached.tokens,
+            extractionUncertainty: claim.uncertainty ?? null,
+            extractionRunId: runId,
+            extractionBatchId: id,
+          });
+          existingKeys.add(key);
+          existingIds.set(key, claimId);
+          claimIds.push(claimId);
+        }
+        if (claimRows.length) {
+          nextWorkspace = {
+            ...nextWorkspace,
+            claims: [...nextWorkspace.claims, ...claimRows],
+            evidence: [...nextWorkspace.evidence, ...evidenceRows],
+          };
+          await commit(nextWorkspace);
+        }
+        const run = recordExtractionRun({
+          runId,
+          documentId: doc.id,
+          documentTitle: doc.title,
+          page: number,
+          model: cached.model,
+          httpStatus: 200,
+          acceptedCount: cached.accepted.length,
+          rejectedByCode: cached.rejectedByCode,
+          tokens: { prompt: 0, completion: 0 },
+          ms: 0,
+          status: "CACHED",
+          batchId: id,
+          claimIds,
+          documentSha256: doc.sha256,
+          pageTextSha256: pageHash,
+          pageChars: pageText.length,
+          promptVersion: cached.promptVersion,
+          rulesVersion: cached.rulesVersion,
+          schemaVersion: cached.schemaVersion,
+          graphVersion: null,
+          estimatedCostUsd: 0,
+          cacheKey,
+        });
+        await persistRun(run);
+        const updatedCache: CachedExtraction = {
+          ...cached,
+          materializedClaimIds: Array.from(
+            new Set([...(cached.materializedClaimIds ?? []), ...claimRows.map((row) => row.id)]),
+          ),
+        };
+        await putCachedExtraction(updatedCache).catch(() => {});
+        updatePage(number, {
+          status: "CACHED",
+          accepted: cached.accepted.length,
+          rejected: cached.rejectedCount,
+          rejectedByCode: cached.rejectedByCode,
+          runId,
+          tokens: { prompt: 0, completion: 0 },
+          costUsd: 0,
+          cached: true,
+          message: "Replayed from cache; no paid call.",
+        });
+        finishedCount += 1;
+        continue;
+      }
+
+      const startedAt = Date.now();
+      let response: Response;
+      try {
+        response = await fetch("/api/extract", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            document: {
+              title: doc.title,
+              type: doc.type,
+              publisher: doc.publisher,
+              reportingPeriod: doc.reportingPeriod,
+              pages: [{ number, text: pageText }],
+            },
+            bonds: bond ? [{ id: bond.id, name: bond.name }] : [],
+          }),
+        });
+      } catch (reason) {
+        const timedOut = reason instanceof Error && reason.name === "TimeoutError";
+        const verdict = classifyExtractionFailure({
+          error: messageOf(reason),
+          timedOut,
+        });
+        const run = recordExtractionRun({
+          documentId: doc.id,
+          documentTitle: doc.title,
+          page: number,
+          model: info.model,
+          httpStatus: 0,
+          error: verdict.message,
+          acceptedCount: 0,
+          ms: Date.now() - startedAt,
+          status: "FAILED",
+          batchId: id,
+          documentSha256: doc.sha256,
+          pageTextSha256: pageHash,
+          pageChars: pageText.length,
+          promptVersion: info.promptVersion,
+          rulesVersion: info.rulesVersion,
+          schemaVersion: info.schemaVersion,
+          graphVersion: null,
+          estimatedCostUsd: 0,
+          cacheKey,
+        });
+         await persistRun(run);
+        updatePage(number, {
+          status: "FAILED",
+          accepted: 0,
+          rejected: 0,
+          rejectedByCode: {},
+          message: verdict.message,
+          runId: run.runId,
+          tokens: { prompt: 0, completion: 0 },
+          costUsd: 0,
+        });
+        failedCount += 1;
+        if (verdict.stop) {
+          stopWith(verdict.message);
+          stoppedRemaining = true;
+        }
+        continue;
+      }
+      const ms = Date.now() - startedAt;
+      const result = (await response.json().catch(() => ({}))) as ExtractResult;
+      const tokens: TokenUsage = result.usage
+        ? {
+            prompt: result.usage.prompt_tokens ?? 0,
+            completion: result.usage.completion_tokens ?? 0,
+          }
+        : { prompt: 0, completion: 0 };
+      const costUsd = estimateCostUsd(tokens);
+      spent += costUsd;
+      const rejectedByCode: Record<string, number> = {};
+      for (const item of result.rejected ?? [])
+        rejectedByCode[item.code ?? "UNKNOWN"] = (rejectedByCode[item.code ?? "UNKNOWN"] ?? 0) + 1;
+
+      if (!response.ok) {
+        const verdict = classifyExtractionFailure({
+          httpStatus: response.status,
+          upstreamStatus: result.status,
+          error: result.error,
+          timedOut: result.timedOut,
+        });
+        const run = recordExtractionRun({
+          documentId: doc.id,
+          documentTitle: doc.title,
+          page: number,
+          model: result.model ?? info.model,
+          httpStatus: response.status,
+          error: verdict.message,
+          acceptedCount: 0,
+          rejectedByCode,
+          tokens,
+          ms,
+          status: "FAILED",
+          batchId: id,
+          documentSha256: doc.sha256,
+          pageTextSha256: pageHash,
+          pageChars: pageText.length,
+          promptVersion: info.promptVersion,
+          rulesVersion: info.rulesVersion,
+          schemaVersion: info.schemaVersion,
+          graphVersion: null,
+          estimatedCostUsd: costUsd,
+          cacheKey,
+        });
+       await persistRun(run);
+        updatePage(number, {
+          status: "FAILED",
+          accepted: 0,
+          rejected: (result.rejected ?? []).length,
+          rejectedByCode,
+          message: verdict.message,
+          runId: run.runId,
+          tokens,
+          costUsd,
+        });
+        failedCount += 1;
+        if (verdict.stop) {
+          stopWith(verdict.message);
+          stoppedRemaining = true;
+        }
+        continue;
+      }
+
+      const accepted = (result.accepted ?? []).filter(
+        (claim) => claim.scope !== "BOND" || bond !== undefined,
+      );
+      const runId = newId("run");
+      const at = new Date().toISOString();
+      const model = result.model ?? info.model;
+      const promptVersion = result.promptVersion ?? info.promptVersion;
+      const evidenceRows: Workspace["evidence"] = [];
+      const claimRows: Claim[] = [];
+      const claimIds: string[] = [];
+      for (const claim of accepted) {
+        const key = `${claim.page}::${normalizeQuote(claim.quote)}::${claim.eventType}`;
+        const already = existingIds.get(key);
+        if (already) {
+          claimIds.push(already);
+          continue;
+        }
+        if (claim.scope === "BOND" && !bond) continue;
+        const evidenceId = newId("evidence");
+        const claimId = newId("claim");
+        evidenceRows.push({ id: evidenceId, documentId: doc.id, page: claim.page, quote: claim.quote });
+        claimRows.push({
+          id: claimId,
+          issuerId: doc.issuerId,
+          bondId: claim.scope === "BOND" && bond ? bond.id : null,
+          documentId: doc.id,
+          evidenceIds: [evidenceId],
+          text: claim.text,
+          eventType: claim.eventType,
+          scope: claim.scope,
+          scopeDescription: claim.scopeDescription,
+          basis: claim.basis,
+          eventDate: claim.eventDate,
+          reportingPeriod: claim.reportingPeriod || doc.reportingPeriod,
+          metricName: claim.metricName,
+          valueRaw: claim.valueRaw,
+          unit: claim.unit,
+          createdAt: at,
+          extractionMethod: "LLM",
+          extractionModel: model,
+          extractionPromptVersion: promptVersion,
+          extractionAt: at,
+          extractionTokens: tokens,
+          extractionUncertainty: claim.uncertainty ?? null,
+          extractionRunId: runId,
+          extractionBatchId: id,
+        });
+        existingKeys.add(key);
+        existingIds.set(key, claimId);
+        claimIds.push(claimId);
+      }
+      if (claimRows.length) {
+        nextWorkspace = {
+          ...nextWorkspace,
+          claims: [...nextWorkspace.claims, ...claimRows],
+          evidence: [...nextWorkspace.evidence, ...evidenceRows],
+        };
+        await commit(nextWorkspace);
+      }
+      const run = recordExtractionRun({
+        runId,
+        documentId: doc.id,
+        documentTitle: doc.title,
+        page: number,
+        model,
+        httpStatus: response.status,
+        acceptedCount: accepted.length,
+        rejectedByCode,
+        tokens,
+        ms,
+        status: accepted.length > 0 ? "COMPLETED" : "EMPTY",
+        batchId: id,
+        claimIds,
+        documentSha256: doc.sha256,
+        pageTextSha256: pageHash,
+        pageChars: pageText.length,
+        promptVersion,
+        rulesVersion: result.rulesVersion ?? info.rulesVersion,
+        schemaVersion: result.schemaVersion ?? info.schemaVersion,
+        graphVersion: null,
+        estimatedCostUsd: costUsd,
+        cacheKey,
+      });
+      await persistRun(run);
+      // Cache successful extractions (including genuinely empty pages) so an
+      // identical page/model/prompt/rules never triggers a repeat paid call.
+      await putCachedExtraction({
+        cacheKey,
+        documentId: doc.id,
+        documentSha256: doc.sha256,
+        page: number,
+        pageTextSha256: pageHash,
+        model,
+        promptVersion,
+        rulesVersion: result.rulesVersion ?? info.rulesVersion,
+        schemaVersion: result.schemaVersion ?? info.schemaVersion,
+        accepted,
+        rejectedCount: (result.rejected ?? []).length,
+        rejectedByCode,
+        tokens,
+        createdAt: at,
+        runId,
+        materializedClaimIds: claimRows.map((row) => row.id),
+      }).catch(() => {});
+
+      const noBondLink = (result.rejected ?? []).some((row) => row.code === "NO_BOND_LINK");
+      const message = noBondLink
+        ? "Bond-scoped claims were dropped: this document is not linked to a bond yet. Use Link bond, then retry this page. Nothing bond-scoped was saved."
+        : !accepted.length
+          ? result.rejected?.[0]?.reason
+            ? `No claim kept. First rejection: ${result.rejected[0].reason}`
+            : "No disclosure claim on this page. Nothing was invented to fill the gap."
+          : undefined;
+      updatePage(number, {
+        status: accepted.length > 0 ? "COMPLETED" : "EMPTY",
+        accepted: accepted.length,
+        rejected: (result.rejected ?? []).length,
+        rejectedByCode,
+        message,
+        runId,
+        tokens,
+        costUsd,
+      });
+      finishedCount += 1;
+    }
+
+    const status: BatchStatus = stopped
+      ? "STOPPED"
+      : failedCount > 0
+        ? finishedCount > 0
+          ? "PARTIAL"
+          : "FAILED"
+        : "COMPLETED";
+    setBatchStatus(status);
+    await refreshRuns();
+    if (stopped) {
+      setNotice(`Batch stopped: ${stopMessage} Accepted claims from finished pages were saved.`);
+    } else if (status === "FAILED") {
+      setNotice(t("The batch failed. No claims were saved; check the message and retry the failed pages."));
+    } else {
+      setNotice(
+        `Batch ${status.toLowerCase()}: ${finishedCount} page(s) finished${failedCount ? `, ${failedCount} failed` : ""}. Accepted claims are saved as review-pending; every page attempt is in the run history.`,
+      );
+    }
+  }
+
+  async function generateReport() {
+    if (!storageReady)
+      throw new Error(t("Local storage is unavailable. Reload before generating a report."));
+    const selected = claims.filter((claim) => reportSelection.includes(claim.id));
+    if (!selected.length) throw new Error(t("Select at least one finding to generate a report."));
+    if (selected.length > REPORT_MAX_FINDINGS)
+      throw new Error(`Select at most ${REPORT_MAX_FINDINGS} findings for one report.`);
+    const findings: ReportFindingInput[] = selected.map((claim) => {
+      const doc = workspace.documents.find((row) => row.id === claim.documentId)!;
+      const review = latestReview(workspace, claim);
+      return {
+        claimId: claim.id,
+        text: claim.text,
+        eventType: claim.eventType,
+        scope: claim.scope,
+        scopeDescription: claim.scopeDescription,
+        basis: claim.basis,
+        reportingPeriod: claim.reportingPeriod,
+        metricName: claim.metricName,
+        valueRaw: claim.valueRaw,
+        unit: claim.unit,
+        uncertainty: claim.extractionUncertainty ?? null,
+        reviewDecision: review?.decision ?? null,
+        reviewReason: review?.reason ?? null,
+        reconciliation: (reconciliation.get(claim.id) ?? []).map((issue) => ({
+          code: issue.code,
+          severity: issue.severity,
+          message: issue.message,
+        })),
+        evidence: claim.evidenceIds.map((ref) => {
+          const evidence = workspace.evidence.find((row) => row.id === ref)!;
+          return {
+            documentTitle: doc.title,
+            documentType: doc.type,
+            publisher: doc.publisher,
+            publicationDate: doc.publicationDate,
+            page: evidence.page,
+            quote: evidence.quote,
+          };
+        }),
+      };
+    });
+    const request = {
+      title: reportTitle.trim() || "Green bond disclosure review",
+      asOfDate: reportAsOf || null,
+      findings,
+    };
+    const response = await fetch("/api/report", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    const result = (await response.json().catch(() => ({}))) as {
+      error?: string;
+      model?: string;
+      markdown?: string;
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
+      promptVersion?: string;
+      schemaVersion?: string;
+    };
+    if (!response.ok) throw new Error(result.error || t("The report could not be generated."));
+    const markdown = String(result.markdown ?? "");
+    const check = validateReportOutput(markdown, findings);
+    if (!check.ok) throw new Error(`${t("The generated report was rejected:")} ${check.problem}`);
+    const model = result.model ?? "unknown";
+    const promptVersion = result.promptVersion ?? REPORT_PROMPT_VERSION;
+    const schemaVersion = result.schemaVersion ?? SCHEMA_VERSION;
+    const tokens: TokenUsage = {
+      prompt: result.usage?.prompt_tokens ?? 0,
+      completion: result.usage?.completion_tokens ?? 0,
+    };
+    const inputHash = await sha256Hex(reportInputHash({ request, model, promptVersion }));
+    const record: ReportRecord = {
+      reportId: newId("report"),
+      at: new Date().toISOString(),
+      title: request.title,
+      model,
+      promptVersion,
+      schemaVersion,
+      inputHash,
+      claimIds: selected.map((claim) => claim.id),
+      markdown,
+      tokens,
+      estimatedCostUsd: estimateCostUsd(tokens),
+    };
+    await appendReport(record);
+    setReportOutput({
+      markdown,
+      model,
+      promptVersion,
+      schemaVersion,
+      at: record.at,
+      inputHash,
+      tokens,
+      estimatedCostUsd: record.estimatedCostUsd,
+    });
+    setReportHistory(await listReports(15).catch(() => []));
+    setNotice(
+      `Report generated from ${selected.length} finding(s). Citations were checked; unreviewed claims remain pending and are not verification conclusions.`,
+    );
+  }
+
+  function switchView(value: View) {
+    setView(value);
+    if (value === "report") {
+      setReportSelection(claims.map((claim) => claim.id));
+      listReports(15)
+        .then(setReportHistory)
+        .catch(() => setReportHistory([]));
+    }
+  }
+
+  function openDocument(documentId: string, page = 1) {
+    setDocId(documentId);
+    setPageNumber(page);
+    setSelection("");
+    setView("documents");
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (dialog === "extract") {
+      await perform(t("Extracting selected pages…"), runExtractionBatch);
+      return;
+    }
+    const data = new FormData(event.currentTarget);
+    await perform(t("Saving…"), async () => {
+      if (dialog === "bond") {
+        const issuerName = field(data, "issuer");
+        let issuer = workspace.issuers.find(
+          (row) => row.legalName.toLowerCase() === issuerName.toLowerCase(),
+        );
+        const issuers = [...workspace.issuers];
+        if (!issuer) {
+          issuer = { id: newId("issuer"), legalName: issuerName };
+          issuers.push(issuer);
+        }
+        const bond: Bond = {
+          id: newId("bond"),
+          issuerId: issuer.id,
+          name: field(data, "name"),
+          isin: field(data, "isin"),
+          identityStatus: "NEEDS_REVIEW",
+          identityNote: field(data, "note"),
+        };
+        await commit({ ...workspace, issuers, bonds: [...workspace.bonds, bond] });
+        setBondId(bond.id);
+        setNotice(t("Bond added. Identity awaits source review."));
+      } else if (dialog === "upload") {
+        const file = data.get("pdf");
+        if (!(file instanceof File) || !file.size) throw new Error(t("Choose a PDF to import."));
+        const result = await readPdf(file, setBusy);
+        if (workspace.documents.some((doc) => doc.sha256 === result.sha256))
+          throw new Error(
+            t("This PDF is already in the library. A second copy is not an independent source."),
+          );
+        const publicationDate = field(data, "publicationDate") || null;
+        const document: ProductDocument = {
+          id: newId("doc"),
+          issuerId: field(data, "issuerId"),
+          title: field(data, "title") || file.name,
+          type: field(data, "type") as ProductDocument["type"],
+          publisher: field(data, "publisher"),
+          sourceUrl: field(data, "sourceUrl"),
+          filename: file.name,
+          publicationDate,
+          publicationPrecision: publicationDate ? "DAY" : "UNKNOWN",
+          reportingPeriod: field(data, "period"),
+          importedAt: new Date().toISOString(),
+          origin: "UPLOAD",
+          ...result,
+        };
+        await commit(
+          { ...workspace, documents: [...workspace.documents, document] },
+          { documentId: document.id, file },
+        );
+        openDocument(document.id);
+        setNotice(
+          result.pages.some((page) => page.text.trim())
+            ? "PDF saved with page text. Capture evidence to create a claim."
+            : "PDF saved. No selectable text found; this document needs OCR before claims can be captured.",
+        );
+      } else if (dialog === "claim" && currentDoc && currentPage) {
+        const evidence = {
+          id: newId("evidence"),
+          documentId: currentDoc.id,
+          page: pageNumber,
+          quote: field(data, "quote"),
+        };
+        const claim: Claim = {
+          id: newId("claim"),
+          issuerId: currentDoc.issuerId,
+          bondId: field(data, "bondId") || null,
+          documentId: currentDoc.id,
+          evidenceIds: [evidence.id],
+          text: field(data, "text"),
+          eventType: field(data, "eventType") as Claim["eventType"],
+          scope: claimScope,
+          scopeDescription: field(data, "scopeDescription"),
+          basis: field(data, "basis") as Claim["basis"],
+          eventDate: field(data, "eventDate") || null,
+          reportingPeriod: field(data, "period"),
+          metricName: field(data, "metric"),
+          valueRaw: field(data, "value"),
+          unit: field(data, "unit"),
+          createdAt: new Date().toISOString(),
+          extractionMethod: "MANUAL",
+        };
+        await commit({
+          ...workspace,
+          claims: [...workspace.claims, claim],
+          evidence: [...workspace.evidence, evidence],
+        });
+        setNotice(t("Evidence-backed claim saved. Human review pending."));
+      } else if (dialog === "metadata" && currentDoc) {
+        const publicationDate = field(data, "publicationDate") || null;
+        await commit({
+          ...workspace,
+          documents: workspace.documents.map((doc) =>
+            doc.id === currentDoc.id
+              ? {
+                  ...doc,
+                  publicationDate,
+                  publicationPrecision: publicationDate ? "DAY" : "UNKNOWN",
+                  reportingPeriod: field(data, "period"),
+                  publisher: field(data, "publisher"),
+                  sourceUrl: field(data, "sourceUrl"),
+                }
+              : doc,
+          ),
+        });
+        setNotice(t("Document metadata saved."));
+      } else if (dialog === "link" && currentDoc) {
+        const link: Workspace["documentBondLinks"][number] = {
+          id: newId("link"),
+          documentId: currentDoc.id,
+          bondId: field(data, "bondId"),
+          relationship: field(
+            data,
+            "relationship",
+          ) as Workspace["documentBondLinks"][number]["relationship"],
+          status: "NEEDS_REVIEW",
+          page: pageNumber,
+          quote: field(data, "quote"),
+        };
+        await commit({ ...workspace, documentBondLinks: [...workspace.documentBondLinks, link] });
+        setNotice(t("Document–bond link proposed with source evidence. Confirmation pending."));
+      } else if (dialog === "export") {
+        const asOfDate = field(data, "asOfDate") || null;
+        const request = createAnalysisRequest(workspace, asOfDate);
+        download(
+          `sentinel-${request.requestId}.json`,
+          JSON.stringify(request, null, 2),
+          "application/json",
+        );
+        setNotice(
+          `Analysis input exported: ${request.workspace.documents.length} documents. ${workspace.documents.length - request.workspace.documents.length} excluded by publication date. Human review decisions are excluded.`,
+        );
+      }
+      setDialog(null);
+    });
+  }
+
+  async function reviewClaim(event: FormEvent<HTMLFormElement>, selectedClaim?: Claim) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    await perform(t("Saving review…"), async () => {
+      const claim = selectedClaim ?? workspace.claims.find((row) => row.id === field(data, "claimId"));
+      if (!claim) throw new Error(t("Select a claim to review in this finding."));
+      const review: Workspace["reviews"][number] = {
+        id: newId("review"),
+        claimId: claim.id,
+        decision: field(data, "decision") as Workspace["reviews"][number]["decision"],
+        reason: field(data, "reason"),
+        reviewedAt: new Date().toISOString(),
+      };
+      await commit({ ...workspace, reviews: [...workspace.reviews, review] }, undefined, false);
+      form.reset();
+      setNotice(t("Human review recorded. Earlier decisions remain in the history."));
+    });
+  }
+
+  const disabled = !ready || !!busy || !storageReady;
+  return (
+    <LocaleContext.Provider value={locale}>
+    <div className="min-h-screen bg-bg text-fg">
+      <header className="border-b border-line">
+        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-5 py-5 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface">
+              <Leaf size={22} className="text-accent" />
+            </div>
+            <div>
+              <h1 className="font-display text-3xl leading-none">VeriGreen</h1>
+              <p className="mt-1 text-xs text-muted">{t("Green bond disclosure workspace")}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <label className="flex items-center gap-2 text-sm text-muted">
+              <span className="sr-only">{t("Language")}</span>
+              <select className={inputClass} value={locale} onChange={(event) => chooseLanguage(event.target.value as Locale)}>
+                {Object.entries(locales).map(([key, label]) => (
+                  <option key={key} value={key} lang={key === "zh" ? "zh-HK" : key}>{label}</option>
+                ))}
+              </select>
+            </label>
+            <Button ref={guideButton} variant="ghost" onClick={() => setGuide("steps")}>
+              <BookOpen size={16} />{t("Quick guide")}
+            </Button>
+            <Button disabled={disabled} onClick={() => setDialog("bond")}>
+              <Plus size={16} />
+              {t("Add bond")}
+            </Button>
+            <Button
+              variant="primary"
+              disabled={disabled || !workspace.issuers.length}
+              onClick={() => setDialog("upload")}
+            >
+              <FilePlus2 size={16} />
+              {t("Import PDF")}
+            </Button>
+          </div>
+        </div>
+      </header>
+      {guide && (
+        <QuickGuide
+          locale={locale}
+          asking={guide === "ask"}
+          onStart={() => setGuide("steps")}
+          onClose={closeGuide}
+          onStepChange={changeGuideStep}
+        />
+      )}
+
+      <div className="product-layout mx-auto max-w-screen-2xl">
+        <aside className="product-sidebar border-b border-line p-5 lg:border-b-0 lg:border-r lg:p-6">
+          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{t("Watchlist")}</p>
+          <Button
+            variant="ghost"
+            className={`mb-2 w-full justify-between ${bondId === "all" ? "bg-surface-2 text-fg" : ""}`}
+            onClick={() => {
+              setBondId("all");
+              setDocId(null);
+            }}
+          >
+            <span className="flex items-center gap-2">
+              <FolderOpen size={16} />
+              {t("All bonds")}
+            </span>
+            <span>{workspace.bonds.length}</span>
+          </Button>
+          <div className="flex flex-col gap-2">
+            {workspace.bonds.map((bond) => (
+              <Button
+                key={bond.id}
+                variant="ghost"
+                onClick={() => {
+                  setBondId(bond.id);
+                  setDocId(null);
+                }}
+                className={`h-auto w-full justify-start whitespace-normal text-left ${bondId === bond.id ? "bg-surface-2 text-fg" : ""}`}
+              >
+                <span>
+                  <span className="block text-sm">
+                    {workspace.issuers.find((issuer) => issuer.id === bond.issuerId)?.legalName}
+                  </span>
+                  <span className="mt-1 block text-xs font-normal text-muted">{bond.name}</span>
+                </span>
+              </Button>
+            ))}
+          </div>
+          <div className="mt-6 border-t border-line pt-5">
+            <p className="hidden text-xs font-medium text-fg lg:block">{t("Your browser workspace")}</p>
+            <p className="mt-2 hidden text-xs leading-relaxed text-muted lg:block">
+              {t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}
+            </p>
+            <div className="flex flex-wrap gap-2 lg:mt-4 lg:flex-col">
+              <Button
+                className="justify-start"
+                disabled={disabled || !workspace.documents.length}
+                onClick={() => {
+                  download(
+                    "sentinel-evidence-pack.json",
+                    JSON.stringify(workspace, null, 2),
+                    "application/json",
+                  );
+                  setNotice(
+                    t("Evidence pack exported with page text and review history. Original uploaded PDF bytes remain on this device."),
+                  );
+                }}
+              >
+                <ArrowDownToLine size={14} />
+                {t("Export records")}
+              </Button>
+              <label className="inline-flex min-h-11 cursor-pointer items-center justify-start gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40">
+                <ArrowDownToLine size={14} />
+                {t("Import records (.json)")}
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  className="sr-only"
+                  disabled={disabled}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    if (file) void importRecords(file);
+                    event.currentTarget.value = "";
+                  }}
+                />
+              </label>
+               <Button
+                 className="justify-start"
+                 variant="primary"
+                 disabled={disabled}
+                 data-tour="load-dev"
+                 onClick={importDevPack}
+               >
+                <Plus size={14} />
+                {t("Load DEV sample (AAHK 2023)")}
+              </Button>
+              <Button
+                className="justify-start"
+                disabled={disabled || !workspace.documents.length}
+                onClick={() => setDialog("export")}
+              >
+                <Link2 size={14} />
+                {t("Export analysis input")}
+              </Button>
+            </div>
+          </div>
+        </aside>
+
+        <main className="min-w-0 p-5 lg:p-8">
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wider text-accent">
+                {t("Disclosure monitoring")}
+              </p>
+              <h2 className="mt-2 font-display text-4xl">
+                {activeBond ? t("Bond workspace") : t("Evidence starts here.")}
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm text-muted">
+                {activeBond
+                  ? activeBond.name
+                  : t("Collect source documents, capture what they say, and keep each review tied to its evidence.")}
+              </p>
+            </div>
+            <Badge>{t("Document review")}</Badge>
+          </div>
+          {activeBond && (
+            <Panel className="mb-5">
+              <div className="flex flex-wrap items-center gap-3">
+              <Badge accent>{pretty(activeBond.identityStatus)}</Badge>
+                <span className="break-words text-sm">
+                  {activeBond.isin || t("ISIN not recorded")}
+                </span>
+              </div>
+              <p className="mt-3 break-words text-xs text-muted">{activeBond.identityNote}</p>
+              <p className="mt-2 text-xs text-muted">
+                {t("Documents below belong to this issuer. Applicability to this bond needs its own source evidence.")}
+              </p>
+            </Panel>
+          )}
+
+          <div aria-live="polite">
+            {busy && (
+              <p className="mb-4 flex items-center gap-2 text-sm text-accent">
+                <LoaderCircle size={16} className="animate-spin" />
+                {t(busy)}
+              </p>
+            )}
+            {notice && (
+              <p
+                role="status"
+                className="mb-4 rounded-md border border-line bg-surface-2 p-3 text-sm"
+              >
+                {t(notice)}
+              </p>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="mb-4 rounded-md border border-accent p-3 text-sm text-fg">
+              {t(error)}
+            </p>
+          )}
+          {!ready ? (
+            <Panel>{t("Restoring your workspace…")}</Panel>
+          ) : !workspace.documents.length && !currentDoc ? (
+            <Panel className="py-10">
+              <BookOpen size={28} className="mb-5 text-accent" />
+              <h3 className="text-xl">{t("Start with a source you can inspect.")}</h3>
+              <p className="mt-3 max-w-xl text-sm text-muted">
+                {t("The AAHK pilot includes a framework, second-party opinion and annual report. All three are pinned source PDFs. Claims and review decisions start empty.")}
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button variant="primary" disabled={disabled} onClick={importPilot}>
+                  <Plus size={16} />
+                  {t("Load AAHK pilot")}
+                </Button>
+                 <Button disabled={disabled} data-tour="load-dev" onClick={importDevPack}>
+                   {t("Load DEV sample (AAHK 2023)")}
+                 </Button>
+                <Button
+                  disabled={disabled}
+                  onClick={() => setDialog(workspace.bonds.length ? "upload" : "bond")}
+                >
+                  {t("Use my own documents")}
+                </Button>
+              </div>
+              <p className="mt-5 text-xs text-muted">
+                {t("Guided DEV pilot · publication dates UNKNOWN · excluded from historical replay until dated")}
+              </p>
+            </Panel>
+          ) : currentDoc && currentPage ? (
+            <>
+              <Button variant="ghost" className="mb-4 pl-0" onClick={() => setDocId(null)}>
+                <ArrowLeft size={16} />
+                {t("Back to library")}
+              </Button>
+              <Panel>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Badge>{pretty(currentDoc.type)}</Badge>
+                    <h3 className="mt-3 text-xl">{currentDoc.title}</h3>
+                    <p className="mt-2 text-xs text-muted">
+                      {t("Published")} {" "}{currentDoc.publicationDate || t("UNKNOWN")} {" "}{t("· Reporting period")}{" "}
+                      {currentDoc.reportingPeriod || t("not recorded")}
+                    </p>
+                  </div>
+                  <Button disabled={disabled} onClick={() => setDialog("metadata")}>
+                    {t("Edit metadata")}
+                  </Button>
+                </div>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  {pdfUrl && (
+                    <a
+                      className="source-link"
+                      href={`${pdfUrl}#page=${pageNumber}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t("Open PDF")} {" "}<ExternalLink size={13} />
+                    </a>
+                  )}
+                  {currentDoc.sourceUrl && (
+                    <a
+                      className="source-link"
+                      href={currentDoc.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t("Original source")} {" "}<ExternalLink size={13} />
+                    </a>
+                  )}
+                  <span className="text-xs text-muted">
+                    {currentDoc.pages.length} {" "}{t("pages ·")} {" "}{currentDoc.publisher}
+                  </span>
+                </div>
+                <details className="mt-4 text-xs text-muted">
+                  <summary className="min-h-11 cursor-pointer py-3">
+                    {t("Source fingerprint & links")}
+                  </summary>
+                  <p className="break-all">SHA-256 {currentDoc.sha256}</p>
+                  <p className="mt-2">
+                    {currentDoc.id} · {currentDoc.filename}
+                  </p>
+                  {workspace.documentBondLinks
+                    .filter((link) => link.documentId === currentDoc.id)
+                    .map((link) => (
+                      <p key={link.id} className="mt-2">
+                        {pretty(link.relationship)} →{" "}
+                        {workspace.bonds.find((bond) => bond.id === link.bondId)?.name} ·{" "}
+                        {pretty(link.status)} · p.{link.page}
+                      </p>
+                    ))}
+                </details>
+                <details className="mt-4 text-xs text-muted">
+                  <summary className="min-h-11 cursor-pointer py-3">
+                    {t("Extraction runs on this document (")}{runs.length})
+                  </summary>
+                  {!runs.length ? (
+                    <p>{t("No extraction runs recorded in this browser yet.")}</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {runs.slice(0, 25).map((run) => (
+                        <li
+                          key={run.runId}
+                          data-extraction-run={run.runId}
+                          className="border-b border-line pb-2"
+                        >
+                          <span className="block break-words">
+                            {run.at.slice(0, 19).replace("T", " ")} · p.{run.page} ·{" "}
+                            {run.status ? pretty(run.status) : `HTTP ${run.httpStatus}`} ·{" "}
+                            {run.model ?? t("no model")} · {run.acceptedCount} {" "}{t("kept")}
+                            {run.tokens.prompt + run.tokens.completion > 0
+                              ? ` · ${run.tokens.prompt + run.tokens.completion} tokens · est. US$${(run.estimatedCostUsd ?? 0).toFixed(5)}`
+                              : ""}
+                            {run.error ? ` · ${run.error}` : ""}
+                          </span>
+                          <span className="block break-all">
+                            {t("run")} {" "}{run.runId} {" "}{t("· prompt")} {" "}{run.promptVersion}
+                            {run.rulesVersion ? ` · rules ${run.rulesVersion}` : ""}
+                            {run.schemaVersion ? ` · schema ${run.schemaVersion}` : ""}
+                            {run.batchId ? ` · batch ${run.batchId}` : ""}
+                            {run.cacheKey ? " · from cache" : ""}
+                            {run.claimIds?.length ? ` · claims ${run.claimIds.length}` : ""}
+                            {run.pageTextSha256
+                              ? ` · page hash ${run.pageTextSha256.slice(0, 12)}…`
+                              : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              </Panel>
+              <Panel className="mt-4">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      aria-label={t("Previous page")}
+                      disabled={pageNumber <= 1}
+                      onClick={() => {
+                        setPageNumber((page) => page - 1);
+                        setSelection("");
+                      }}
+                    >
+                      <ArrowLeft size={15} />
+                    </Button>
+                    <label className="flex items-center gap-2 text-sm">
+                      {t("Page")}{" "}
+                      <select
+                        aria-label={t("PDF page")}
+                        className={`${inputClass} w-20`}
+                        value={pageNumber}
+                        onChange={(event) => {
+                          setPageNumber(Number(event.target.value));
+                          setSelection("");
+                        }}
+                      >
+                        {currentDoc.pages.map((page) => (
+                          <option key={page.number} value={page.number}>
+                            {page.number}
+                          </option>
+                        ))}
+                      </select>
+                      <span className="text-muted">/ {currentDoc.pages.length}</span>
+                    </label>
+                    <Button
+                      aria-label={t("Next page")}
+                      disabled={pageNumber >= currentDoc.pages.length}
+                      onClick={() => {
+                        setPageNumber((page) => page + 1);
+                        setSelection("");
+                      }}
+                    >
+                      <ArrowRight size={15} />
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      disabled={
+                        disabled ||
+                        !workspace.bonds.some((bond) => bond.issuerId === currentDoc.issuerId)
+                      }
+                      onClick={() => setDialog("link")}
+                    >
+                      <Link2 size={14} />
+                      {t("Link bond")}
+                    </Button>
+                    <Button
+                      disabled={disabled || !currentPage.text.trim()}
+                      onClick={openExtraction}
+                    >
+                      <Sparkles size={14} />
+                      {t("Extract with AI")}
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={disabled || !currentPage.text.trim()}
+                      onClick={() => {
+                        setClaimScope("UNKNOWN");
+                        setDialog("claim");
+                      }}
+                    >
+                      <Plus size={16} />
+                      {t("Capture claim")}
+                    </Button>
+                  </div>
+                </div>
+                <p className="mb-4 text-xs text-muted">
+                  {t("Select a passage before capturing a claim. Page text preserves source wording; use the PDF to check table layout and footnotes. Extract with AI opens a batch plan: choose pages, see the page budget and estimated cost before any call, and retry only failed pages. Every extracted claim is re-checked against the text and still needs review.")}
+                </p>
+                <div
+                  className="document-page whitespace-pre-wrap break-words text-sm leading-relaxed"
+                  onMouseUp={() => {
+                    const selected = window.getSelection();
+                    if (
+                      selected &&
+                      selected.anchorNode &&
+                      selected.focusNode &&
+                      document.querySelector(".document-page")?.contains(selected.anchorNode) &&
+                      document.querySelector(".document-page")?.contains(selected.focusNode)
+                    )
+                      setSelection(selected.toString());
+                  }}
+                >
+                  {currentPage.text ||
+                    t("No selectable text on this page. OCR is needed before capturing evidence.")}
+                </div>
+              </Panel>
+            </>
+          ) : (
+            <Tabs.Root value={view} onValueChange={(value) => switchView(value as View)}>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+                <Tabs.List aria-label={t("Workspace sections")} className="flex flex-wrap gap-1">
+                  {(
+                    [
+                       ["documents", t("Documents"), documents.length],
+                       ["claims", t("Evidence"), claims.length],
+                      ["reviews", t("Review queue"), pending.length],
+                      ["findings", t("Findings"), analysis?.result.findings.length ?? 0],
+                      ["report", t("Report"), reportHistory.length],
+                    ] as const
+                  ).map(([key, label, count]) => (
+                     <Tabs.Trigger
+                       key={key}
+                       value={key}
+                       data-tour={key === "findings" ? "findings-tab" : key === "claims" ? "evidence-tab" : undefined}
+                       className="tab-trigger flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-muted"
+                    >
+                      {label}
+                      <span className="text-xs">{count}</span>
+                    </Tabs.Trigger>
+                  ))}
+                </Tabs.List>
+                <label className="relative">
+                  <Search size={15} className="absolute left-3 top-4 text-muted" />
+                  <Input
+                    aria-label={t("Search workspace")}
+                    className="pl-9"
+                    placeholder={t("Search documents or claims")}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+              </div>
+              <Tabs.Content value="findings">
+                <Panel className="mb-4">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field
+                      label={t("Replay as-of date (optional)")}
+                      hint={t("Unknown publication dates are excluded from historical replay.")}
+                    >
+                      <Input
+                        data-tour="asof-date"
+                        type="date"
+                        value={asOfDate}
+                        onChange={(event) => {
+                          setAsOfDate(event.target.value);
+                          setAnalysis(null);
+                        }}
+                      />
+                    </Field>
+                    <Button
+                      variant="primary"
+                      disabled={disabled || !workspace.documents.length}
+                      data-tour="run-analysis"
+                      onClick={runAnalysis}
+                    >
+                      <Search size={15} />
+                      {t("Run analysis")}
+                    </Button>
+                  </div>
+                </Panel>
+                {!analysis ? (
+                  <Empty text={t("No analysis results yet. Findings appear only when the graph returns results.")} />
+                ) : analysis.result.findings.length === 0 ? (
+                  <Empty text={t("No findings in this analysis result.")} />
+                ) : (
+                  <div className="flex flex-col gap-4">
+                    {analysis.result.findings.map((finding) => {
+                      const relatedClaims = finding.claimIds
+                        .map((id) => workspace.claims.find((claim) => claim.id === id))
+                        .filter((claim): claim is Claim => !!claim);
+                      const relatedEvidence = finding.evidenceIds
+                        .map((id) => workspace.evidence.find((item) => item.id === id))
+                        .filter((item) => !!item);
+                      return (
+                        <Panel key={finding.id}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="mr-auto text-lg font-medium">{finding.id}</h3>
+                            <Badge
+                              tone={
+                                finding.status === "UNVERIFIED"
+                                  ? "warning"
+                                  : finding.status === "CONTRADICTED"
+                                    ? "danger"
+                                    : finding.status === "OUTDATED"
+                                      ? "muted"
+                                      : "neutral"
+                              }
+                              accent={finding.status === "SUPPORTED"}
+                            >
+                              {finding.status}
+                            </Badge>
+                            <Badge
+                              tone={finding.alertDecision === "YES" ? "danger" : finding.alertDecision === "NEEDS_REVIEW" ? "warning" : "neutral"}
+                              accent={finding.alertDecision === "NO"}
+                            >
+                              {finding.alertDecision}
+                            </Badge>
+                          </div>
+                          <p className="mt-2 text-xs text-muted">{t("Source:")} {" "}{analysis.source}</p>
+                           <p className="mt-4 text-sm leading-relaxed">{translateFinding(locale, finding.reason)}</p>
+                           <p className="mt-2 text-sm text-muted">{t("Next action:")} {" "}{translateFinding(locale, finding.nextAction)}</p>
+                          <div className="mt-4 flex flex-wrap gap-2" aria-label={t("Claims in finding")}>
+                            {relatedClaims.map((claim) => {
+                              const source = workspace.evidence.find((item) => claim.evidenceIds.includes(item.id));
+                              return (
+                                <Button
+                                  key={claim.id}
+                                  variant="ghost"
+                                  className="border border-line"
+                                  onClick={() => openDocument(claim.documentId, source?.page ?? 1)}
+                                >
+                                  <BookOpen size={14} />
+                                  {claim.id}
+                                </Button>
+                              );
+                            })}
+                          </div>
+                          {relatedEvidence.map((item) => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              className="mt-3 block w-full rounded-md border border-line bg-bg p-3 text-left text-sm text-muted hover:bg-surface-2"
+                              onClick={() => openDocument(item.documentId, item.page)}
+                            >
+                              <span className="mb-1 block text-xs font-medium">{item.documentId} · p.{item.page}</span>
+                              “{item.quote}”
+                            </button>
+                          ))}
+                          {relatedClaims.length > 0 && (
+                            <form
+                              className="mt-5 flex flex-col gap-4 border-t border-line pt-4"
+                              onSubmit={(event) => reviewClaim(event)}
+                            >
+                              <p className="text-xs text-muted">{t("Record a human decision for a claim in this finding.")}</p>
+                              <Field label={t("Claim to review")}>
+                                <select name="claimId" className={inputClass} defaultValue={relatedClaims[0].id}>
+                                  {relatedClaims.map((claim) => (
+                                    <option key={claim.id} value={claim.id}>{claim.id}</option>
+                                  ))}
+                                </select>
+                              </Field>
+                              <Field label={t("Review decision")}>
+                                <select name="decision" className={inputClass} defaultValue="UNVERIFIED">
+                                  <option value="SUPPORTED">{t("Supported by the cited evidence")}</option>
+                                  <option value="CONTRADICTED">{t("Contradicted — comparable counter-evidence")}</option>
+                                  <option value="UNVERIFIED">{t("Unverified — insufficient evidence")}</option>
+                                  <option value="OUTDATED">{t("Outdated — explicit correction or replacement")}</option>
+                                </select>
+                              </Field>
+                              <Field label={t("Reason and source references")}>
+                                <Textarea name="reason" required maxLength={5000} placeholder={t("Explain the evidence and any remaining uncertainty.")} />
+                              </Field>
+                              <Button disabled={disabled} type="submit" className="self-start">
+                                <Check size={15} /> {" "}{t("Record human review")}
+                              </Button>
+                            </form>
+                          )}
+                        </Panel>
+                      );
+                    })}
+                  </div>
+                )}
+              </Tabs.Content>
+              <Tabs.Content value="documents">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted">
+                    {t("Source library ·")} {" "}{documents.length} {" "}{t("documents")}
+                  </p>
+                  {!workspace.documents.some((doc) => doc.origin === "PINNED_PILOT") && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button disabled={disabled} onClick={importPilot}>{t("Load AAHK pilot")}</Button>
+                      <Button disabled={disabled} onClick={importDevPack}>{t("Load DEV sample (AAHK 2023)")}</Button>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-3">
+                  {!documents.length && (
+                    <Empty text={t("No matching documents. Import a PDF or adjust your search.")} />
+                  )}
+                  {documents.map((doc) => (
+                    <Panel key={doc.id}>
+                      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap gap-2">
+                            <Badge>{pretty(doc.type)}</Badge>
+                            {!doc.publicationDate && <Badge accent>{t("Date unknown")}</Badge>}
+                          </div>
+                          <h3 className="mt-3 text-lg font-medium">{doc.title}</h3>
+                          <p className="mt-2 text-xs text-muted">
+                            {doc.publisher} · {doc.pages.length} {" "}{t("pages ·")}{" "}
+                            {workspace.claims.filter((claim) => claim.documentId === doc.id).length}{" "}
+                            {t("claims")}
+                          </p>
+                        </div>
+                        <Button
+                          onClick={() => {
+                            const firstEvidence = workspace.evidence.find((item) => item.documentId === doc.id);
+                            openDocument(doc.id, firstEvidence?.page ?? 1);
+                          }}
+                        >
+                          <BookOpen size={16} />
+                          {t("Read document")}
+                        </Button>
+                      </div>
+                    </Panel>
+                  ))}
+                </div>
+              </Tabs.Content>
+              <Tabs.Content value="claims">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted">
+                    {t("Manually captured claims with source evidence")}
+                  </p>
+                  <Button
+                    disabled={!claims.length}
+                    onClick={() =>
+                      download(
+                        "sentinel-disclosure-review.md",
+                        renderReport({ ...workspace, claims }, reconciliation),
+                        "text/markdown",
+                      )
+                    }
+                  >
+                    <ArrowDownToLine size={14} />
+                    {t("Export report")}
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-3">
+                  {!claims.length && (
+                    <Empty text={t("Open a source document and capture a claim with its exact passage and page.")} />
+                  )}
+                  {claims.map((claim, index) => (
+                    <ClaimCard
+                      key={claim.id}
+                      claim={claim}
+                      workspace={workspace}
+                      issues={reconciliation.get(claim.id)}
+                      openDocument={openDocument}
+                      evidenceTourTarget={index === 0 ? "first-evidence" : undefined}
+                    />
+                  ))}
+                </div>
+              </Tabs.Content>
+              <Tabs.Content value="reviews">
+                <p className="mb-4 text-sm text-muted">
+                  {t("Human review · decisions keep their reason and history")}
+                </p>
+                <div className="flex flex-col gap-4">
+                  {!claims.length && (
+                    <Empty text={t("Captured claims will appear here for review. No analysis findings have been generated.")} />
+                  )}
+                  {claims.map((claim) => (
+                    <ClaimCard
+                      key={claim.id}
+                      claim={claim}
+                      workspace={workspace}
+                      issues={reconciliation.get(claim.id)}
+                      openDocument={openDocument}
+                    >
+                      <form
+                        className="mt-5 flex flex-col gap-4 border-t border-line pt-4"
+                        onSubmit={(event) => reviewClaim(event, claim)}
+                      >
+                        <Field label={t("Review decision")}>
+                          <select name="decision" className={inputClass} defaultValue="UNVERIFIED">
+                            <option value="UNVERIFIED">{t("Unverified — insufficient evidence")}</option>
+                            <option value="SUPPORTED">{t("Supported by the cited evidence")}</option>
+                            <option value="CONTRADICTED">
+                              {t("Contradicted — comparable counter-evidence")}
+                            </option>
+                            <option value="OUTDATED">
+                              {t("Outdated — explicit correction or replacement")}
+                            </option>
+                          </select>
+                        </Field>
+                        <Field
+                          label={t("Reason and source references")}
+                          hint={t("For contradiction or replacement, record the comparable sources and their locations.")}
+                        >
+                          <Textarea
+                            name="reason"
+                            required
+                            maxLength={5000}
+                            placeholder={t("Explain what the evidence establishes and any remaining uncertainty.")}
+                          />
+                        </Field>
+                        <Button disabled={disabled} type="submit" className="self-start">
+                          <Check size={15} />
+                          {t("Record human review")}
+                        </Button>
+                      </form>
+                    </ClaimCard>
+                  ))}
+                </div>
+              </Tabs.Content>
+              <Tabs.Content value="report">
+                <div className="flex flex-col gap-4">
+                  <Panel>
+                    <h3 className="text-lg">{t("Generate report from selected findings")}</h3>
+                    <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
+                      {t("The model writes only from the selected claims and their source quotes. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A claim without human review stays pending and is never turned into a verification conclusion. This report is separate from automated graph analysis.")}
+                    </p>
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Field label={t("Report title")}>
+                        <Input
+                          value={reportTitle}
+                          maxLength={200}
+                          onChange={(event) => setReportTitle(event.target.value)}
+                        />
+                      </Field>
+                      <Field
+                        label={t("Replay as-of date (optional)")}
+                        hint={t("A label for the report only; the findings selected below are what is sent.")}
+                      >
+                        <Input
+                          type="date"
+                          value={reportAsOf}
+                          onChange={(event) => setReportAsOf(event.target.value)}
+                        />
+                      </Field>
+                    </div>
+                    <div className="mt-4">
+                      <p
+                        data-report-selection-count
+                        className="text-sm font-medium"
+                      >
+                        {t("Findings ·")} {" "}{reportSelection.length} {" "}{t("of")} {" "}{claims.length} {" "}{t("selected")}
+                        {reportSelection.length > REPORT_MAX_FINDINGS
+                          ? ` (max ${REPORT_MAX_FINDINGS})`
+                          : ""}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button
+                          disabled={disabled || !claims.length}
+                          onClick={() => setReportSelection(claims.map((claim) => claim.id))}
+                        >
+                          {t("Select all shown")}
+                        </Button>
+                        <Button
+                          disabled={disabled || !reportSelection.length}
+                          onClick={() => setReportSelection([])}
+                        >
+                          {t("Clear selection")}
+                        </Button>
+                      </div>
+                      <div className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto">
+                        {!claims.length && (
+                          <p className="text-xs text-muted">
+                            {t("No findings yet. Capture or extract claims first.")}
+                          </p>
+                        )}
+                        {claims.map((claim) => {
+                          const review = latestReview(workspace, claim);
+                          const issues = reconciliation.get(claim.id) ?? [];
+                          return (
+                            <label
+                              key={claim.id}
+                              className="flex items-start gap-3 rounded-md border border-line p-3 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                className="mt-1"
+                                disabled={disabled}
+                                checked={reportSelection.includes(claim.id)}
+                                onChange={(event) =>
+                                  setReportSelection((previous) =>
+                                    event.target.checked
+                                      ? Array.from(new Set([...previous, claim.id]))
+                                      : previous.filter((item) => item !== claim.id),
+                                  )
+                                }
+                              />
+                              <span className="min-w-0">
+                                <span className="block">{claim.text}</span>
+                                <span className="mt-1 block text-xs text-muted">
+                                  {basisLabel(claim.basis)} ·{" "}
+                                  {review ? pretty(review.decision) : t("Review pending")} ·{" "}
+                                  {claim.valueRaw
+                                    ? `${claim.valueRaw} ${claim.unit}`.trim()
+                                    : t("no figure")}
+                                  {issues.length ? ` · ${issues.length} reconciliation issue(s)` : ""}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <Button
+                        variant="primary"
+                        disabled={
+                          disabled ||
+                          !reportSelection.length ||
+                          reportSelection.length > REPORT_MAX_FINDINGS
+                        }
+                        onClick={() => perform(t("Generating report…"), generateReport)}
+                      >
+                        <Sparkles size={14} />
+                        {t("Generate report")}
+                      </Button>
+                      <span className="text-xs text-muted">
+                        {t("Report prompt")} {" "}{REPORT_PROMPT_VERSION} {" "}{t("· server model · snapshot saved with input hash and output time")}
+                      </span>
+                    </div>
+                  </Panel>
+                  {reportOutput && (
+                    <Panel>
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="text-lg">{t("Generated report")}</h3>
+                          <p className="mt-1 text-xs text-muted">
+                            {reportOutput.at.slice(0, 19).replace("T", " ")} · {reportOutput.model}{" "}
+                            · {reportOutput.promptVersion} · {reportOutput.schemaVersion} ·{" "}
+                            {reportOutput.tokens.prompt + reportOutput.tokens.completion} {" "}{t("tokens · est. US$")}{reportOutput.estimatedCostUsd.toFixed(5)} {" "}{t("(not settled billing)")}
+                          </p>
+                          <p className="mt-1 break-all text-xs text-muted">
+                            {t("Input hash")} {" "}{reportOutput.inputHash.slice(0, 16)}…
+                          </p>
+                        </div>
+                        <Button
+                          onClick={() =>
+                            download(
+                              "sentinel-generated-report.md",
+                              reportOutput.markdown,
+                              "text/markdown",
+                            )
+                          }
+                        >
+                          <ArrowDownToLine size={14} />
+                          {t("Export Markdown")}
+                        </Button>
+                      </div>
+                      <pre className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed">
+                        {reportOutput.markdown}
+                      </pre>
+                    </Panel>
+                  )}
+                  {reportHistory.length > 0 && (
+                    <Panel>
+                      <h3 className="text-lg">{t("Saved report snapshots")}</h3>
+                      <ul className="mt-3 space-y-2 text-xs text-muted">
+                        {reportHistory.map((record) => (
+                          <li
+                            key={record.reportId}
+                            className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2"
+                          >
+                            <span className="min-w-0">
+                              <span className="block text-fg">{record.title}</span>
+                              <span className="block break-all">
+                                {record.at.slice(0, 19).replace("T", " ")} ·{" "}
+                                {record.model ?? t("unknown model")} · {record.promptVersion} ·{" "}
+                                {record.claimIds.length} {" "}{t("finding(s) · hash")}{" "}
+                                {record.inputHash.slice(0, 12)}…
+                              </span>
+                            </span>
+                            <Button
+                              variant="ghost"
+                              onClick={() =>
+                                download(
+                                  `sentinel-report-${record.reportId}.md`,
+                                  record.markdown,
+                                  "text/markdown",
+                                )
+                              }
+                            >
+                              <ArrowDownToLine size={14} />
+                              {t("Export")}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </Panel>
+                  )}
+                </div>
+              </Tabs.Content>
+            </Tabs.Root>
+          )}
+          <footer className="mt-8 flex items-start gap-2 border-t border-line pt-4 text-xs text-muted">
+            <ShieldCheck size={15} className="shrink-0" />
+            <p>
+              {t("Claims stay unverified until reviewed — including claims proposed by the model, whose quotes are re-checked against the page. Automated analysis runs only when the graph service answers; an empty result is shown as empty. A publication date is required for historical replay.")}
+            </p>
+          </footer>
+        </main>
+      </div>
+
+      <Modal
+        open={dialog !== null}
+        closeLabel={t("Close dialog")}
+        onOpenChange={(open) => {
+          if (!busy && !open) {
+            setDialog(null);
+            setError("");
+          }
+        }}
+        title={
+          dialog === "extract"
+            ? t("Batch extraction plan")
+            : dialog === "bond"
+              ? t("Add a green bond")
+              : dialog === "upload"
+                ? t("Import a source PDF")
+                : dialog === "claim"
+                  ? t("Capture a source-backed claim")
+                  : dialog === "metadata"
+                    ? t("Document metadata")
+                    : dialog === "link"
+                      ? t("Propose a document–bond link")
+                      : t("Export analysis input")
+        }
+        description={
+          dialog === "extract"
+            ? t("Choose pages and review the page budget, cache hits and estimated cost before starting. No call is made on page load.")
+            : dialog === "claim"
+              ? `PDF page ${pageNumber}. Keep the quote, scope and claim basis faithful to the source.`
+              : dialog === "upload"
+                ? t("Read and save the PDF in this browser. Up to 25 MB and 250 pages; text extraction does not run OCR.")
+                : dialog === "export"
+                  ? t("Download a versioned input package for the analysis integration. Leave the date blank for document review.")
+                  : t("Record only what the source establishes. Unknown fields can stay empty.")
+        }
+      >
+        <form className="flex flex-col gap-4" onSubmit={submit}>
+          {dialog === "extract" && currentDoc && (
+            <>
+              <div className="rounded-md border border-line bg-surface-2 p-3 text-xs">
+                {serverInfo ? (
+                  <p className="break-words">
+                    {t("Model:")} {" "}{serverInfo.model} {" "}{t("· prompt")} {" "}{serverInfo.promptVersion} {" "}{t("· rules")}{" "}
+                    {serverInfo.rulesVersion} {" "}{t("· schema")} {" "}{serverInfo.schemaVersion}
+                  </p>
+                ) : (
+                  <p>{t("Checking the extraction service…")}</p>
+                )}
+                {serverInfo && !serverInfo.configured && (
+                  <p role="alert" className="mt-2 text-accent">
+                    {t("No model key is configured on the server. Set SCNET_API_KEY (deploy) or .grok/scnet.local.json (local), then reopen this dialog.")}
+                  </p>
+                )}
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium">
+                    {t("Pages to extract ·")} {" "}{extractPages.length} {" "}{t("selected")}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      disabled={batchStatus === "RUNNING"}
+                      onClick={() =>
+                        setExtractPages(
+                          currentDoc.pages.filter((page) => page.text.trim()).map((page) => page.number),
+                        )
+                      }
+                    >
+                      {t("Select all text pages")}
+                    </Button>
+                    <Button
+                      disabled={batchStatus === "RUNNING" || !currentPage}
+                      onClick={() => currentPage && setExtractPages([currentPage.number])}
+                    >
+                      {t("Only page")} {" "}{currentPage?.number}
+                    </Button>
+                    <Button
+                      disabled={batchStatus === "RUNNING"}
+                      onClick={() => setExtractPages([])}
+                    >
+                      {t("Clear")}
+                    </Button>
+                  </div>
+                </div>
+                <div className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto rounded-md border border-line p-2">
+                  {currentDoc.pages.map((page) => {
+                    const state = pageStates[page.number];
+                    const hasText = Boolean(page.text.trim());
+                    const cached = cacheHits.includes(page.number);
+                    const selected = extractPages.includes(page.number);
+                    return (
+                      <label
+                        key={page.number}
+                        className={`flex items-start gap-3 rounded p-1.5 text-sm ${hasText ? "" : "opacity-50"}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          disabled={!hasText || batchStatus === "RUNNING"}
+                          checked={selected}
+                          onChange={(event) =>
+                            setExtractPages((previous) =>
+                              event.target.checked
+                                ? Array.from(new Set([...previous, page.number])).sort((a, b) => a - b)
+                                : previous.filter((item) => item !== page.number),
+                            )
+                          }
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <span>{t("Page")} {" "}{page.number}</span>
+                            <span className="text-xs text-muted">
+                              {hasText
+                                ? `${Math.min(page.text.length, EXTRACTION_PAGE_CHAR_LIMIT)} chars${page.text.length > EXTRACTION_PAGE_CHAR_LIMIT ? ` of ${page.text.length} (truncated to ${EXTRACTION_PAGE_CHAR_LIMIT})` : ""}`
+                                : t("no text")}
+                            </span>
+                            {cached && !state && selected && (
+                              <Badge title={t("Same page text, model, prompt and rules: no paid call needed")}>
+                                {t("Cached")}
+                              </Badge>
+                            )}
+                            {state && (
+                              <Badge
+                                accent={
+                                  state.status === "FAILED" ||
+                                  state.status === "BUDGET_STOP" ||
+                                  state.status === "STOPPED"
+                                }
+                              >
+                                {pageStatusLabel(state.status)}
+                              </Badge>
+                            )}
+                          </span>
+                          {state && (state.accepted > 0 || state.rejected > 0 || state.message) && (
+                            <span className="mt-1 block break-words text-xs text-muted">
+                              {state.accepted > 0 ? `${state.accepted} kept` : ""}
+                              {state.accepted > 0 && state.rejected > 0 ? " · " : ""}
+                              {state.rejected > 0
+                                ? `${state.rejected} rejected${
+                                    Object.keys(state.rejectedByCode).length
+                                      ? ` (${Object.entries(state.rejectedByCode)
+                                          .map(([code, count]) => `${code}:${count}`)
+                                          .join(", ")})`
+                                      : ""
+                                  }`
+                                : ""}
+                              {state.message ? ` ${state.message}` : ""}
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  Each selected page is sent as its own bounded request (API limits: max{" "}
+                  {EXTRACTION_MAX_PAGES} pages per call, {EXTRACTION_PAGE_CHAR_LIMIT.toLocaleString()}{" "}
+                  characters per page, {EXTRACTION_MAX_CHARS.toLocaleString()} total). Per-page calls
+                  keep failures isolated and let you retry only failed pages. Image-only pages are
+                  skipped. Bond-scoped claims are still dropped unless this document is linked to a
+                  bond.
+                </p>
+              </div>
+              <div className="rounded-md border border-line p-3">
+                <p className="text-sm font-medium">{t("Budget before running")}</p>
+                {planning ? (
+                  <p className="mt-1 text-xs text-muted">{t("Checking cache…")}</p>
+                ) : (
+                  <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
+                    <div>
+                      <dt className="text-muted">{t("Pages to call")}</dt>
+                      <dd data-extraction-pages-to-call={String(extractPlan.pending.length - extractPlan.cachedCount)}>
+                        {extractPlan.pending.length - extractPlan.cachedCount} {" "}{t("of")}{" "}
+                        {extractPlan.selected} {" "}{t("selected")}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">{t("Cache hits (no paid call)")}</dt>
+                      <dd>{extractPlan.cachedCount}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">{t("Characters to send")}</dt>
+                      <dd>{extractPlan.chars.toLocaleString()}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">{t("Est. tokens in / out")}</dt>
+                      <dd>
+                        {extractPlan.estimate.tokens.prompt.toLocaleString()} /{" "}
+                        {extractPlan.estimate.tokens.completion.toLocaleString()}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">{t("Est. cost (USD)")}</dt>
+                      <dd>${extractPlan.estimate.costUsd.toFixed(5)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-muted">{t("Budget remaining (USD)")}</dt>
+                      <dd>
+                        ${Math.max(0, (budgetValid ? budgetUsd : 0) - spentSoFar).toFixed(5)}
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                <p className="mt-2 text-xs leading-relaxed text-muted">
+                  Estimate only, using assumed price US${EXTRACTION_PRICE_ASSUMPTION.in}/M input
+                  tokens and US${EXTRACTION_PRICE_ASSUMPTION.out}/M output tokens. Per-page usage is
+                  recorded as an estimated cost; settled billing comes from the provider invoice.
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field
+                    label={t("Budget for this batch (USD)")}
+                    hint={t("The run stops before any call that would exceed this budget.")}
+                  >
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.001"
+                      value={budgetInput}
+                      disabled={batchStatus === "RUNNING"}
+                      onChange={(event) => setBudgetInput(event.target.value)}
+                    />
+                  </Field>
+                  <div className="text-xs text-muted">
+                    <p>
+                      {t("Batch status:")} {" "}<strong className="text-fg">{pretty(batchStatus)}</strong>
+                    </p>
+                    {batchId && <p className="mt-1 break-all">{t("Batch")} {" "}{batchId}</p>}
+                    {spentSoFar > 0 && (
+                      <p className="mt-1">{t("Estimated spend so far: US$")}{spentSoFar.toFixed(5)}</p>
+                    )}
+                    {extractPlan.pending.length > 0 && !planning && (
+                      <p className="mt-1">
+                        {extractPlan.pending.length} {" "}{t("page(s) pending in this batch.")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {extractError && (
+                <p
+                  role="alert"
+                  className="flex items-start gap-2 rounded-md border border-accent p-3 text-sm text-fg"
+                >
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0 text-accent" />
+                  <span>{extractError}</span>
+                </p>
+              )}
+            </>
+          )}
+          {dialog === "bond" && (
+            <>
+              <Field label={t("Legal issuer name")}>
+                <Input name="issuer" required maxLength={250} placeholder={t("Issuer legal entity")} />
+              </Field>
+              <Field label={t("Bond name")}>
+                <Input
+                  name="name"
+                  required
+                  maxLength={300}
+                  placeholder={t("Issue, currency, amount, maturity")}
+                />
+              </Field>
+              <Field label={t("ISIN, if sourced")}>
+                <Input name="isin" maxLength={100} />
+              </Field>
+              <Field label={t("Identity source / items to confirm")}>
+                <Textarea name="note" maxLength={2000} />
+              </Field>
+            </>
+          )}
+          {dialog === "upload" && (
+            <>
+              <Field label={t("PDF file")}>
+                <Input name="pdf" type="file" accept="application/pdf,.pdf" required />
+              </Field>
+              <Field label={t("Issuer")}>
+                <select
+                  name="issuerId"
+                  className={inputClass}
+                  defaultValue={activeBond?.issuerId || workspace.issuers[0]?.id}
+                >
+                  {workspace.issuers.map((issuer) => (
+                    <option key={issuer.id} value={issuer.id}>
+                      {issuer.legalName}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={t("Document title")}>
+                <Input name="title" maxLength={500} placeholder={t("Uses the filename if left empty")} />
+              </Field>
+              <Field label={t("Document type")}>
+                <select name="type" className={inputClass} defaultValue="OTHER">
+                  {documentTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {pretty(type)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </>
+          )}
+          {(dialog === "metadata" || dialog === "upload") && (
+            <>
+              <Field label={t("Publisher")}>
+                <Input
+                  name="publisher"
+                  maxLength={250}
+                  defaultValue={dialog === "metadata" ? currentDoc?.publisher : ""}
+                />
+              </Field>
+              <Field label={t("Original source URL")}>
+                <Input
+                  name="sourceUrl"
+                  type="url"
+                  pattern="https?://.*"
+                  defaultValue={dialog === "metadata" ? currentDoc?.sourceUrl : ""}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label={t("Publication date")}
+                  hint={t("Leave blank if unknown; not the assurance signing date.")}
+                >
+                  <Input
+                    name="publicationDate"
+                    type="date"
+                    defaultValue={dialog === "metadata" ? currentDoc?.publicationDate || "" : ""}
+                  />
+                </Field>
+                <Field label={t("Reporting period")}>
+                  <Input
+                    name="period"
+                    maxLength={250}
+                    defaultValue={dialog === "metadata" ? currentDoc?.reportingPeriod : ""}
+                    placeholder={t("As stated in the source")}
+                  />
+                </Field>
+              </div>
+            </>
+          )}
+          {dialog === "claim" && (
+            <>
+              <Field label={t("Claim")}>
+                <Textarea
+                  name="text"
+                  required
+                  maxLength={5000}
+                  placeholder={t("A single checkable statement, preserving estimated/reported wording")}
+                />
+              </Field>
+              <Field label={t("Monitoring category")}>
+                <select name="eventType" className={inputClass}>
+                  {eventTypes.map((type) => (
+                    <option key={type} value={type}>
+                      {pretty(type)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label={t("Scope")}>
+                  <select
+                    className={inputClass}
+                    name="scope"
+                    value={claimScope}
+                    onChange={(event) => setClaimScope(event.target.value as Claim["scope"])}
+                  >
+                    {scopeLevels.map((scope) => (
+                      <option key={scope}>{scope}</option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t("Claim basis")}>
+                  <select name="basis" className={inputClass} defaultValue="UNKNOWN">
+                    {claimBases.map((basis) => (
+                      <option key={basis} value={basis}>
+                        {pretty(basis)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <Field label={t("Scope description")}>
+                <Input
+                  name="scopeDescription"
+                  required
+                  maxLength={1000}
+                  placeholder={t("Name the bond, portfolio or project covered")}
+                />
+              </Field>
+              <BondSelect
+                workspace={workspace}
+                issuerId={currentDoc?.issuerId}
+                required={claimScope === "BOND"}
+              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field label={t("Event / effective date")}>
+                  <Input name="eventDate" type="date" />
+                </Field>
+                <Field label={t("Reporting period")}>
+                  <Input name="period" maxLength={250} />
+                </Field>
+              </div>
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 text-sm text-muted">
+                  {t("Optional metric fields")}
+                </summary>
+                <div className="flex flex-col gap-3">
+                  <Field label={t("Metric name")}>
+                    <Input name="metric" maxLength={250} />
+                  </Field>
+                  <Field label={t("Value as reported")}>
+                    <Input name="value" maxLength={250} />
+                  </Field>
+                  <Field label={t("Unit / currency")}>
+                    <Input name="unit" maxLength={100} />
+                  </Field>
+                </div>
+              </details>
+            </>
+          )}
+          {dialog === "link" && (
+            <>
+              <BondSelect workspace={workspace} issuerId={currentDoc?.issuerId} required />
+              <Field label={t("Relationship")}>
+                <select name="relationship" className={inputClass}>
+                  {["TERMS_FOR", "FRAMEWORK_APPLIES_TO", "REVIEW_COVERS", "REPORT_COVERS"].map(
+                    (relationship) => (
+                      <option key={relationship}>{relationship}</option>
+                    ),
+                  )}
+                </select>
+              </Field>
+            </>
+          )}
+          {(dialog === "claim" || dialog === "link") && (
+            <Field
+              label={`Exact source passage · PDF p.${pageNumber}`}
+              hint={t("The quote must occur on this source page. Include the necessary table headings and units.")}
+            >
+              <Textarea name="quote" required maxLength={20000} defaultValue={selection} rows={5} />
+            </Field>
+          )}
+          {dialog === "export" && (
+            <Field
+              label={t("Replay as-of date (optional)")}
+              hint={t("Only documents published on or before this day are included. UNKNOWN dates are excluded from replay. Human review decisions are never sent to analysis.")}
+            >
+              <Input name="asOfDate" type="date" />
+            </Field>
+          )}
+          {error && (
+            <p role="alert" className="text-sm text-accent">
+              {error}
+            </p>
+          )}
+          {busy && (
+            <p role="status" className="text-sm text-muted">
+              {busy}
+            </p>
+          )}
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={
+              disabled ||
+              (dialog === "extract" &&
+                (planning ||
+                  !serverInfo?.configured ||
+                  !budgetValid ||
+                  extractPlan.pending.length === 0))
+            }
+          >
+            {busy
+              ? t("Working…")
+              : dialog === "extract"
+                ? batchStatus === "STOPPED" || batchStatus === "PARTIAL" || batchStatus === "FAILED"
+                  ? `Retry unfinished pages (${extractPlan.pending.length})`
+                  : `Start extraction (${extractPlan.pending.length} page${extractPlan.pending.length === 1 ? "" : "s"})`
+                : dialog === "export"
+                  ? t("Download input package")
+                  : dialog === "upload"
+                    ? t("Read and save PDF")
+                    : t("Save")}
+          </Button>
+        </form>
+      </Modal>
+    </div>
+    </LocaleContext.Provider>
+  );
+}
+
+function BondSelect({
+  workspace,
+  issuerId,
+  required,
+}: {
+  workspace: Workspace;
+  issuerId?: string;
+  required: boolean;
+}) {
+  const locale = useContext(LocaleContext);
+  const t = (text: string) => translate(locale, text);
+  return (
+    <Field
+      label={`Related bond${required ? " (required)" : " (optional)"}`}
+      hint={t("A related bond does not turn project or portfolio figures into bond figures.")}
+    >
+      <select name="bondId" className={inputClass} required={required} defaultValue="">
+        <option value="">{t("Not assigned")}</option>
+        {workspace.bonds
+          .filter((bond) => bond.issuerId === issuerId)
+          .map((bond) => (
+            <option key={bond.id} value={bond.id}>
+              {bond.name}
+            </option>
+          ))}
+      </select>
+    </Field>
+  );
+}
+
+function Empty({ text }: { text: string }) {
+  return <Panel className="border-dashed py-8 text-sm text-muted">{text}</Panel>;
+}
+
+function ClaimCard({
+  claim,
+  workspace,
+  openDocument,
+  issues,
+  children,
+  evidenceTourTarget,
+}: {
+  claim: Claim;
+  workspace: Workspace;
+  openDocument: (id: string, page: number) => void;
+  issues?: ReconciliationIssue[];
+  children?: ReactNode;
+  evidenceTourTarget?: string;
+}) {
+  const locale = useContext(LocaleContext);
+  const t = (text: string) => translate(locale, text);
+  const review = latestReview(workspace, claim);
+  const history = workspace.reviews.filter((row) => row.claimId === claim.id);
+  return (
+    <Panel>
+      <div className="flex flex-wrap gap-2">
+        <Badge accent={!review}>{review ? pretty(review.decision) : t("Review pending")}</Badge>
+        <Badge>{claim.scope}</Badge>
+        <Badge>{pretty(claim.basis)}</Badge>
+        <Badge
+          title={
+            claim.extractionMethod === "LLM" && claim.extractionModel
+              ? `Extracted by ${claim.extractionModel} · ${claim.extractionPromptVersion ?? "extraction-v1"} · ${claim.extractionAt?.slice(0, 19).replace("T", " ")}`
+              : t("Captured manually by an analyst")
+          }
+        >
+          {claim.extractionMethod === "LLM" ? t("AI-extracted") : t("Manual")}
+        </Badge>
+        {claim.extractionUncertainty && (
+          <Badge title={t("Extraction ambiguity only — not a verification confidence")}>
+            {t("Extraction uncertainty:")} {" "}{pretty(claim.extractionUncertainty.kind)}
+          </Badge>
+        )}
+      </div>
+      {claim.extractionMethod === "LLM" &&
+        (claim.extractionRunId || claim.extractionBatchId) && (
+          <p data-extraction-claim={claim.id} className="mt-2 break-all text-xs text-muted">
+            {t("Run")} {" "}{claim.extractionRunId ?? t("not recorded")}
+            {claim.extractionBatchId ? ` · batch ${claim.extractionBatchId}` : ""} ·{" "}
+            {claim.extractionModel ?? t("model unknown")} ·{" "}
+            {claim.extractionPromptVersion ?? t("prompt unknown")}
+          </p>
+        )}
+      <h3 className="mt-3 text-lg">{claim.text}</h3>
+      <p className="mt-2 text-xs text-muted">
+        {claim.scopeDescription} · {pretty(claim.eventType)} ·{" "}
+        {claim.reportingPeriod || t("Period not recorded")}
+      </p>
+      {claim.extractionUncertainty && (
+        <p className="mt-3 rounded-md border border-line bg-surface-2 p-3 text-xs">
+          <span className="font-medium">{t("Extraction uncertainty:")}</span>{" "}
+          {claim.extractionUncertainty.reason}{" "}
+          <span className="text-muted">
+            {t("Describes source ambiguity only; it is not a verification confidence or review decision.")}
+          </span>
+        </p>
+      )}
+      {issues && issues.length > 0 && (
+        <div className="mt-3 rounded-md border border-line p-3 text-xs">
+          <p className="font-medium">{t("Reconciliation — for human review (claim unchanged)")}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
+            {issues.map((issue, index) => (
+              <li key={`${issue.code}-${index}`}>
+                <span className="text-fg">{issue.code}</span>: {issue.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {claim.evidenceIds.map((ref) => {
+        const evidence = workspace.evidence.find((row) => row.id === ref)!;
+        const doc = workspace.documents.find((row) => row.id === evidence.documentId)!;
+        return (
+          <div key={ref} className="mt-4 border-l-2 border-accent pl-4">
+            <blockquote className="whitespace-pre-wrap break-words text-sm text-muted">
+              {evidence.quote}
+            </blockquote>
+            <Button
+              variant="ghost"
+              className="mt-2 h-auto justify-start px-0 text-left"
+              data-tour={evidenceTourTarget}
+              onClick={() => openDocument(doc.id, evidence.page)}
+            >
+              <FileText size={14} />
+              <span>
+                {doc.title} · p.{evidence.page}
+              </span>
+            </Button>
+          </div>
+        );
+      })}
+      {review && <p className="mt-3 text-sm">{t("Review:")} {" "}{review.reason}</p>}
+      {history.length > 0 && (
+        <details className="mt-3 text-xs text-muted">
+          <summary className="min-h-11 cursor-pointer py-3">
+            {t("Review history (")}{history.length})
+          </summary>
+          {history.map((item) => (
+            <p key={item.id} className="mb-2">
+              {item.reviewedAt} · {item.decision} · {item.reason}
+            </p>
+          ))}
+        </details>
+      )}
+      {children}
+    </Panel>
+  );
+}

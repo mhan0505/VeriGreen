@@ -1,0 +1,226 @@
+import { z } from "zod";
+import {
+  claimBases,
+  eventTypes,
+  scopeLevels,
+  uncertaintySchema,
+} from "./contracts.ts";
+import { normalizeQuote } from "./workspace.ts";
+
+/** Bump when the prompt or rules change so the extraction cache invalidates. */
+export const EXTRACTION_PROMPT_VERSION = "extraction-v2";
+export const EXTRACTION_RULES_VERSION = "rules-v1";
+
+/**
+ * What the model is allowed to return. Deliberately narrower than `Claim`:
+ * no IDs, no issuer, no verification status. The model proposes; the product
+ * decides identity, links and review state.
+ */
+export const extractedClaimSchema = z.object({
+  page: z.number().int().positive(),
+  quote: z.string().min(12).max(600),
+  text: z.string().min(1).max(600),
+  eventType: z.enum(eventTypes),
+  scope: z.enum(scopeLevels),
+  scopeDescription: z.string().min(1).max(300),
+  basis: z.enum(claimBases),
+  eventDate: z.iso.date().nullable(),
+  reportingPeriod: z.string().max(120),
+  metricName: z.string().max(160),
+  // Qualitative category lists and reviewer opinions can be longer than a
+  // numeric value. Keep the field bounded at the same size as the evidence
+  // quote; the full source wording still belongs in `quote`.
+  valueRaw: z.string().max(600),
+  unit: z.string().max(60),
+  // Extraction ambiguity only (not verification confidence). Optional so
+  // responses produced before this field existed still pass the gate.
+  uncertainty: uncertaintySchema.nullable().optional(),
+});
+
+export type ExtractedClaim = z.infer<typeof extractedClaimSchema>;
+export type ExtractionPage = { number: number; text: string };
+
+export const EXTRACTION_MAX_PAGES = 6;
+export const EXTRACTION_MAX_CHARS = 20_000;
+export const EXTRACTION_PAGE_CHAR_LIMIT = 6_000;
+export const EXTRACTION_MAX_CLAIMS = 12;
+
+export const extractionRequestSchema = z.object({
+  model: z.string().min(1).max(80).optional(),
+  document: z.object({
+    title: z.string().min(1).max(300),
+    type: z.string().min(1).max(40),
+    publisher: z.string().max(200),
+    reportingPeriod: z.string().max(120),
+    pages: z
+      .array(z.object({ number: z.number().int().positive(), text: z.string() }))
+      .min(1)
+      .max(EXTRACTION_MAX_PAGES),
+  }),
+  bonds: z.array(z.object({ id: z.string().min(1), name: z.string().min(1) })).max(20),
+});
+
+export type ExtractionRequest = z.infer<typeof extractionRequestSchema>;
+
+const RULES = [
+  "You extract disclosure claims about green bond use of proceeds from the supplied page text.",
+  "Return JSON only, shaped as {\"claims\":[ ... ]}.",
+  "Each claim object must have exactly these keys:",
+  "page (integer), quote (verbatim span copied from that page), text (one sentence describing the claim),",
+  "eventType (PROCEEDS_ALLOCATION | REPORTING_EVIDENCE | COMMITMENT_CHANGE_INCONSISTENCY),",
+  "scope (BOND | PROGRAMME | PORTFOLIO | ISSUER | PROJECT | UNKNOWN), scopeDescription,",
+  "basis (COMMITMENT | REPORTED_ACTUAL | ESTIMATE | REVIEW_OPINION | SEARCH_OBSERVATION | UNKNOWN),",
+  "eventDate (YYYY-MM-DD or null), reportingPeriod, metricName, valueRaw, unit,",
+  "uncertainty (null, or {\"kind\":\"EXTRACTION_AMBIGUOUS\"|\"SOURCE_INCOMPLETE\"|\"SCOPE_AMBIGUOUS\",\"reason\":\"...\"}).",
+  "",
+  "Hard rules:",
+  "- quote must be one contiguous span copied character for character from the given page text; never paraphrase, reorder columns, or stitch separate table cells/rows together.",
+  "- For tables, quote only a short contiguous row or cell sequence in the exact reading order shown in Page text. If no contiguous quote is safe, skip the claim.",
+  "- Use only what the pages state. Never add outside knowledge, never compute derived figures, never guess a date.",
+  "- If the document does not state a date, use null. If it does not state a period or unit, use an empty string.",
+  "- Keep valueRaw to the raw number or a short qualitative label (preferably at most 240 characters); never copy a full page or unrelated prose into valueRaw.",
+  "- Mark basis ESTIMATE when the text says projected, expected, estimated or target; COMMITMENT for promises;",
+  "  REPORTED_ACTUAL only for figures reported as already allocated or achieved; REVIEW_OPINION for reviewer statements.",
+  "- REVIEW_OPINION is a basis, never an eventType. For an opinion or assessment, use eventType REPORTING_EVIDENCE and basis REVIEW_OPINION.",
+  "- Use scope BOND only when the text ties the figure to one named bond; otherwise PROGRAMME, PORTFOLIO, ISSUER or UNKNOWN.",
+  "- Do not output a verification decision, confidence score, your own rating, or a recommendation.",
+  "  You may report a reviewer's stated opinion as source content with basis REVIEW_OPINION; do not endorse it as this product's verification decision.",
+  "- uncertainty describes only extraction ambiguity: unclear wording or table layout (EXTRACTION_AMBIGUOUS), a missing page/footnote (SOURCE_INCOMPLETE), or unclear scope (SCOPE_AMBIGUOUS). Use null when nothing is ambiguous. Never use it as a confidence score or a verification decision.",
+  "- Skip pages that contain no disclosure claim. Return {\"claims\":[]} rather than inventing content.",
+].join("\n");
+
+export function buildExtractionMessages(
+  request: ExtractionRequest,
+): { role: "system" | "user"; content: string }[] {
+  const bondList = request.bonds.length
+    ? request.bonds.map((bond) => `- ${bond.name}`).join("\n")
+    : "- (no bond linked to this document yet)";
+
+  const pages = request.document.pages
+    .map((page) => `<<<PAGE ${page.number}>>>\n${page.text}`)
+    .join("\n\n");
+
+  return [
+    { role: "system", content: RULES },
+    {
+      role: "user",
+      content: [
+        `Document: ${request.document.title}`,
+        `Document type: ${request.document.type}`,
+        `Publisher: ${request.document.publisher || "UNKNOWN"}`,
+        `Reporting period recorded by the analyst: ${request.document.reportingPeriod || "UNKNOWN"}`,
+        "Bonds linked to this document:",
+        bondList,
+        "",
+        "Page text:",
+        pages,
+      ].join("\n"),
+    },
+  ];
+}
+
+/** Models wrap JSON in prose or fences; take the outermost object and parse it. */
+export function parseExtractionResponse(raw: string): { items: unknown[]; problem?: string } {
+  const text = String(raw ?? "").trim();
+  if (!text) return { items: [], problem: "The model returned an empty response." };
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start)
+    return { items: [], problem: "The model response contained no JSON object." };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return { items: [], problem: "The model response was not valid JSON." };
+  }
+  const claims = (parsed as { claims?: unknown })?.claims;
+  if (!Array.isArray(claims))
+    return { items: [], problem: "The model response had no `claims` array." };
+  return { items: claims };
+}
+
+export type RejectionCode =
+  | "SCHEMA"
+  | "PAGE_NOT_SENT"
+  | "QUOTE_TOO_SHORT"
+  | "QUOTE_NOT_ON_PAGE"
+  | "NO_BOND_LINK"
+  | "DUPLICATE";
+
+export type RejectedClaim = { code: RejectionCode; reason: string; value: unknown };
+
+/**
+ * Second gate, independent of the model: a claim only survives if its quote is
+ * really on the page it names. Without this, an invented or paraphrased quote
+ * would pass `validateWorkspace` and look like evidence.
+ */
+export function validateExtractedClaims(input: {
+  pages: ExtractionPage[];
+  items: unknown[];
+  allowBondScope: boolean;
+}): { accepted: ExtractedClaim[]; rejected: RejectedClaim[] } {
+  const byPage = new Map(input.pages.map((page) => [page.number, page.text]));
+  const accepted: ExtractedClaim[] = [];
+  const rejected: RejectedClaim[] = [];
+  const seen = new Set<string>();
+
+  for (const item of input.items) {
+    const parsed = extractedClaimSchema.safeParse(item);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      const field = issue?.path.length ? issue.path.join(".") : "claim";
+      const detail = issue?.message ? ` (${field}: ${issue.message})` : "";
+      rejected.push({
+        code: "SCHEMA",
+        reason: `Shape does not match the claim schema${detail}.`,
+        value: item,
+      });
+      continue;
+    }
+    const claim = parsed.data;
+    const pageText = byPage.get(claim.page);
+    if (!pageText) {
+      rejected.push({
+        code: "PAGE_NOT_SENT",
+        reason: `Page ${claim.page} was not sent to the model.`,
+        value: item,
+      });
+      continue;
+    }
+    const quote = normalizeQuote(claim.quote);
+    if (quote.length < 12) {
+      rejected.push({
+        code: "QUOTE_TOO_SHORT",
+        reason: "Quote is too short to be evidence.",
+        value: item,
+      });
+      continue;
+    }
+    if (!normalizeQuote(pageText).includes(quote)) {
+      rejected.push({
+        code: "QUOTE_NOT_ON_PAGE",
+        reason: "Quote does not appear on the cited page.",
+        value: item,
+      });
+      continue;
+    }
+    if (claim.scope === "BOND" && !input.allowBondScope) {
+      rejected.push({
+        code: "NO_BOND_LINK",
+        reason: "Bond-scoped claim but no bond is linked to this document yet.",
+        value: item,
+      });
+      continue;
+    }
+    const key = `${claim.page}::${quote}::${claim.eventType}`;
+    if (seen.has(key)) {
+      rejected.push({ code: "DUPLICATE", reason: "Duplicate of an earlier claim.", value: item });
+      continue;
+    }
+    seen.add(key);
+    accepted.push(claim);
+    if (accepted.length >= EXTRACTION_MAX_CLAIMS) break;
+  }
+
+  return { accepted, rejected };
+}

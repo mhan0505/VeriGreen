@@ -1,0 +1,78 @@
+{
+  "contractVersion": "sentinel-analysis-v1",
+  "requestId": "run-dev-replay-2025-12-31",
+  "findings": [
+    {
+      "id": "F-R1-B001",
+      "claimIds": [
+        "C004",
+        "C003",
+        "C001",
+        "C002"
+      ],
+      "evidenceIds": [
+        "EV004",
+        "EV003",
+        "EV001",
+        "EV002"
+      ],
+      "status": "SUPPORTED",
+      "alertDecision": "NO",
+      "reason": "Trạng thái vốn của B001 cập nhật từ fully allocated or earmarked (tại 2023-03-31) sang fully allocated (tại 2025-03-31). Tổng phân bổ được báo cáo tại 2025-03-31 là 7,850 HK$ million. Đây là cập nhật trạng thái, không phải mâu thuẫn.",
+      "nextAction": "Không phát cảnh báo mới; theo dõi kỳ báo cáo tiếp theo; tỷ lệ tài trợ/tái tài trợ cuối kỳ xem R4."
+    },
+    {
+      "id": "F-R2-B001",
+      "claimIds": [
+        "C005",
+        "C006"
+      ],
+      "evidenceIds": [
+        "EV005",
+        "EV006"
+      ],
+      "status": "SUPPORTED",
+      "alertDecision": "NO",
+      "reason": "Phân bổ cho T2 Concourse (riêng B001): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác.",
+      "nextAction": "Không cần cảnh báo; theo dõi kỳ tiếp theo."
+    },
+    {
+      "id": "F-R3-B001",
+      "claimIds": [
+        "C007",
+        "C009",
+        "C008",
+        "C010"
+      ],
+      "evidenceIds": [
+        "EV007",
+        "EV009",
+        "EV008",
+        "EV010"
+      ],
+      "status": "SUPPORTED",
+      "alertDecision": "NO",
+      "reason": "Điện tiết kiệm ước tính giữ nguyên 45,000 MWh/year; CO₂e tránh được ước tính 17,500 → 17,100 tCO2e/year (-400, -2.3%) từ 2024-03-31 đến 2025-03-31. Các claim này chưa đủ khẳng định nguyên nhân duy nhất hay hiệu quả thực đo giảm.",
+      "nextAction": "Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành."
+    },
+    {
+      "id": "F-R4-B001",
+      "claimIds": [
+        "C011",
+        "C012",
+        "C001",
+        "C002"
+      ],
+      "evidenceIds": [
+        "EV011",
+        "EV012",
+        "EV001",
+        "EV002"
+      ],
+      "status": "UNVERIFIED",
+      "alertDecision": "NEEDS_REVIEW",
+      "reason": "Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2025-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.",
+      "nextAction": "Giữ CHUA_DU/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại."
+    }
+  ]
+}

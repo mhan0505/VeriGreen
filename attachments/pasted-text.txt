@@ -1,0 +1,1008 @@
+Phân tích Hong Kong AI Agents Challenge 2026–2027
+Đáng cân nhắc tham gia
+AI Agent / Applied AI
+Quốc tế
+hkcd.com.hk
+Đánh giá ban đầu: Đây không đơn thuần là cuộc thi xây dựng chatbot hay mô hình Machine Learning. Ban tổ chức muốn các đội tạo ra một hệ thống AI Agent có khả năng thực hiện quy trình công việc thực tế, biết sử dụng công cụ, xử lý dữ liệu, kiểm tra kết quả và tạo ra đầu ra có giá trị cho tổ chức.
+
+Điểm quan trọng nhất: Đừng tham gia với tư duy xây một mô hình AI thật phức tạp. Hãy tham gia với tư duy xây một sản phẩm có thể giải quyết một vấn đề thực tế, có thể trình diễn và có thể kiểm chứng.
+1. Tổng quan cuộc thi
+Theo Participant Handbook:
+Hạng mục	Thông tin
+Tên	Hong Kong AI Agents Challenge
+Đơn vị tổ chức	Cyberport, HKISI-CAS, NetDragon, SPDB Hong Kong Branch
+Đối tượng	Sinh viên, viện nghiên cứu, doanh nghiệp
+Phạm vi	Mainland China, Hong Kong và quốc tế
+Quy mô đội	Tối đa 5 thành viên, không tính giảng viên hướng dẫn
+Đăng ký	03/01/2027
+Bán kết	Tháng 01–02/2027
+Chung kết dự kiến	Tháng 03/2027, Hong Kong
+Cơ cấu giải thưởng:
+Giải	Số lượng	Tiền thưởng
+Grand Prize	1	HK$100,000
+First Prize	5	HK$50,000/đội
+Second Prize	5	HK$20,000/đội
+Third Prize	5	HK$10,000/đội
+Giá trị của cuộc thi còn nằm ở các cơ hội đi kèm: thực tập, hướng dẫn nghiên cứu, cơ hội phỏng vấn Research Assistant/Assistant Engineer tại HKISI-CAS, thương mại hóa sản phẩm qua NetDragon và kết nối hệ sinh thái khởi nghiệp Cyberport. Đây là những quyền lợi được handbook nêu, không phải cam kết tuyển dụng hay đầu tư. (Trang 15–16)
+_Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+2. Cuộc thi có những hướng nào?
+Handbook chia thành Open Track và Designated Track. Phần Designated Track có 16 kịch bản, thuộc ba nhóm ngành.
+2.1. Phân loại 16 kịch bản
+A. Finance & Business — 7 kịch bản
+1. Nghiên cứu thông tin và hỗ trợ ra quyết định nhanh.
+2. Tự động hóa xử lý tài liệu và quy trình lặp lại.
+3. Giám sát và cảnh báo rủi ro.
+4. Soạn thảo văn bản, biên bản và báo cáo.
+5. Trợ lý thời gian thực cho nhân viên ngân hàng.
+6. Hỏi đáp quy định và truy xuất chính sách nội bộ.
+7. Nền tảng no-code để nhân viên tự tạo Agent.
+B. Healthcare & Wellness — 3 kịch bản
+8. Chẩn đoán nâng cao từ ảnh y tế và dữ liệu giải phẫu bệnh.
+9. Chẩn đoán ca bệnh từ nhiều phương thức và góc chụp.
+10. Ra quyết định y tế và quản lý điều trị xuyên suốt.
+C. Education & Cultural Creativity — 6 kịch bản
+11. Sách tranh tương tác đa ngôn ngữ.
+12. Tự động sản xuất video giáo dục.
+13. Thiết kế bài giảng và giáo án thông minh.
+14. Sáng tạo nội dung IP văn hóa Trung Hoa.
+15. Chuyển một câu mô tả thành bài hát.
+16. Tự động hóa xét duyệt hồ sơ và quản lý dự án.
+Ngoài ra, website chính thức của Cyberport làm rõ có Open Track, chia thành Student Group và Commercial Group. Student Group không giới hạn lĩnh vực hay tình huống ứng dụng, nhưng cần cung cấp giấy tờ chứng minh tư cách sinh viên. Đây là thông tin quan trọng mà handbook chưa trình bày rõ. cyberport.hk
+
+
+Nguồn chi tiết các kịch bản: trang 3–14 của Participant Handbook. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+3. Ban giám khảo thực sự muốn đánh giá điều gì?
+Cơ cấu điểm chính thức — 100 điểm
+Technological Innovation & Safety
+30%
+Đổi mới công nghệ, kiến trúc, bảo mật và trách nhiệm AI.
+Functionality & User Experience
+25%
+Agent hiểu mục tiêu, phân rã tác vụ, gọi công cụ và hoàn thành công việc.
+Scenario Adaptability
+25%
+Giải quyết đúng vấn đề ngành, tính khả thi và khả năng tái lập.
+Business Value & Social Impact
+20%
+Khả năng thương mại hóa, mở rộng và tác động xã hội.
+cyberport.hk
+Đọc cơ cấu điểm theo tư duy chiến lược
+Thứ nhất: 55 điểm dành cho công nghệ và khả năng thực thi.
+
+Một sản phẩm chỉ có giao diện đẹp và gọi API của một LLM không tạo được lợi thế lớn. Giám khảo muốn nhìn thấy năng lực Agent thực sự:
+- Hiểu yêu cầu của người dùng.
+- Chia một yêu cầu lớn thành nhiều nhiệm vụ.
+- Lựa chọn và gọi đúng công cụ.
+- Kiểm tra kết quả sau khi thực hiện.
+- Xử lý lỗi, thử lại và biết lúc nào phải yêu cầu con người can thiệp.
+Thứ hai: 25 điểm dành cho tính phù hợp với tình huống thực tế.
+
+Bạn không thể chỉ nói: "Agent này giúp doanh nghiệp tăng hiệu suất".
+
+Phải chứng minh được:
+- Người dùng cụ thể là ai?
+- Họ đang gặp vấn đề gì?
+- Hiện tại quy trình mất bao lâu?
+- Agent thay thế hoặc hỗ trợ bước nào?
+- Kết quả đầu ra có thực sự sử dụng được không?
+Thứ ba: 20 điểm dành cho giá trị kinh doanh và xã hội.
+
+Đội thi phải giải thích được ai sẽ trả tiền, lợi ích kinh tế nằm ở đâu, chi phí vận hành như thế nào và khả năng triển khai ở quy mô lớn.
+
+Một insight đáng chú ý: tiêu chí Scenario Adaptability còn xem xét mức độ phụ thuộc vào tài nguyên bên ngoài và khả năng tái lập giải pháp. Vì vậy, một sản phẩm phụ thuộc quá nhiều vào API trả phí hoặc dữ liệu độc quyền sẽ có rủi ro khi thuyết phục giám khảo về khả năng triển khai.
+4. Đánh giá mức độ phù hợp của các track
+Đây là đánh giá chiến lược của mình, không phải xếp hạng chính thức của ban tổ chức.
+Hướng	Độ phù hợp	Nhận xét
+Finance #1 — Information Research	Rất cao	Hợp Data Science, KG, truy xuất và kiểm chứng thông tin
+Finance #6 — Compliance QA	Cao	Dễ tạo demo, nhưng cần điểm khác biệt
+Finance #2 — Document Automation	Cao	Có bài toán dữ liệu rõ, khả thi về kỹ thuật
+Finance #3 — Risk Monitoring	Khá cao	Có chiều sâu dữ liệu nhưng cần pipeline cập nhật
+Open Track — Student Group	Rất cao	Linh hoạt để phát triển hướng KG cho AI Agents
+Healthcare	Thấp	Đòi hỏi dữ liệu, chuyên môn và kiểm chứng lâm sàng
+Education & Creativity	Trung bình	Một số bài toán phù hợp nhưng không tận dụng tốt lợi thế nghiên cứu KG hiện có
+Đặc biệt, mình không khuyến nghị chọn Healthcare chỉ vì lĩnh vực này đang có nhiều ứng dụng AI. Ba kịch bản y tế có yêu cầu kỹ thuật và kiểm chứng tương đối nặng. Đội không có người hiểu chuyên môn y tế và quyền truy cập dữ liệu phù hợp sẽ gặp bất lợi.
+5. Hướng sản phẩm mình đề xuất: kết hợp Finance + Knowledge Graph + AI Agent
+Đây là phần đáng đầu tư suy nghĩ nhất.
+
+Bạn đã có hướng nghiên cứu Knowledge Graph cho AI Agents, tập trung vào quản lý nguồn gốc thông tin, quan hệ giữa các thành phần, lịch sử thay đổi, đánh giá tài nguyên có thể loại bỏ và khả năng khôi phục.
+
+Thay vì bỏ hướng nghiên cứu đó để làm một chatbot tài chính thông thường, mình đề xuất biến nó thành một sản phẩm có người dùng cụ thể.
+Đề xuất ưu tiên
+EvidenceGraph
+Multi-source Financial Research & Risk Intelligence Agent
+
+Một AI Agent hỗ trợ chuyên viên nghiên cứu doanh nghiệp, phân tích thông tin và nhận diện rủi ro dựa trên bằng chứng có thể truy xuất.
+polyvia.ai
+Vấn đề cần giải quyết
+
+Một chuyên viên phân tích phải đọc nhiều nguồn thông tin về một doanh nghiệp: báo cáo tài chính, công bố thông tin, thông báo của doanh nghiệp, tin tức và dữ liệu ngành.
+
+Các nguồn có thể không đồng nhất, có thông tin mâu thuẫn hoặc cập nhật tại những thời điểm khác nhau.
+
+Agent sẽ hỗ trợ tổng hợp bằng chứng, xác định các điểm bất thường và tạo báo cáo nghiên cứu có trích dẫn.
+Quy trình dự kiến
+1. User Query
+   
+   Người dùng nhập tên doanh nghiệp và câu hỏi nghiên cứu.
+2. Research Agent
+   
+   Phân rã tác vụ, tìm kiếm và thu thập thông tin từ nhiều nguồn.
+3. Extraction & Entity Resolution
+   
+   Trích xuất sự kiện, số liệu và thực thể; chuẩn hóa các đối tượng trùng lặp.
+4. Knowledge Graph
+   
+   Kết nối doanh nghiệp, sự kiện, tuyên bố, tài liệu và nguồn bằng chứng; lưu quan hệ hỗ trợ, mâu thuẫn và cập nhật.
+5. Verification Agent
+   
+   Đối chiếu các tuyên bố, kiểm tra thời điểm, độ tin cậy và phát hiện mâu thuẫn.
+6. Report Agent
+   
+   Sinh báo cáo, bảng rủi ro, trích dẫn nguồn và đề xuất những bước cần kiểm tra tiếp.
+Đầu ra cho người sử dụng
+- Executive summary về doanh nghiệp.
+- Bảng sự kiện quan trọng và thay đổi theo thời gian.
+- Các thông tin mâu thuẫn giữa những nguồn khác nhau.
+- Risk indicators và mức độ cần kiểm tra.
+- Trích dẫn dẫn trực tiếp về tài liệu gốc.
+- Danh sách hành động tiếp theo dành cho chuyên viên.
+Tại sao ý tưởng này có lợi thế?
+Nó khớp trực tiếp với kịch bản Finance #1 trong handbook.
+
+Kịch bản này yêu cầu Agent thu thập nhiều nguồn, trích xuất kết quả, kiểm tra chéo, xác định mâu thuẫn, rủi ro và thay đổi đáng kể, sau đó đưa ra báo cáo có trích dẫn cùng khuyến nghị hành động. Các tiêu chí đánh giá cũng bao gồm độ bao phủ thông tin, độ tin cậy nguồn, kiểm chứng chéo, độ chính xác phát hiện mâu thuẫn và khả năng truy xuất nguồn. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+
+Điểm khác biệt kỹ thuật nên nằm ở Knowledge Graph có provenance, chứ không chỉ là RAG kết hợp với nhiều Agent.
+
+Ví dụ:
+Một thông tin tài chính được quản lý thế nào?
+Claim A
+
+Doanh thu tăng 15%
+Nguồn A
+Claim B
+
+Doanh thu tăng 8%
+Nguồn B
+Verification Engine
+
+So sánh kỳ báo cáo, định nghĩa chỉ tiêu, phạm vi hợp nhất và thời điểm công bố.
+Potential contradiction
+Human-readable finding
+
+Hai nguồn báo cáo khác nhau. Cần kiểm tra liệu chúng có cùng kỳ, cùng phạm vi và cùng định nghĩa doanh thu hay không trước khi kết luận có mâu thuẫn thực sự.
+Lưu ý: hai con số trên chỉ là ví dụ minh họa. Không được mặc định hai nguồn khác số liệu đồng nghĩa với việc một nguồn sai.
+
+Đây là điểm có thể tạo ra khác biệt đáng kể: hệ thống không chỉ tìm kiếm thông tin mà còn quản lý mối quan hệ giữa các tuyên bố, bằng chứng và lịch sử thay đổi.
+6. Thời gian và những điểm cần lưu ý
+Còn khoảng 29 ngày đến deadline
+Tính đến ngày 05/12/2026, thời gian đăng ký còn lại không nhiều.
+
+Mình đã đối chiếu handbook với trang chính thức của Cyberport và phát hiện một số thông tin cần phân biệt.
+Giai đoạn	Thời gian theo website chính thức
+Đăng ký	20/10/2026 – 03/01/2027
+Xét tuyển đội vào vòng tiếp theo	03/01 – 29/01/2027
+Chuẩn bị bán kết	29/01 – 22/02/2027
+Đánh giá bán kết	22/02 – 28/02/2027
+Chung kết	Tháng 03/2027
+cyberport.hk
+Có hai điểm bất nhất đáng chú ý:
+1. Handbook trang 19 ghi các đội lọt vào bán kết sẽ được thông báo vào đầu tháng 12. Điều này không phù hợp với thời hạn nộp hồ sơ 03/01/2027. Website chính thức ghi thời gian xét tuyển là 03/01–29/01/2027. Mình khuyên lấy lịch trên website làm căn cứ.
+2. Handbook nói nhận mã hồ sơ trong vòng 5 ngày làm việc, website chính thức hiện ghi 3 ngày làm việc. Nên đăng ký sớm và theo dõi email.
+cyberport.hk
+ _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+Hồ sơ cần chuẩn bị
+Vòng đăng ký — trước 03/01/2027
+1. Điền biểu mẫu đăng ký trực tuyến.
+2. Nhận Application ID qua email.
+3. Chuẩn bị Project Proposal bằng PPT, tiếng Trung hoặc tiếng Anh.
+4. Chuẩn bị Demo Video, chấp nhận cung cấp đường dẫn trực tuyến.
+5. Gửi hồ sơ qua aiagent_contest@cyberport.hk.
+Tài liệu bổ trợ được khuyến khích
+- Link Agent hoặc workflow đang chạy.
+- Kinh nghiệm và thành tựu dự án trước đây.
+- Code repository, technical report, reproducible experiments.
+- Tài liệu công bố nguồn gốc model, dữ liệu, API, code và công cụ.
+  
+  Vòng bán kết
+- Pitch Deck.
+- Runnable Agent Prototype.
+- Demo Video.
+- Complete Technical Proposal.
+  
+  Chung kết
+- Thuyết trình và demo trực tiếp tại Hong Kong.
+- Slide bắt buộc bằng tiếng Anh.
+- Ngôn ngữ thuyết trình có thể là tiếng Anh hoặc tiếng Trung.
+Nguồn: Handbook trang 18–20 và website Cyberport. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+ cyberport.hk
+
+
+Một chi tiết đáng chú ý: Website chính thức còn công bố Excellence Award trị giá HK$5,000 và nhiều giải thưởng chuyên đề. Vì vậy tổng giải thưởng vượt HK$500,000, thay vì chỉ có tổng HK$500,000 của bốn hạng giải chính được liệt kê trong handbook. cyberport.hk+1
+
+7. Chiến lược triển khai nếu chọn EvidenceGraph
+Mình không khuyến nghị xây một hệ thống quá lớn ngay từ đầu. Với 29 ngày trước deadline, mục tiêu nên là một MVP có thể trình diễn một quy trình hoàn chỉnh.
+Phạm vi MVP
+Thành phần	Phiên bản cần làm
+Data ingestion	Thu thập báo cáo tài chính và công bố thông tin
+Document processing	Đọc PDF, trích xuất số liệu và sự kiện
+Knowledge Graph	Quản lý thực thể, claims, nguồn và quan hệ
+Verification	Kiểm tra chéo các claims
+Risk identification	Xác định thay đổi và thông tin cần rà soát
+Report generation	Báo cáo có nguồn dẫn chứng
+Human-in-the-loop	Cho phép chuyên viên xác nhận hoặc bác bỏ kết quả
+Không cần làm ngay: hỗ trợ mọi ngành, mọi loại tài liệu, mọi ngôn ngữ, giám sát thời gian thực và nhiều loại Agent tự phối hợp.
+Các thước đo cần có
+Đừng chỉ quay video cho thấy hệ thống chạy được. Hãy thiết kế một bộ kiểm thử để chứng minh nó chạy tốt.
+Metric	Đo lường
+Retrieval Precision	Tỷ lệ tài liệu truy xuất thực sự liên quan
+Citation Accuracy	Tỷ lệ nhận định được nguồn dẫn chứng hỗ trợ
+Contradiction Precision	Tỷ lệ cảnh báo mâu thuẫn là chính xác
+Contradiction Recall	Tỷ lệ mâu thuẫn thực tế được phát hiện
+Task Completion Rate	Tỷ lệ yêu cầu được hoàn thành
+Processing Time	Thời gian xử lý một yêu cầu
+Cost per Task	Chi phí AI/API cho mỗi tác vụ
+Đây là những metric mình đề xuất để kiểm chứng năng lực của sản phẩm, không phải bộ metric bắt buộc do ban tổ chức công bố.
+
+Một thử nghiệm hợp lý là tạo bộ dữ liệu kiểm thử gồm khoảng 20–30 câu hỏi nghiên cứu, các tuyên bố đã được xác minh và một số trường hợp có thông tin mâu thuẫn. Đánh giá bằng kết quả có ground truth do nhóm tự xây dựng.
+Phân công đội thi
+Nếu có 4–5 người, mình đề xuất:
+Vai trò	Trách nhiệm
+Product & Domain Research	Nghiên cứu nghiệp vụ tài chính, xác định người dùng và pain points
+AI Agent Engineer	Orchestration, planning, tool calling
+Data & Knowledge Graph Engineer	Data pipeline, entity resolution, KG, provenance
+Backend / Full-stack Engineer	API, giao diện, triển khai và trải nghiệm
+Evaluation & Research	Benchmark, testing, bảo mật, đo lường
+Nếu chỉ có ba người thì có thể gộp Product với Evaluation, Backend với Frontend. Không cần cố tuyển đủ năm thành viên.
+Sử dụng nghiên cứu KG hiện tại
+Bạn có thể tận dụng thành quả nghiên cứu trước cuộc thi. Handbook yêu cầu công khai:
+- Model, dữ liệu, code và API sử dụng.
+- Phần nào đã được xây dựng trước cuộc thi.
+- Phần nào được phát triển mới trong cuộc thi.
+- Đóng góp của từng thành viên và vấn đề bản quyền.
+_Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+Điều này rất quan trọng: đừng chỉ đổi tên một đề tài NCKH thành một sản phẩm dự thi. Hãy lấy KG làm nền tảng, sau đó phát triển một ứng dụng tài chính cụ thể và chứng minh được giá trị mới.
+8. Giá trị thực sự đối với mục tiêu dài hạn
+Mình đánh giá cuộc thi này có ba giá trị đáng quan tâm:
+Giá trị nghiên cứu
+
+Có thể chuyển một hướng nghiên cứu Knowledge Graph cho AI Agents thành hệ thống có thực nghiệm, benchmark và ứng dụng. Đây là chất liệu tốt để tiếp tục phát triển nghiên cứu nếu đóng góp kỹ thuật đủ mới.
+Giá trị nghề nghiệp
+
+Có thể chứng minh năng lực Agent Engineering, Data Engineering, RAG, Graph-based Retrieval, Evaluation và triển khai hệ thống. Các kỹ năng này có giá trị thực tế hơn việc chỉ liệt kê đã sử dụng một số LLM framework.
+Giá trị học thuật và cơ hội quốc tế
+
+Có thêm một thành tựu có thể đưa vào CV, hồ sơ nghiên cứu và kết nối với hệ sinh thái HKISI-CAS. Tuy nhiên, giải thưởng hoặc suất thực tập không đồng nghĩa với học bổng Master hay cơ hội PhD.
+Một lưu ý: Đây là cuộc thi AI Agent ứng dụng, không phải cuộc thi Quantum Machine Learning. Không nên cố đưa Quantum Computing vào sản phẩm chỉ để khớp với hướng QML đang theo đuổi. Làm vậy có thể khiến hệ thống phức tạp hơn mà không đóng góp vào tiêu chí đánh giá.
+9. Kết luận và quyết định đề xuất
+Nên tham gia
+Mình ưu tiên phương án xây dựng một sản phẩm thuộc Finance & Business, sử dụng Knowledge Graph làm nền tảng kiểm chứng thông tin.
+
+Thứ tự ưu tiên:
+1. Finance #1 — Information Research and Rapid Decision-Making.
+2. Open Track — Student Group, nếu muốn phát triển KG thành một nền tảng Agent tổng quát hơn.
+3. Finance #6 — Institutional Rules & Compliance Q&A, nếu muốn một MVP có phạm vi hẹp hơn.
+Lý do mình chọn Finance #1: Nó tạo được một chuỗi liên kết khá hoàn chỉnh:
+\[
+\text{Data Science}
+\rightarrow \text{Knowledge Graph}
+\rightarrow \text{AI Agents}
+\rightarrow \text{Financial Intelligence}
+\rightarrow \text{Business Value}
+\]
+Đây là một câu chuyện sản phẩm có tính nhất quán, thay vì làm một chatbot rồi cố gắng tìm lý do để gọi nó là AI Agent.
+
+Nhưng có một rủi ro mình muốn cảnh báo: Bạn có thể dành quá nhiều thời gian thiết kế kiến trúc, nghiên cứu Graph RAG, Multi-Agent và các framework, trong khi đến deadline vẫn không có một demo hoàn chỉnh. Cuộc thi này không chấm điểm dựa trên số lượng công nghệ bạn biết.
+
+Thứ tự ưu tiên nên là:
+1. Chứng minh một vấn đề thực tế.
+2. Xây dựng được một workflow từ đầu đến cuối.
+3. Đưa ra kết quả có bằng chứng và metric.
+4. Sau đó mới tối ưu kiến trúc và mức độ đổi mới.
+10. Bước tiếp theo: chốt chiến lược dự thi
+Mình muốn biết một quyết định trước khi thiết kế proposal và kế hoạch kỹ thuật chi tiết:
+1. Bạn muốn lựa chọn track nào?
+Finance #1 — Financial Research Agent (mình đề xuất)
+Open Track — KG for AI Agents
+Finance #6 — Compliance & Policy Agent
+Chưa quyết định, cần so sánh sâu hơn
+2. Quy mô đội hiện tại?
+Một mình
+2–3 người
+4–5 người
+Chưa có đội
+3. Mục tiêu quan trọng nhất?
+Thành tích nghiên cứu, CV, học bổng và PhD
+Kinh nghiệm AI Engineering và cơ hội việc làm
+Tối đa hóa cơ hội đạt giải
+Thương mại hóa sản phẩm
+4. Bạn muốn tận dụng KG NCKH hiện có đến mức nào?
+Dùng KG làm nền tảng, phát triển ứng dụng mới
+Làm một dự án hoàn toàn mới
+Kết hợp KG hiện tại với một hướng sản phẩm khác
+Chốt chiến lược dự thi
+Mình muốn biến cuộc thi này thành một dự án vừa có khả năng cạnh tranh, vừa tạo ra một sản phẩm và bằng chứng năng lực thực sự cho hồ sơ nghiên cứu của bạn.
+
+Là trong 29 ngày tới phải xong hả
+Không hẳn bro. 29 ngày tới là thời hạn nộp hồ sơ đăng ký, proposal và demo video, không phải hạn hoàn thành sản phẩm cuối cùng.
+
+Theo Participant Handbook, timeline được chia thành 3 giai đoạn:
+1. Bạn phải hoàn thành gì vào ngày 03/01/2027?
+Deadline: 03/01/2027
+Hạng mục	Yêu cầu
+Project Proposal	PPT bằng tiếng Anh hoặc tiếng Trung
+Demo	Video trình diễn sản phẩm, có thể gửi link
+Application	Hoàn thành đăng ký và gửi hồ sơ qua email
+Proposal phải có:
+- Industry Pain Points & Business Challenges.
+- Target Users và Use Cases.
+- Technical Solution và Agent Architecture.
+- Expected Outcomes & Business Value.
+- Team Composition và Responsibilities.
+_Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+Lưu ý: Handbook không ghi bắt buộc phải có một sản phẩm thương mại hoàn chỉnh ở vòng đăng ký.
+2. Khi nào mới phải có sản phẩm chạy được?
+Giai đoạn	Yêu cầu
+Đăng ký – 03/01	Proposal + Demo Video
+Bán kết – dự kiến tháng 1–2	Runnable Agent Prototype + Demo Video + Technical Proposal
+Chung kết – tháng 3	Demo trực tiếp + Pitch + Q&A
+_Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+3. Vậy nên phân bổ 29 ngày thế nào?
+Nếu chọn EvidenceGraph, mình đề xuất:
+Kế hoạch 29 ngày
+1. 05–09/12: Problem & Research
+   - Chốt vấn đề tài chính.
+   - Nghiên cứu đối thủ và giải pháp hiện có.
+   - Xác định điểm đổi mới của KG.
+2. 10–16/12: Architecture & MVP Design
+   - Thiết kế Agent Workflow.
+   - Thiết kế Knowledge Graph.
+   - Chọn dữ liệu và công nghệ.
+   - Phân công thành viên.
+3. 17–24/12: Prototype
+   - Xây dựng ingestion.
+   - Xây dựng retrieval và KG.
+   - Xây dựng verification.
+   - Có một workflow chạy từ đầu đến cuối.
+4. 25–29/12: Demo & Evaluation
+   - Kiểm thử.
+   - Đo metric.
+   - Quay demo.
+   - Hoàn thiện kiến trúc.
+5. 30/12–03/01: Submission
+   - Hoàn thiện proposal.
+   - Kiểm tra hồ sơ.
+   - Gửi đăng ký.
+Đây là kế hoạch đề xuất, không phải lịch bắt buộc của cuộc thi.
+
+Quan điểm của mình: Đừng dùng cả 29 ngày chỉ để viết proposal. Hãy cố gắng có một MVP nhỏ chạy được trước ngày 25/12. Khi đó bạn vừa có demo thật, vừa có thời gian sửa những vấn đề kỹ thuật trước khi nộp.
+
+Một điều cần phân biệt: website Cyberport có lịch xét tuyển riêng từ 03/01 đến 29/01/2027, nên không nên hiểu rằng ngày 03/01 là ngày phải hoàn thành toàn bộ quá trình thi. cyberport.hk
+
+
+Tóm lại: 29 ngày để nộp hồ sơ đủ sức cạnh tranh; khoảng 2–3 tháng để tiếp tục phát triển và hoàn thiện sản phẩm dự thi.
+
+Quay demo thì cần sản phẩm mới quay được chứ
+Đã xử lý trong 11s
+Đúng, bro. Muốn quay demo thì phải có thứ gì đó chạy được để quay. Không thể chỉ có ý tưởng, slide kiến trúc hay mockup mà gọi đó là demo sản phẩm.
+
+Nhưng cần phân biệt hai mức:
+- Sản phẩm hoàn chỉnh: ổn định, đầy đủ tính năng, sẵn sàng triển khai thực tế — chưa cần đạt mức này vào ngày 03/01.
+- Prototype/MVP có thể demo: đã triển khai được luồng chức năng cốt lõi, có thể nhập dữ liệu hoặc yêu cầu, Agent xử lý và trả ra kết quả để quay video — mức này mới là mục tiêu thực tế.
+Tuy nhiên, có một chi tiết quan trọng trong Handbook:
+Giai đoạn	Yêu cầu
+Đăng ký – trước 03/01/2027	Proposal PPT + Demo video. Link Agent/workflow đang hoạt động chỉ được liệt kê là tài liệu hỗ trợ không bắt buộc.
+Bán kết – tháng 1–2/2027	Bắt buộc có Pitch Deck, runnable Agent prototype, demo video và technical proposal hoàn chỉnh.
+_Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+Vậy tôi cần sửa lại cách diễn đạt trước đó: Handbook không ghi rõ phải nộp một prototype chạy được như điều kiện bắt buộc ở vòng đăng ký. Nhưng nếu video chỉ trình chiếu giao diện tĩnh hoặc mô phỏng kết quả không có Agent thực thi, thì sức thuyết phục sẽ rất thấp.
+Mục tiêu thực tế trước 03/01
+Tôi đề xuất làm một MVP nhỏ nhưng chạy thật:
+1. Người dùng nhập tên doanh nghiệp hoặc mã cổ phiếu.
+2. Agent thu thập thông tin từ một số nguồn xác định.
+3. Trích xuất thông tin quan trọng và dẫn nguồn.
+4. Đối chiếu dữ liệu, đánh dấu mâu thuẫn hoặc rủi ro.
+5. Sinh báo cáo ngắn có bằng chứng.
+Đây là phạm vi gợi ý cho Finance & Business Track, không phải danh sách tính năng bắt buộc nguyên văn từ Handbook.
+
+Điểm cần nhìn thẳng: chúng ta có khoảng 29 ngày, nhưng không phải 29 ngày để xây một nền tảng AI hoàn chỉnh. Chúng ta có 29 ngày để tạo ra một bằng chứng đủ thuyết phục rằng đội có thể giải quyết vấn đề đã chọn.
+
+Nếu chọn hướng EvidenceGraph, tôi muốn chốt trước một câu: Bro có bao nhiêu người thực sự tham gia xây dựng sản phẩm, và mỗi người có thể dành bao nhiêu giờ mỗi ngày? Đây là dữ kiện quyết định phạm vi MVP, không phải chuyện chọn framework trước.
+
+Hãy xây dựng chiến lược tham gia Hong Kong AI Agents Challenge dựa trên lựa chọn của tôi: Track: finance; Quy mô đội: 2-3; Mục tiêu: research; Tận dụng KG: kg. Hãy lập proposal, MVP scope, kiến trúc, phân công và kế hoạch đến 03/01/2027.
+Đã xử lý trong 46s
+Chiến lược tham gia Hong Kong AI Agents Challenge 2026–2027
+Finance & Business Track
+Research-oriented
+KG as core technology
+FinGraph Agent
+An Evidence-Grounded Financial Research Agent Powered by Knowledge Graphs
+
+Trợ lý nghiên cứu tài chính có khả năng tổng hợp thông tin đa nguồn, truy vết bằng chứng, phát hiện mâu thuẫn và đánh giá rủi ro doanh nghiệp bằng Knowledge Graph.
+1. Quyết định chiến lược
+Tôi đề xuất chọn duy nhất một bài toán trong Finance & Business Track:
+
+Information Research and Rapid Decision-Making — Nghiên cứu thông tin và hỗ trợ ra quyết định nhanh.
+
+Đây là lựa chọn phù hợp nhất với định hướng của đội vì Handbook mô tả rõ các yêu cầu: thu thập thông tin từ nhiều nguồn, tổ chức các phát hiện quan trọng, đối chiếu nguồn, nhận diện mâu thuẫn/rủi ro/thay đổi đáng kể, rồi tạo báo cáo có trích dẫn và khuyến nghị bước tiếp theo. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+Định vị sản phẩm
+Không xây một chatbot tài chính tổng quát. Không xây một công cụ chỉ tóm tắt báo cáo thường niên.
+
+Xây một Financial Evidence Intelligence Agent:
+Khi một chuyên viên nghiên cứu nhập tên doanh nghiệp, Agent thu thập các tài liệu liên quan, chuyển thông tin thành các claim có bằng chứng, liên kết chúng thành Evidence Knowledge Graph, kiểm tra tính nhất quán giữa các nguồn và tạo báo cáo nghiên cứu có thể truy ngược về tài liệu gốc.
+
+Ba lớp giá trị
+Research
+
+Thu thập và tổng hợp thông tin đa nguồn
+Knowledge Graph
+
+Biểu diễn quan hệ và nguồn gốc bằng chứng
+Verification
+
+Phát hiện mâu thuẫn và truy xuất bằng chứng
+Lợi thế cạnh tranh cần chứng minh: Không chỉ trả lời what happened?, mà còn phải trả lời được which evidence supports it, what contradicts it, and how reliable is the conclusion?
+Vì sao không chọn bài toán khác?
+Hướng	Đánh giá
+Information Research	Nên chọn
+ Khớp trực tiếp với KG, research và khả năng làm MVP
+Document Automation	Có thể làm được nhưng ít khai thác lợi thế quan hệ tri thức
+Risk Monitoring	Cần hệ thống cập nhật liên tục, dữ liệu và hạ tầng giám sát lớn hơn
+AML / Suspicious Transactions	Khó có dữ liệu giao dịch thực tế và yêu cầu kiểm định cao
+Lựa chọn phạm vi: nghiên cứu và sàng lọc rủi ro doanh nghiệp niêm yết dựa trên tài liệu công khai. Đây là một use case đủ hẹp để làm thật, đủ sâu để nghiên cứu và dễ tạo kịch bản demo tái lập.
+2. Proposal — Nội dung dự án
+Phần dưới đây là bản proposal nội dung có thể chuyển thành PPT tiếng Anh hoặc tiếng Trung theo yêu cầu cuộc thi.
+2.1. Project overview
+FinGraph Agent
+Evidence-Grounded Financial Research and Risk Intelligence
+
+Project description
+
+FinGraph Agent is an AI-powered financial research assistant that transforms fragmented corporate disclosures and public information into a traceable Knowledge Graph. It identifies material events, extracts evidence-backed claims, cross-checks information across sources, detects contradictions and potential risk signals, and generates structured research reports with verifiable citations.
+
+Core innovation
+
+A provenance-aware, temporal Evidence Knowledge Graph that connects entities, claims, events, sources and risk signals, enabling evidence tracing and relationship-based verification beyond conventional LLM summarization.
+2.2. Industry pain points
+Ba vấn đề cần nhấn mạnh:
+1. Information fragmentation: Thông tin doanh nghiệp nằm rải rác trong báo cáo thường niên, công bố thông tin, tin tức và tài liệu ngành.
+2. Weak evidence traceability: Báo cáo do LLM tạo ra có thể chứa nhận định không rõ nguồn gốc hoặc trộn lẫn sự kiện với suy luận.
+3. Limited cross-source verification: Các hệ thống tóm tắt thông thường không nhất thiết phát hiện được thông tin mâu thuẫn, thay đổi theo thời gian hoặc các quan hệ gián tiếp giữa sự kiện.
+Đừng tuyên bố tất cả công cụ hiện tại đều có những hạn chế này. Trong proposal, hãy trình bày đây là các vấn đề mà đội muốn giải quyết và sẽ kiểm chứng qua thực nghiệm.
+2.3. Target users
+Người dùng	Nhu cầu
+Financial research analysts	Nghiên cứu doanh nghiệp nhanh hơn
+Investment analysts	Tổng hợp bằng chứng trước khi phân tích
+Corporate credit analysts	Sàng lọc thông tin doanh nghiệp trước thẩm định
+Research teams	Quản lý nguồn, sự kiện và lịch sử thay đổi thông tin
+Primary user nên chọn: Financial research analyst.
+
+Không nên nhắm đến tất cả các đối tượng trên trong MVP. Các nhóm còn lại là khách hàng mở rộng trong proposal.
+2.4. User journey
+1. Input research target
+   
+   Người dùng nhập tên hoặc mã doanh nghiệp, phạm vi thời gian và câu hỏi nghiên cứu.
+2. Multi-source retrieval
+   
+   Agent tìm và thu thập tài liệu công khai từ các nguồn đã cấu hình.
+3. Evidence extraction
+   
+   Trích xuất các claim, sự kiện, số liệu, mốc thời gian và nguồn tham chiếu.
+4. Knowledge Graph construction
+   
+   Liên kết doanh nghiệp, sự kiện, claim, nguồn và rủi ro bằng các quan hệ có kiểu.
+5. Cross-source verification
+   
+   Đối chiếu các claim, phát hiện mâu thuẫn, thiếu bằng chứng hoặc thay đổi theo thời gian.
+6. Research report generation
+   
+   Sinh báo cáo, dẫn nguồn, mức độ tin cậy và các câu hỏi cần kiểm tra tiếp.
+2.5. Expected outcomes
+Các kết quả cần hướng tới:
+- Giảm thời gian tổng hợp tài liệu nghiên cứu.
+- Tăng khả năng truy vết từng nhận định về nguồn gốc.
+- Phát hiện được các claim mâu thuẫn giữa những tài liệu khác nhau.
+- Bảo toàn lịch sử và ngữ cảnh của thông tin theo thời gian.
+- Cung cấp một nền tảng có thể mở rộng sang due diligence và corporate risk intelligence.
+Không đưa ra tỷ lệ tiết kiệm thời gian hoặc độ chính xác cụ thể khi chưa đo. Ta sẽ tạo số liệu bằng benchmark ở phần thực nghiệm.
+3. MVP scope — Sản phẩm phải xây trước 03/01
+Đây là phần quan trọng nhất. Phạm vi dưới đây được thiết kế để một nhóm 2–3 người có thể triển khai một prototype đủ thuyết phục trong 29 ngày, với điều kiện có thể dành thời gian làm việc đều đặn.
+3.1. Chọn một kịch bản demo duy nhất
+MVP use case
+Corporate Research & Risk Screening
+
+Người dùng muốn nghiên cứu một công ty niêm yết. Agent đọc một tập tài liệu công khai, xác định các sự kiện quan trọng, kiểm tra các thông tin liên quan giữa các tài liệu và xuất báo cáo nghiên cứu có dẫn chứng.
+
+Ví dụ câu hỏi:
+
+“Analyze the company's financial and operational risk signals based on its public disclosures over the selected period. Identify material events, conflicting claims, and supporting evidence.”
+Để tránh phụ thuộc vào việc crawl dữ liệu trực tiếp trong ngày demo, hãy chuẩn bị trước một bộ tài liệu có nguồn gốc rõ ràng. Agent vẫn phải thực hiện xử lý thực sự trên tập tài liệu đó.
+3.2. Phân chia tính năng
+Tính năng	Trước 03/01	Sau khi vào bán kết
+Nhập tên doanh nghiệp/câu hỏi	Bắt buộc	Mở rộng
+Thu thập/đọc tài liệu	Bắt buộc	Thêm nguồn
+Trích xuất claims và events	Bắt buộc	Cải thiện độ chính xác
+Evidence Knowledge Graph	Bắt buộc	Temporal/large-scale graph
+Citation/provenance	Bắt buộc	Citation validation nâng cao
+Phát hiện mâu thuẫn	Bắt buộc ở mức cơ bản	Nâng chất lượng
+Báo cáo nghiên cứu	Bắt buộc	Nhiều định dạng
+Dashboard theo dõi real-time	Không làm	Có thể phát triển
+Portfolio optimization	Không làm	Ngoài phạm vi
+Buy/Sell recommendation	Không làm	Không nên định vị sản phẩm theo hướng này
+3.3. Tiêu chuẩn hoàn thành MVP
+Đây là tiêu chuẩn nội bộ đề xuất, không phải yêu cầu chính thức của ban tổ chức.
+Definition of Done
+Tiến độ hoàn thành
+0/9
+[ ] Có thể nhập một doanh nghiệp và câu hỏi nghiên cứu.
+[ ] Có thể đọc tối thiểu 5 tài liệu có nguồn gốc xác định.
+[ ] Trích xuất được tối thiểu 20 claim/event có liên kết đến bằng chứng.
+[ ] Tạo được KG với các node và relationship có kiểu.
+[ ] Có thể mở một claim để xem nguồn và đoạn bằng chứng gốc.
+[ ] Có ít nhất một ví dụ kiểm tra mâu thuẫn hoặc thay đổi thông tin.
+[ ] Sinh được báo cáo có citation và phần giới hạn của kết quả.
+[ ] Có thể chạy lại demo từ đầu với cùng bộ dữ liệu.
+[ ] Có README, hướng dẫn chạy và khai báo nguồn dữ liệu/model/API.
+Điểm tôi muốn đội tránh: Đừng dành 10 ngày xây một ontology rất đẹp rồi mới bắt đầu chạy Agent. Graph phải phục vụ một tác vụ kiểm chứng cụ thể. Nếu graph không giúp phát hiện hoặc giải thích một quan hệ mà cách tóm tắt thông thường bỏ qua, thì lợi thế nghiên cứu chưa được chứng minh.
+4. Kiến trúc kỹ thuật đề xuất
+4.1. High-level architecture
+User Interface
+
+Company · Research Question · Time Range
+Agent Orchestrator
+
+Planning · Tool Selection · Workflow Control
+Retrieval Layer
+
+Document ingestion, source retrieval, parsing, metadata
+Extraction Layer
+
+Entity, event, claim, date and evidence extraction
+Evidence Knowledge Graph
+Entity · Claim · Event · Source · Evidence · Risk
+
+Typed relationships · Provenance · Temporal metadata
+Verification Engine
+
+Contradiction · Consistency · Risk signals
+Report Generator
+
+Evidence-backed findings · Citations · Follow-up
+Research Report + Evidence Explorer
+4.2. Knowledge Graph schema
+Đừng bắt đầu với hàng chục loại node. MVP chỉ cần sáu loại node cốt lõi.
+Node	Ý nghĩa	Ví dụ
+Company	Doanh nghiệp	Company A
+Source	Tài liệu nguồn	Annual Report 2025
+Evidence	Đoạn bằng chứng gốc	Page 42, paragraph 3
+Claim	Nhận định được trích xuất	Revenue increased 12%
+Event	Sự kiện	Acquisition announcement
+Risk	Tín hiệu rủi ro	Rising debt exposure
+Các quan hệ chính:
+Relationship	Ý nghĩa
+ABOUT	Tài liệu/claim nói về doanh nghiệp
+CONTAINS	Source chứa Evidence
+SUPPORTS	Evidence hỗ trợ Claim
+CONTRADICTS	Evidence hoặc Claim mâu thuẫn với Claim khác
+DERIVED_FROM	Claim được suy ra từ Evidence
+RELATED_TO	Event liên quan đến doanh nghiệp hoặc sự kiện khác
+INDICATES	Claim/Event chỉ ra Risk
+SUPERSEDES	Thông tin mới thay thế thông tin cũ
+VALID_DURING	Thông tin có hiệu lực trong khoảng thời gian
+Mỗi Claim nên có metadata tối thiểu:
+{    "claim_id": "C001",    "subject": "Company_A",    "predicate": "reported_revenue",    "object": 120000000,    "unit": "USD",    "period": "FY2025",    "source_id": "S001",    "evidence_id": "E001",    "confidence": 0.91,    "extraction_method": "llm",    "created_at": "2026-12-20"}
+Đây là dữ liệu minh họa schema, không phải dữ liệu doanh nghiệp thật.
+
+Một nguyên tắc quan trọng: Không được gộp hai claim chỉ vì chúng có cùng tên chỉ tiêu. Phải xét đơn vị, kỳ báo cáo, định nghĩa, phạm vi hợp nhất và thời điểm công bố. Ví dụ, revenue của quý không thể đối chiếu trực tiếp với revenue của cả năm.
+4.3. Luồng xử lý Agent
+Tôi đề xuất một orchestrator có workflow xác định, không phải hệ multi-agent phức tạp ngay từ đầu.
+Module	Nhiệm vụ	Output
+Research Planner	Xác định câu hỏi và loại tài liệu cần tìm	Research plan
+Source Retriever	Tìm/đọc tài liệu từ nguồn cho phép	Source documents
+Evidence Extractor	Trích xuất claim, event, evidence	Structured records
+Entity Resolver	Chuẩn hóa tên công ty, mã, thời gian	Canonical entities
+KG Builder	Tạo node và relationship	Evidence KG
+Verification Engine	Đối chiếu claim, phát hiện mâu thuẫn	Verified findings
+Report Generator	Tổng hợp kết quả và citations	Research report
+Không cần để mỗi module là một LLM agent độc lập. Một số module chỉ nên là Python functions hoặc rule-based tools. Điều này giúp giảm chi phí, độ trễ và số điểm lỗi.
+4.4. Technology stack
+Thành phần	Đề xuất
+Language	Python
+Agent orchestration	LangGraph hoặc workflow Python có state rõ ràng
+Backend	FastAPI
+Demo UI	Streamlit
+Graph	Neo4j
+Document parsing	PyMuPDF
+Validation	Pydantic + rule-based checks
+LLM	Một API model chính, có cấu hình model rõ ràng
+Evaluation	Python, pandas, scikit-learn khi phù hợp
+Version control	GitHub
+Lựa chọn triển khai thực dụng: Neo4j + FastAPI + Streamlit. Không cần xây frontend React trong 29 ngày nếu chưa có người chuyên frontend. Nếu Neo4j gây tắc nghẽn, dùng NetworkX hoặc graph representation trong Python làm bản dự phòng cho MVP, nhưng phải giữ nguyên schema.
+4.5. Cách phát hiện mâu thuẫn
+Đây là phần phải làm cẩn thận vì nó là một trong những yêu cầu đánh giá trực tiếp của track.
+
+Không thể chỉ dùng cosine similarity thấp hoặc một câu trả lời LLM kiểu “hai nguồn có vẻ khác nhau” để kết luận có contradiction.
+
+Quy trình nên gồm:
+1. Tìm các claim cùng chủ thể, chỉ tiêu hoặc sự kiện.
+2. Kiểm tra đơn vị, kỳ thời gian, phạm vi và ngữ cảnh.
+3. Xác định hai claim có thực sự nói về cùng một điều hay không.
+4. Nếu cùng ngữ cảnh nhưng nội dung không tương thích, đánh dấu potential contradiction.
+5. Truy xuất cả hai đoạn bằng chứng và yêu cầu kiểm tra thủ công nếu chưa đủ căn cứ.
+Ví dụ:
+- Source A: doanh thu FY2025 là 120 triệu USD.
+- Source B: doanh thu FY2025 là 105 triệu USD.
+Đây là trường hợp cần điều tra mâu thuẫn.
+
+Nhưng nếu Source B nói doanh thu H1 2025 là 105 triệu USD thì không thể gắn nhãn mâu thuẫn. Đó là khác kỳ báo cáo.
+5. Research design — Làm sao để KG thực sự tạo ra đóng góp nghiên cứu?
+Bro đã chọn mục tiêu research, vậy đừng chỉ trình bày rằng sản phẩm dùng Neo4j hay GraphRAG. Đó là lựa chọn công nghệ, chưa phải novelty.
+
+Tôi đề xuất research question:
+RQ: Does a provenance-aware Knowledge Graph improve evidence traceability and cross-source contradiction detection in LLM-based financial research compared with a conventional LLM-based research pipeline?
+
+Dịch: Knowledge Graph có lưu trữ nguồn gốc bằng chứng có cải thiện khả năng truy vết và phát hiện mâu thuẫn giữa các nguồn trong quy trình nghiên cứu tài chính sử dụng LLM so với pipeline LLM thông thường hay không?
+5.1. Experimental design
+So sánh ba phương pháp:
+Baseline	Cách hoạt động
+B1 — LLM-only	Đọc tài liệu và yêu cầu LLM tổng hợp
+B2 — RAG + LLM	Truy xuất đoạn văn bản liên quan rồi tạo báo cáo
+Proposed — Evidence KG	Trích xuất claims, xây KG, đối chiếu quan hệ và tạo báo cáo
+Không nên chỉ so sánh sản phẩm của mình với một chatbot không có retrieval. B2 là baseline quan trọng hơn vì nó giúp phân biệt lợi ích của KG với lợi ích đơn thuần từ việc truy xuất tài liệu.
+5.2. Evaluation metrics
+Metric	Đo lường
+Citation Precision	Tỷ lệ citation thực sự hỗ trợ claim
+Citation Coverage	Tỷ lệ claim quan trọng có bằng chứng truy xuất được
+Claim Extraction F1	Chất lượng trích xuất claim trên tập gán nhãn
+Contradiction Precision/Recall	Chất lượng phát hiện mâu thuẫn
+Evidence Traceability	Khả năng truy ngược claim → evidence → source
+Task Completion	Mức độ hoàn thành câu hỏi nghiên cứu
+Latency & Cost	Thời gian và chi phí xử lý
+Đối với MVP, hãy ưu tiên ba chỉ số: Citation Precision, Contradiction Precision/Recall và Evidence Traceability.
+5.3. Dataset khả thi
+Bắt đầu với:
+- 1–2 doanh nghiệp niêm yết.
+- Khoảng 5–10 tài liệu công khai mỗi doanh nghiệp.
+- Báo cáo thường niên, công bố thông tin, báo cáo tài chính và một số tin tức có nguồn xác định.
+- 30–50 claim/event được gán nhãn thủ công để đánh giá.
+Tập dữ liệu nhỏ nhưng được kiểm tra kỹ tốt hơn một tập dữ liệu lớn mà không có ground truth.
+5.4. Ablation study
+Nếu còn thời gian sau khi MVP chạy ổn định, thử nghiệm:
+- Bỏ quan hệ KG, chỉ giữ claim và evidence.
+- Bỏ temporal metadata.
+- Bỏ contradiction rules.
+- Bỏ provenance link.
+Mục tiêu là trả lời: Thành phần nào thực sự đóng góp vào hiệu quả?
+
+Đây là cách tư duy của một nhóm research tốt: không chỉ hỏi hệ thống có chạy không, mà hỏi thành phần nào làm nó tốt hơn và bằng chứng nào chứng minh điều đó.
+6. Phân công đội 2–3 người
+Tôi không khuyến nghị chia việc kiểu mỗi người làm một phần độc lập rồi ghép vào cuối. Đây là cách tạo ra ba module không tương thích.
+
+Phải có một người chịu trách nhiệm end-to-end integration.
+Phương án 3 người — ưu tiên
+Member 1 — AI Agent & Backend Lead
+Owner
+- Agent workflow và orchestration
+- API, tool calling, state management
+- LLM prompting và report generation
+- Tích hợp toàn bộ hệ thống
+Member 2 — Knowledge Graph & Research Lead
+- Ontology/schema và graph construction
+- Provenance, temporal metadata
+- Contradiction detection
+- Research question, baseline, evaluation
+Member 3 — Data & Product Lead
+- Thu thập và chuẩn hóa tài liệu
+- Document parsing và evidence extraction support
+- Streamlit interface
+- Dataset annotation, demo script, proposal slides
+Nếu chỉ có hai người:
+Thành viên	Phạm vi
+Member 1	Agent, backend, integration, UI
+Member 2	KG, data pipeline, research evaluation, dataset
+Khi có hai người, bỏ dashboard phức tạp. Dùng giao diện Streamlit đơn giản và tập trung vào chất lượng Evidence KG.
+Nguyên tắc phối hợp
+- Mỗi module có interface và JSON schema được thống nhất trước.
+- Mỗi ngày tích hợp ít nhất một lần.
+- Mọi claim đều phải có source ID và evidence ID.
+- Không để một người giữ toàn bộ logic KG hoặc toàn bộ backend.
+- Có một người chịu trách nhiệm kiểm thử kịch bản demo cuối cùng.
+7. Kế hoạch triển khai đến 03/01/2027
+Từ 05/12 đến 03/01 là 29 ngày tính theo khoảng cách ngày. Kế hoạch phải ưu tiên một vertical slice chạy được sớm, sau đó mới nâng độ sâu nghiên cứu.
+7.1. Roadmap 29 ngày
+1. 05–07/12 — Problem definition & system design
+   Milestone 1
+   - Chốt tên, use case và research question.
+   - Chọn 1–2 doanh nghiệp làm demo.
+   - Chốt ontology và JSON schema.
+   - Chia task và tạo GitHub repository.
+   Deliverable: Proposal outline, architecture, schema, project backlog.
+2. 08–11/12 — Data collection & ground truth
+   - Thu thập 5–10 tài liệu công khai cho mỗi doanh nghiệp.
+   - Chuẩn hóa metadata và nguồn.
+   - Tạo bộ claim/event mẫu.
+   - Gán nhãn các trường hợp hỗ trợ, mâu thuẫn và không đủ bằng chứng.
+   Deliverable: Dataset v1 + annotation guideline.
+3. 12–17/12 — Build vertical slice
+   Milestone 2
+   - Document ingestion.
+   - Claim/evidence extraction.
+   - Tạo graph nodes và relationships.
+   - Truy xuất ngược từ claim đến tài liệu gốc.
+   Deliverable: Một luồng chạy thật từ tài liệu đến Evidence KG.
+4. 18–22/12 — Agent workflow & user interface
+   - Research planner và tool calling.
+   - Verification engine phiên bản đầu.
+   - Report generator.
+   - Streamlit interface.
+   - Hiển thị claim, evidence và source.
+   Deliverable: MVP end-to-end có thể chạy.
+5. 23–26/12 — Research evaluation
+   - Chạy B1, B2 và Proposed.
+   - Đo citation precision và contradiction precision/recall.
+   - Kiểm tra lỗi về thời gian, đơn vị và nguồn.
+   - Ghi lại kết quả và giới hạn.
+   Deliverable: Evaluation table + error analysis.
+6. 27–29/12 — Stabilization
+   Milestone 3
+   - Kiểm thử toàn bộ user journey.
+   - Sửa lỗi và tối ưu demo.
+   - Viết README và hướng dẫn chạy.
+   - Chốt dữ liệu và tài liệu minh chứng.
+   Deliverable: MVP ổn định, tái lập được.
+7. 30/12–01/01 — Proposal & demo production
+   - Hoàn thiện PPT.
+   - Viết script demo.
+   - Quay video bằng phiên bản chạy thật.
+   - Kiểm tra citation, dữ liệu và originality disclosure.
+   Deliverable: Proposal v1 + demo video.
+8. 02/01 — Submission
+   - Kiểm tra application number.
+   - Gửi email proposal và video.
+   - Kiểm tra email gửi thành công và lưu bản sao.
+   Deliverable: Hồ sơ đã gửi.
+9. 03/01 — Deadline buffer
+   - Xử lý sự cố gửi file hoặc link.
+   - Kiểm tra lại trạng thái nộp hồ sơ.
+   Không nên để đến ngày này mới bắt đầu gửi.
+7.2. Các mốc kiểm soát bắt buộc
+Ngày	Điều kiện để đi tiếp
+07/12	Chốt được use case và schema
+11/12	Có dữ liệu và bộ claim gán nhãn
+17/12	Tài liệu → Claim → KG hoạt động
+22/12	Demo end-to-end hoạt động
+26/12	Có kết quả baseline/evaluation
+29/12	Không còn lỗi nghiêm trọng trong luồng demo
+01/01	PPT và video hoàn chỉnh
+Nếu đến 17/12 mà chưa có vertical slice, phải cắt giảm tính năng. Không được tiếp tục mở rộng kiến trúc.
+8. Cấu trúc Proposal PPT
+Handbook yêu cầu proposal bằng PPT, nội dung tiếng Trung hoặc tiếng Anh; có phần thông tin dự án, pain points, giải pháp kỹ thuật, kết quả và giá trị. Demo được nộp dưới dạng video hoặc link trực tuyến. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+
+Tôi đề xuất 12 slide:
+Slide	Nội dung	Mục tiêu
+1	Project title & team	Giới thiệu
+2	Problem statement	Định nghĩa vấn đề
+3	Industry pain points	Chứng minh nhu cầu
+4	Target users & use case	Thu hẹp phạm vi
+5	User journey	Thể hiện trải nghiệm
+6	Proposed solution	Định vị FinGraph
+7	Agent architecture	Giải thích kỹ thuật
+8	Evidence Knowledge Graph	Điểm đổi mới chính
+9	Verification mechanism	Chứng minh khả năng kiểm tra
+10	Prototype & demo results	Chứng minh tính khả thi
+11	Expected value & implementation	Giá trị kinh doanh
+12	Team, roadmap & disclosures	Khả năng thực thi
+Cấu trúc demo video
+Tôi đề xuất video dài khoảng 3–4 phút:
+Thời lượng	Nội dung
+0:00–0:25	Nêu bài toán nghiên cứu tài chính
+0:25–0:55	Nhập doanh nghiệp và câu hỏi
+0:55–1:35	Agent thu thập và xử lý tài liệu
+1:35–2:15	Hiển thị Evidence Knowledge Graph
+2:15–2:55	Mở một claim và truy xuất bằng chứng
+2:55–3:25	Hiển thị mâu thuẫn hoặc thay đổi thông tin
+3:25–4:00	Báo cáo cuối và giá trị của sản phẩm
+Điểm quan trọng: Video phải thể hiện thao tác trên prototype thật. Không dựng trước một báo cáo rồi giả vờ Agent vừa tạo ra nó.
+9. Chiến lược tối ưu theo tiêu chí chấm điểm
+Website chính thức công bố bốn nhóm tiêu chí: Technology Innovation & Safety 30%, Functionality & User Experience 25%, Application Scenario Fit 25%, Business Value & Social Impact 20%. cyberport.hk+1
+
+Tiêu chí	Trọng số	Chiến lược
+Technology Innovation & Safety	30%	Provenance-aware KG, temporal relationships, evidence verification, human oversight
+Functionality & UX	25%	Demo end-to-end, report dễ đọc, citation có thể kiểm tra
+Scenario Fit	25%	Chỉ tập trung financial research và corporate risk screening
+Business Value & Social Impact	20%	Giảm công sức tổng hợp thông tin, tăng traceability, hỗ trợ analyst
+Đặc biệt, đừng hy sinh UX để chạy theo novelty. Một hệ thống có KG phức tạp nhưng người chấm không hiểu tại sao nó tốt hơn RAG thông thường sẽ không tạo được lợi thế.
+Những rủi ro cần kiểm soát
+Rủi ro	Biện pháp
+LLM tạo claim sai	Lưu evidence, kiểm tra schema và citation
+Mâu thuẫn giả	So sánh cùng kỳ, đơn vị, phạm vi
+Dữ liệu không truy cập được	Chuẩn bị corpus có nguồn rõ ràng
+KG quá phức tạp	Giữ sáu node cốt lõi trong MVP
+Demo lỗi	Dùng corpus cố định và kiểm thử từ đầu đến cuối
+Không chứng minh được novelty	So sánh LLM-only, RAG và KG
+Kết luận bị hiểu là tư vấn đầu tư	Gắn nhãn research support, yêu cầu human review
+Không cho Agent tự động đưa ra quyết định đầu tư hoặc phê duyệt tín dụng. Đầu ra nên là thông tin, bằng chứng, tín hiệu rủi ro và câu hỏi cần xác minh; quyết định thuộc về con người.
+10. Tận dụng nghiên cứu KG hiện tại mà không đánh tráo novelty
+Có một điểm cần đặc biệt lưu ý: hướng nghiên cứu KG for AI Agents trước đây của bro tập trung vào provenance, relationships, change history, compaction và recovery. FinGraph có thể kế thừa một số nguyên tắc thiết kế đó, nhưng không nên tuyên bố toàn bộ nghiên cứu cũ là thành tựu mới của cuộc thi.
+
+Tôi đề xuất phân định:
+Tài sản	Phân loại
+Kiến thức nền về KG, provenance, temporal relationships	Pre-existing knowledge
+Các ý tưởng về quản lý quan hệ và nguồn gốc dữ liệu	Có thể kế thừa, phải mô tả rõ
+Finance-specific ontology	Competition development
+Financial Evidence KG pipeline	Competition development
+Contradiction detection cho financial claims	Competition development
+Benchmark và kết quả thực nghiệm	Competition development
+Handbook yêu cầu công khai model, data, code, API, external tools và phân biệt rõ công việc có trước với kết quả mới của cuộc thi. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+
+Đây không chỉ là thủ tục. Nếu muốn phát triển hướng nghiên cứu lên Master/PhD, việc giữ ranh giới giữa ý tưởng có trước, đóng góp mới và kết quả thực nghiệm là điều bắt buộc.
+11. Sau 03/01: Chuẩn bị cho bán kết
+Đừng xem 03/01 là điểm kết thúc.
+
+Theo Handbook, đội được chọn vào bán kết cần có Pitch Deck, runnable Agent prototype, demo video và technical proposal hoàn chỉnh. Technical proposal phải trình bày problem, users, Agentic Workflow, tool invocation, architecture, practicality, innovation, efficiency/cost, responsible AI và future improvements. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+
+Website chính thức hiện công bố lịch:
+1. 20/10/2026 – 03/01/2027
+   
+   Promotion & Registration
+2. 03/01 – 29/01/2027
+   
+   Shortlisting Review
+3. 29/01 – 22/02/2027
+   
+   Semi-final Preparation
+4. 22/02 – 28/02/2027
+   
+   Semi-final Review
+5. Tháng 03/2027
+   
+   Final & Awards
+Theo lịch công bố trên trang Cyberport; nếu có cập nhật mới, thông báo chính thức mới nhất sẽ được ưu tiên.
+
+Official challenge information and timeline
+Sau khi nộp hồ sơ, tôi sẽ mở rộng theo ba hướng:
+1. Research depth: Dataset lớn hơn, ablation study, đánh giá độ tin cậy và khả năng tổng quát hóa.
+2. Agent capability: Thêm nguồn dữ liệu, temporal monitoring, truy vấn graph nâng cao.
+3. Product readiness: Logging, audit trail, user feedback, deployment và cost optimization.
+12. Việc phải làm ngay
+Tôi sẽ không khuyên đội bắt đầu bằng việc cài Neo4j hay viết prompt. Thứ tự đúng là khóa bài toán, khóa dữ liệu, khóa cách đo hiệu quả rồi mới triển khai.
+Sprint đầu tiên — 05 đến 07/12
+Sprint checklist
+
+0/7
+[ ] Chốt FinGraph Agent và tên tiếng Anh chính thức.
+[ ] Chọn doanh nghiệp dùng làm kịch bản demo.
+[ ] Xác định nguồn tài liệu công khai sẽ sử dụng.
+[ ] Chốt ontology và JSON schema.
+[ ] Viết research question và ba baseline.
+[ ] Tạo GitHub repository và phân công owner.
+[ ] Đăng ký cuộc thi và lấy application number.
+Nộp hồ sơ: điền form trực tuyến, nhận application number, sau đó gửi PPT và video đến aiagent_contest@cyberport.hk với subject theo định dạng [Application Number] - AI Agent Challenge Proposal Submission. Trang chính thức hiện ghi email xác nhận trong 3 ngày làm việc; Handbook ghi 5 ngày làm việc, vì vậy nên đăng ký sớm và không chờ sát hạn. cyberport.hk+1
+
+13. Tôi cần chốt 3 quyết định trước khi biến chiến lược thành backlog kỹ thuật
+Có ba thông tin hiện chưa được xác định, và chúng ảnh hưởng trực tiếp đến phạm vi khả thi của MVP.
+1. Quy mô đội thực tế
+2 người
+3 người
+2. Thời gian trung bình mỗi người có thể dành mỗi ngày
+2–3 giờ
+4–6 giờ
+7–8 giờ
+Trên 8 giờ
+3. Nguồn dữ liệu chính cho demo
+HKEX — công bố thông tin doanh nghiệp Hong Kong
+Doanh nghiệp niêm yết Việt Nam
+Kết hợp Hong Kong và Việt Nam
+Chưa quyết định
+4. Kỹ năng hiện có của các thành viên
+Chốt thông tin đội và lập backlog
+Nhận định cuối cùng: Nếu mục tiêu chỉ là tham gia một cuộc thi AI, một chatbot tài chính có RAG có thể đủ để tạo demo. Nhưng nếu mục tiêu là research và muốn xây nền tảng cho hướng KG/AI lâu dài, đội nên tập trung chứng minh một luận điểm hẹp: Evidence Knowledge Graph giúp cải thiện khả năng truy vết và kiểm chứng thông tin tài chính so với pipeline LLM/RAG thông thường đến mức nào. Đó mới là đóng góp có thể kiểm nghiệm, viết thành research paper và phát triển tiếp sau cuộc thi. 
+
+Kịch bản 3 thì sao , có hạn chế gì không
+Đã xử lý trong 12s
+Có. Kịch bản 3 – Monitoring and Risk Alerts (Giám sát và cảnh báo rủi ro) thực ra khá phù hợp với hướng Knowledge Graph (KG) mà chúng ta đang cân nhắc. Nhưng nó có một số hạn chế đáng kể, đặc biệt với đội 2–3 người và thời hạn nộp proposal ngày 03/01/2027.
+
+Theo Participant Handbook, kịch bản này yêu cầu Agent giám sát liên tục hoặc định kỳ dữ liệu từ nhiều nguồn, phát hiện sự kiện quan trọng, đánh giá mức độ liên quan, phân tích tác động, chủ động gửi cảnh báo và đề xuất hành động tiếp theo. Các trường hợp ứng dụng gồm giám sát cổ phiếu, thông tin bất lợi về doanh nghiệp, rủi ro nhà cung cấp, giao dịch đáng ngờ, AML và bất thường sau giải ngân. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+1. Kịch bản 3 có thể xây dựng sản phẩm gì?
+Tôi đề xuất một hướng hẹp hơn phạm vi của handbook:
+
+FinGraph Sentinel – A Knowledge Graph-Based Financial Risk Monitoring Agent
+galytix.com
+Ý tưởng: Agent theo dõi thông tin về một nhóm doanh nghiệp niêm yết, xây dựng Knowledge Graph về doanh nghiệp và các sự kiện liên quan, sau đó phát hiện những thay đổi có khả năng tạo ra rủi ro.
+
+Ví dụ:
+1. Một doanh nghiệp công bố kết quả kinh doanh giảm mạnh.
+2. Một nguồn tin khác đưa tin doanh nghiệp đang gặp vấn đề về thanh khoản.
+3. Agent xác minh hai thông tin, đối chiếu với dữ liệu lịch sử.
+4. KG xác định các sự kiện liên quan đến cùng doanh nghiệp.
+5. Agent đánh giá mức độ nghiêm trọng và tạo cảnh báo.
+6. Người dùng nhận được cảnh báo kèm bằng chứng, nguồn và lý do phân loại.
+Điểm khác biệt: Không chỉ thông báo rằng có tin xấu, mà phải giải thích điều gì đã thay đổi, tại sao đáng chú ý và bằng chứng nào hỗ trợ cảnh báo đó.
+2. Những hạn chế lớn nhất
+Hạn chế	Vấn đề thực tế	Mức độ
+Data availability	Cần dữ liệu mới liên tục từ nhiều nguồn; một số nguồn có API trả phí hoặc giới hạn truy cập	Rất cao
+False positives	Tin tức tiêu cực không đồng nghĩa với rủi ro thực sự	Rất cao
+False negatives	Bỏ sót sự kiện quan trọng có thể nguy hiểm hơn cảnh báo nhầm	Rất cao
+Risk classification	Phải có tiêu chí phân loại và dữ liệu tham chiếu để đánh giá	Cao
+Real-time monitoring	Cần cơ chế lập lịch, cập nhật, lưu trạng thái và gửi cảnh báo	Cao
+Impact analysis	Một sự kiện có thể tác động khác nhau đến từng doanh nghiệp	Cao
+Đây là các điểm quan trọng vì handbook đánh giá trực tiếp monitoring coverage, timeliness, relevance judgment, risk classification, impact analysis, proactive push và false positive/false negative rates. _Hong+Kong+AI+Agents+Challenge+-+Participant+Handbook_+.pdf
+
+Ba vấn đề tôi lo ngại nhất
+1. Khó chứng minh độ chính xác của cảnh báo
+
+Ví dụ Agent đánh giá một công ty có rủi ro thanh khoản cao. Dựa vào đâu để kết luận cảnh báo đúng?
+
+Nếu chỉ dựa vào LLM tự suy luận, kết quả không đủ đáng tin cậy. Bạn cần bộ dữ liệu có nhãn hoặc một bộ quy tắc đánh giá được xác định trước.
+
+2. Dễ bị phụ thuộc vào dữ liệu bên ngoài
+
+Nếu làm AML hoặc phát hiện giao dịch đáng ngờ, bạn sẽ cần dữ liệu giao dịch có cấu trúc, thường không thể lấy được từ nguồn công khai.
+
+Đây là điểm yếu lớn. Không có dữ liệu giao dịch thật thì demo AML chỉ có thể mô phỏng, và rất khó chứng minh năng lực thực tế.
+
+3. Phạm vi quá rộng
+
+Nếu cùng lúc làm giám sát cổ phiếu, AML, nhà cung cấp và rủi ro sau giải ngân, đội 2–3 người rất dễ tạo ra một sản phẩm có nhiều tính năng nhưng không có tính năng nào đủ sâu.
+3. KG có lợi thế gì trong kịch bản 3?
+Tôi cho rằng KG có thể tạo ra lợi thế rõ hơn ở kịch bản này so với một hệ thống chỉ tóm tắt báo cáo.
+Ví dụ cấu trúc Knowledge Graph
+Company A
+Doanh nghiệp được giám sát
+Event 1
+Lợi nhuận giảm
+Event 2
+Nợ tăng
+Event 3
+Tin bất lợi
+Evidence
+Nguồn xác thực
+Risk Assessment
+Đánh giá rủi ro dựa trên sự kiện, thời gian và bằng chứng
+Risk Alert
+Phân loại · Giải thích · Bằng chứng · Hành động đề xuất
+KG có thể hỗ trợ:
+- Entity relationship: xác định doanh nghiệp, công ty con, đối tác và nhà cung cấp có liên quan.
+- Temporal reasoning: theo dõi sự thay đổi của tình trạng doanh nghiệp theo thời gian.
+- Event aggregation: kết hợp nhiều sự kiện riêng lẻ để phát hiện một chuỗi rủi ro.
+- Evidence provenance: truy ngược cảnh báo về nguồn thông tin ban đầu.
+- Risk propagation: phân tích khả năng một sự kiện ảnh hưởng đến các thực thể liên quan.
+Tuy nhiên, cần phân biệt: KG giúp tổ chức và liên kết bằng chứng; nó không tự động chứng minh quan hệ nhân quả hay dự đoán chính xác rủi ro.
+4. So sánh kịch bản 1 và 3
+Tiêu chí	Kịch bản 1: Research	Kịch bản 3: Monitoring
+Trọng tâm	Nghiên cứu theo yêu cầu	Giám sát và cảnh báo chủ động
+Trigger	Người dùng đặt câu hỏi	Sự kiện hoặc lịch giám sát
+KG	Liên kết claim, evidence, source	Liên kết entity, event, risk, evidence
+Dữ liệu	Có thể dùng bộ tài liệu cố định	Cần cập nhật định kỳ
+Agent	Thu thập → phân tích → báo cáo	Theo dõi → phát hiện → đánh giá → cảnh báo
+Demo	Dễ kiểm soát và tái lập	Khó hơn vì cần mô phỏng dòng sự kiện
+Đánh giá	Citation, contradiction, traceability	Timeliness, precision, recall, false alerts
+5. Nếu chọn kịch bản 3, nên thu hẹp thế nào?
+Tôi không khuyến nghị bắt đầu với AML hay giao dịch đáng ngờ. Hãy chọn:
+Phương án nên cân nhắc
+Knowledge Graph-Based Corporate Risk Monitoring for Listed Companies
+
+Phạm vi MVP:
+- Theo dõi 3–5 doanh nghiệp niêm yết.
+- Thu thập thông tin từ công bố doanh nghiệp, báo cáo tài chính và một số nguồn tin đáng tin cậy.
+- Phát hiện 4 nhóm sự kiện: suy giảm kết quả kinh doanh, thay đổi nợ, thay đổi lãnh đạo và thông tin bất lợi.
+- Lưu sự kiện theo thời gian trong KG.
+- Phân loại cảnh báo theo mức độ ưu tiên bằng các quy tắc minh bạch.
+- Cung cấp bằng chứng và giải thích cho mỗi cảnh báo.
+- Cho phép người dùng xác nhận hoặc bác bỏ cảnh báo.
+Trong giai đoạn đầu, chỉ cần giám sát định kỳ trên bộ dữ liệu công khai đã chọn. Không cần tuyên bố real-time monitoring nếu hệ thống chưa thực sự làm được điều đó.
+6. Quan điểm của tôi
+Nếu mục tiêu chính là nghiên cứu KG và AI Agent, cả hai kịch bản đều có giá trị, nhưng chúng tạo ra hai hướng nghiên cứu khác nhau:
+- Kịch bản 1: Evidence-grounded reasoning, provenance và contradiction detection.
+- Kịch bản 3: Temporal Knowledge Graph, event-driven reasoning và risk alerting.
+Tôi nghiêng về kịch bản 3 nếu nhóm muốn phát triển một hướng nghiên cứu sâu hơn về Temporal Knowledge Graph for Financial Risk Monitoring. Nhưng xét khả năng hoàn thành MVP đáng tin cậy trước ngày 03/01, kịch bản 1 ít rủi ro triển khai hơn.
+
+Có một điểm cần chốt trước khi quyết định: nhóm muốn thể hiện năng lực nghiên cứu KG là trọng tâm, hay muốn xây dựng một AI Agent có tính ứng dụng rõ ràng trong ngành tài chính?
+
+Hai mục tiêu này có thể kết hợp, nhưng trong 29 ngày, không thể tối ưu cả hai nếu phạm vi không được thu hẹp.

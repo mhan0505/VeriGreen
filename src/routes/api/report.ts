@@ -1,0 +1,117 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { SCHEMA_VERSION } from "@/lib/product/contracts";
+import {
+  REPORT_PROMPT_VERSION,
+  buildReportMessages,
+  reportRequestSchema,
+  validateReportOutput,
+} from "@/lib/product/report";
+import { json, scnetConfig } from "@/lib/product/scnet.server";
+
+/**
+ * Server-only report generation. The model writes Markdown from the supplied
+ * findings and evidence only; the output is checked for citations and
+ * prohibited conclusions before it is returned. HTTP 200 is not trusted.
+ */
+export const Route = createFileRoute("/api/report")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const config = scnetConfig();
+        if (!config.apiKey) {
+          return json(
+            {
+              error:
+                "No SCNet key on the server. Set SCNET_API_KEY (deploy) or .grok/scnet.local.json (local).",
+            },
+            503,
+          );
+        }
+        let parsed;
+        try {
+          parsed = reportRequestSchema.parse(await request.json());
+        } catch {
+          return json({ error: "The report request was not valid." }, 400);
+        }
+        if (!parsed.findings.length) {
+          return json({ error: "Select at least one finding to generate a report." }, 422);
+        }
+
+        const model = config.model;
+        const startedAt = Date.now();
+        let upstream: Response;
+        try {
+          upstream = await fetch(`${config.baseUrl}/chat/completions`, {
+            method: "POST",
+            headers: {
+              authorization: `Bearer ${config.apiKey}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              messages: buildReportMessages(parsed),
+              temperature: 0,
+              ...(/^Qwen/i.test(model) ? { enable_thinking: false } : {}),
+              max_tokens: 6_000,
+            }),
+            signal: AbortSignal.timeout(120_000),
+          });
+        } catch (reason) {
+          const timedOut = reason instanceof Error && reason.name === "TimeoutError";
+          return json(
+            {
+              error: timedOut
+                ? "The model service timed out after 120 seconds."
+                : "Could not reach the model service. Try again shortly.",
+              timedOut,
+            },
+            504,
+          );
+        }
+
+        if (!upstream.ok) {
+          const detail = await upstream.text().catch(() => "");
+          const hint =
+            upstream.status === 401
+              ? `The account cannot call ${model}. Pick another model id.`
+              : upstream.status === 402
+                ? "The model account has no remaining credit. Top up before retrying."
+                : upstream.status === 429
+                  ? "Rate limited or out of quota. Stop and check usage before retrying."
+                  : "The model service rejected the request.";
+          return json({ error: hint, status: upstream.status, detail: detail.slice(0, 400) }, 502);
+        }
+
+        const payload = (await upstream.json().catch(() => null)) as {
+          choices?: { message?: { content?: string }; finish_reason?: string }[];
+          usage?: Record<string, number>;
+          model?: string;
+        } | null;
+        const markdown = (payload?.choices?.[0]?.message?.content ?? "").trim();
+        const check = validateReportOutput(markdown, parsed.findings);
+        if (!check.ok) {
+          return json(
+            {
+              error: `The generated report was rejected: ${check.problem}`,
+              model: payload?.model ?? model,
+              raw: markdown.slice(0, 4000),
+            },
+            502,
+          );
+        }
+        const usage = {
+          prompt: payload?.usage?.prompt_tokens ?? 0,
+          completion: payload?.usage?.completion_tokens ?? 0,
+        };
+        return json({
+          model: payload?.model ?? model,
+          markdown,
+          usage,
+          ms: Date.now() - startedAt,
+          promptVersion: REPORT_PROMPT_VERSION,
+          schemaVersion: SCHEMA_VERSION,
+        });
+      },
+    },
+  },
+});

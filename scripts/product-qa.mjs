@@ -1,0 +1,698 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import { checkedUrl } from "./browser-guard.mjs";
+import { projectRoot } from "./with-app-env.mjs";
+
+// Isolated browser contexts exercise source reading and storage without changing user data.
+const baseUrl = checkedUrl(process.argv[2] || "http://127.0.0.1:8080/");
+const root = projectRoot();
+const output = join(root, "screenshots");
+const prefix = new URL(baseUrl).port === "8081" ? "product-built" : "product-flow";
+mkdirSync(output, { recursive: true });
+const browser = await chromium.launch({
+  headless: true,
+  ...(process.env.PRODUCT_QA_CHANNEL ? { channel: process.env.PRODUCT_QA_CHANNEL } : {}),
+});
+const applicationErrors = [];
+const platformErrors = [];
+const expectedProviderErrors = [];
+const checks = [];
+function observe(page) {
+  page.on("pageerror", (error) => applicationErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const url = message.location().url;
+    const text = message.text();
+    if (
+      (url.endsWith("/analyze") && text.includes("ERR_CONNECTION_REFUSED")) ||
+      (/\/pilot\/analysis_result_dev(?:_[^/]+)?\.json$/.test(url) && text.includes("404"))
+    ) {
+      expectedProviderErrors.push({ url, error: text });
+      return;
+    }
+    if (
+      url === "https://grok.com/grok-app-builder/extensions.js" &&
+      text.includes("ERR_BLOCKED_BY_RESPONSE.NotSameOrigin")
+    ) {
+      platformErrors.push({ url, error: text });
+    } else applicationErrors.push(`${url}: ${text}`);
+  });
+}
+async function noOverflow(page) {
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    ),
+    false,
+    "Unexpected horizontal overflow",
+  );
+}
+async function exported(page, button) {
+  const download = page.waitForEvent("download");
+  await button.click();
+  const file = await download;
+  return readFileSync(await file.path(), "utf8");
+}
+
+try {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    acceptDownloads: true,
+  });
+  const page = await context.newPage();
+  observe(page);
+  await page.goto(baseUrl);
+  await page.locator("header select").selectOption("en");
+  await page.getByRole("heading", { name: "First time using VeriGreen?", exact: true }).waitFor();
+  await page.getByRole("button", { name: "No, go to workspace", exact: true }).click();
+  await page.getByRole("button", { name: "Load AAHK pilot", exact: true }).click();
+  await page.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
+  await page.screenshot({ path: join(output, `${prefix}-library.png`) });
+  checks.push("Pinned AAHK source package loads with three documents and no claims");
+
+  const devPack = await page.evaluate(async () => {
+    const response = await fetch("/pilot/workspace.dev.json");
+    return response.ok ? response.json() : null;
+  });
+  assert.ok(devPack, "Expected the pinned five-document DEV workspace JSON");
+  assert.equal(devPack.documents.length, 5);
+  assert.equal(devPack.claims.length, 16);
+  assert.equal(devPack.evidence.length, 16);
+  assert.equal(devPack.documentBondLinks.length, 4);
+  assert.deepEqual(devPack.reviews, []);
+  for (const doc of devPack.documents) {
+    assert.equal(doc.pdfPath, `/pilot/${doc.filename}`);
+    // Ask for the PDF uncompressed. The local built-preview server compresses
+    // large PDFs with brotli on the fly (slow enough to time out a 9 MB read),
+    // which says nothing about the deployed static CDN. The app itself never
+    // fetches PDF bytes during review: it renders the pinned page text.
+    const response = await page.request.get(new URL(doc.pdfPath, baseUrl).href, {
+      headers: { "accept-encoding": "identity" },
+    });
+    assert.equal(response.status(), 200, `Pinned source is unavailable: ${doc.id}`);
+    assert.match(response.headers()["content-type"] ?? "", /pdf|octet-stream/i);
+  }
+  checks.push("DEV workspace exposes five pinned PDFs, 16 claims, 16 evidence rows and four links");
+
+  await page.getByRole("button", { name: "Load DEV sample (AAHK 2023)", exact: true }).first().click();
+  await page.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
+  await page.getByRole("tab", { name: "Evidence 16", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Read document", exact: true }).nth(4).click();
+  await page.getByLabel("PDF page", { exact: true }).selectOption("6");
+  assert.match(await page.locator(".document-page").innerText(), /fully allocated\s+or\s+earmarked\s+as\s+of\s+31\s+March\s+2023/);
+  await page.screenshot({ path: join(output, `${prefix}-dev-pack.png`) });
+  checks.push("DEV loader opens D005 at the source page with its 2023 wording");
+  await page.getByRole("button", { name: "Back to library", exact: true }).click();
+  await page.getByRole("tab", { name: "Findings 0", exact: true }).click();
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  for (const findingId of ["F-R1-B001", "F-R2-B001", "F-R3-B001", "F-R4-B001"]) {
+    await page.getByRole("heading", { name: findingId, exact: true }).waitFor({ timeout: 12000 });
+  }
+  assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 4);
+  assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 3);
+  assert.equal(await page.getByText("UNVERIFIED", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("NEEDS_REVIEW", { exact: true }).count(), 1);
+  assert.equal(await page.getByText("YES", { exact: true }).count(), 0);
+  const localFindings = await page.locator("main").innerText();
+  assert.match(localFindings, /up \+126 \(\+2\.1%\)/);
+  assert.match(localFindings, /17,500 → 17,100 tCO2e\/year \(-400, -2\.3%\)/);
+  assert.match(localFindings, /ratio for 2025-03-31/);
+  assert.doesNotMatch(localFindings, /Trạng thái vốn|tăng \+126/);
+  await page.screenshot({ path: join(output, `${prefix}-findings.png`) });
+  checks.push(
+    "Pinned DEV replay loads four approved findings; R4 is UNVERIFIED/NEEDS_REVIEW and no alert is YES",
+  );
+
+  await page.getByRole("button", { name: "C006", exact: true }).click();
+  await page.getByLabel("PDF page", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("PDF page", { exact: true }).inputValue(), "10");
+  assert.match(await page.locator(".document-page").innerText(), /6,177 million/);
+  await page.getByRole("button", { name: "Back to library", exact: true }).click();
+  await page.getByRole("tab", { name: "Findings 4", exact: true }).click();
+  checks.push("A finding opens its cited claim in the source PDF at the evidence page");
+
+  const replayDate = page.getByLabel("Replay as-of date (optional)");
+  await replayDate.fill("2024-09-01");
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await page.getByRole("heading", { name: "F-R4-B001", exact: true }).waitFor({ timeout: 12000 });
+  assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 1);
+  assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
+  assert.match(await page.locator("main").innerText(), /updated through 2024-03-31/);
+  checks.push("Replay 2024-09-01 returns only F-R4-B001 against the 2024-03-31 allocation claim");
+
+  await replayDate.fill("2023-01-15");
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await page.getByText("No findings in this analysis result.").waitFor({ timeout: 12000 });
+  assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 0);
+  checks.push("Replay 2023-01-15 returns an explicit empty findings result");
+
+  await replayDate.fill("2025-01-01");
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await page.getByText(/No analysis result yet/).first().waitFor({ timeout: 12000 });
+  assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
+  checks.push("A replay date without a pinned fixture leaves findings empty without a default status");
+  await page.getByRole("tab", { name: "Documents 5", exact: true }).click();
+  await page.getByRole("button", { name: "Read document", exact: true }).nth(3).click();
+  await page.getByLabel("PDF page", { exact: true }).selectOption("6");
+  assert.match(await page.locator(".document-page").innerText(), /fully allocated\s+or\s+earmarked\s+as\s+of\s+31\s+March\s+2024/);
+  await page.screenshot({ path: join(output, `${prefix}-dev-d004.png`) });
+  await page.getByRole("button", { name: "Back to library", exact: true }).click();
+  checks.push("D004 page 6 and D005 page 6 render their own cited allocation statements");
+
+  const devRecords = JSON.parse(
+    await exported(page, page.getByRole("button", { name: "Export records", exact: true })),
+  );
+  await page.evaluate(async () => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("fingraph-product-v1");
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Could not clear the isolated QA workspace."));
+    });
+  });
+  await page.reload();
+  await page.waitForFunction(() => {
+    const input = document.querySelector('input[type="file"][accept=".json,application/json"]');
+    return Boolean(input && !input.disabled);
+  });
+  await page.locator('input[type="file"][accept=".json,application/json"]').setInputFiles({
+    name: "sentinel-dev-records.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(devRecords)),
+  });
+  await page.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
+  await page.getByRole("tab", { name: "Evidence 16", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Read document", exact: true }).nth(3).click();
+  await page.getByLabel("PDF page", { exact: true }).selectOption("6");
+  assert.match(await page.locator(".document-page").innerText(), /fully allocated\s+or\s+earmarked\s+as\s+of\s+31\s+March\s+2024/);
+  await page.screenshot({ path: join(output, `${prefix}-record-restore.png`) });
+  checks.push("Five documents, 16 claims and 16 evidence records restore from a clean IndexedDB state");
+
+  await page.evaluate(async () => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("fingraph-product-v1");
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Could not clear the isolated QA workspace."));
+    });
+  });
+  await page.reload();
+
+  await page.getByRole("button", { name: "Load AAHK pilot", exact: true }).click();
+  await page.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
+
+  await page.getByRole("button", { name: "Read document", exact: true }).nth(2).click();
+  await page.getByLabel("PDF page", { exact: true }).selectOption("6");
+  const pageText = await page.locator(".document-page").innerText();
+  const quote = pageText.match(/AAHK issued[\s\S]*?fully allocated\s+as\s+of\s+31\s+March\s+2025\./)?.[0];
+  assert.ok(quote, "Expected bond allocation passage on PDF page 6");
+  await page.getByRole("button", { name: "Capture claim", exact: true }).click();
+  await page
+    .locator("textarea[name=text]")
+    .fill(
+      "According to the report, the 2023 Green Bond issuance was fully allocated as of 31 March 2025.",
+    );
+  await page.locator("select[name=scope]").selectOption("BOND");
+  await page.locator("select[name=basis]").selectOption("REPORTED_ACTUAL");
+  await page.locator("input[name=scopeDescription]").fill("AAHK 2023 Green Bond");
+  await page.locator("select[name=bondId]").selectOption("B001");
+  await page.locator("input[name=eventDate]").fill("2025-03-31");
+  await page.locator("textarea[name=quote]").fill("A deliberately invalid QA quotation.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("alert")
+    .filter({ hasText: "quote must match" })
+    .waitFor();
+  await page.locator("textarea[name=quote]").fill(quote);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  checks.push(
+    "Claim capture rejects an invalid quotation, then saves matching page evidence with bond scope",
+  );
+
+  await page.getByRole("button", { name: "Link bond", exact: true }).click();
+  await page.locator("select[name=bondId]").selectOption("B001");
+  await page.locator("select[name=relationship]").selectOption("REPORT_COVERS");
+  await page.locator("textarea[name=quote]").fill(`2023 Green Bond\n${quote}`);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  checks.push("Document–bond applicability is a source-backed proposal, pending confirmation");
+
+  await page.getByRole("button", { name: "Back to library", exact: true }).click();
+  await page.getByRole("tab", { name: "Evidence 1", exact: true }).click();
+  await page.getByText("Review pending", { exact: true }).waitFor();
+  const report = await exported(
+    page,
+    page.getByRole("button", { name: "Export report", exact: true }),
+  );
+  assert.match(report, /PDF page 6/);
+  assert.match(report, /Publication date: UNKNOWN/);
+  assert.match(report, /Human review: PENDING/);
+  checks.push("Report retains exact PDF page, unknown publication date and pending review status");
+
+  await page.getByRole("tab", { name: "Review queue 1", exact: true }).click();
+  await page.locator("select[name=decision]").selectOption("SUPPORTED");
+  await page
+    .locator("textarea[name=reason]")
+    .fill(
+      "QA: D003 p.6 explicitly supports the reported allocation wording; this is not independent assurance of real-world allocation.",
+    );
+  await page.getByRole("button", { name: "Record human review", exact: true }).click();
+  await page.getByText("Review history (1)", { exact: true }).waitFor();
+  await page.locator("select[name=decision]").selectOption("UNVERIFIED");
+  await page
+    .locator("textarea[name=reason]")
+    .fill(
+      "QA follow-up: retain the claim for reviewer confirmation. Prior decision must remain in history.",
+    );
+  await page.getByRole("button", { name: "Record human review", exact: true }).click();
+  await page.getByText("Review history (2)", { exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("tab", { name: "Evidence 1", exact: true }).click();
+  await page.getByText("Review history (2)", { exact: true }).waitFor();
+  checks.push("Human review history and captured claim survive a full reload");
+
+  const records = JSON.parse(
+    await exported(page, page.getByRole("button", { name: "Export records", exact: true })),
+  );
+  assert.equal(records.reviews.length, 2);
+  assert.equal(records.documentBondLinks[0].status, "NEEDS_REVIEW");
+  assert.ok(records.documents.every((doc) => doc.publicationDate === null));
+  await page.evaluate(async () => {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("fingraph-product-v1");
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("Could not clear the isolated QA workspace."));
+    });
+  });
+  await page.reload();
+  await page.waitForFunction(() => {
+    const input = document.querySelector('input[type="file"][accept=".json,application/json"]');
+    return Boolean(input && !input.disabled);
+  });
+  await page.locator('input[type="file"][accept=".json,application/json"]').setInputFiles({
+    name: "sentinel-evidence-pack.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(records)),
+  });
+  await page.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
+  await page.getByRole("tab", { name: "Evidence 1", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Read document", exact: true }).nth(2).click();
+  await page.getByLabel("PDF page", { exact: true }).selectOption("6");
+  assert.match(await page.locator(".document-page").innerText(), /fully allocated\s+as\s+of\s+31\s+March\s+2025/);
+  checks.push("Record-pack restore returns the workspace and pinned PDF page after clearing IndexedDB");
+  await page.getByRole("button", { name: "Back to library", exact: true }).click();
+  await page.getByRole("button", { name: "Export analysis input", exact: true }).click();
+  await page.locator("input[name=asOfDate]").fill("2025-12-31");
+  const replay = JSON.parse(
+    await exported(page, page.getByRole("button", { name: "Download input package", exact: true })),
+  );
+  assert.equal(replay.workspace.documents.length, 0);
+  assert.equal(replay.workspace.claims.length, 0);
+  assert.equal(replay.workspace.reviews.length, 0);
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Export analysis input", exact: true }).click();
+  const analysis = JSON.parse(
+    await exported(page, page.getByRole("button", { name: "Download input package", exact: true })),
+  );
+  assert.equal(analysis.workspace.documents.length, 3);
+  assert.equal(analysis.workspace.claims.length, 1);
+  assert.equal(analysis.workspace.reviews.length, 0);
+  checks.push(
+    "Evidence export includes history; analysis exports exclude human decisions and gate replay by publication date",
+  );
+
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("tab", { name: "Documents 3", exact: true }).click();
+  await noOverflow(page);
+  await page.screenshot({ path: join(output, `${prefix}-mobile.png`), fullPage: true });
+  await page.getByRole("button", { name: "Read document", exact: true }).nth(2).click();
+  await page.getByLabel("PDF page", { exact: true }).selectOption("6");
+  await noOverflow(page);
+  await page.screenshot({ path: join(output, `${prefix}-reader-mobile.png`), fullPage: true });
+  await page.getByRole("button", { name: "Capture claim", exact: true }).click();
+  await noOverflow(page);
+  await page.screenshot({ path: join(output, `${prefix}-capture-mobile.png`) });
+  checks.push("Library, source reader and claim dialog fit a 390px mobile viewport");
+  await context.close();
+
+  // Batch extraction and report generation. These call the configured model
+  // service through the app's server route; if no key is configured the QA
+  // checks the blocked state instead of skipping silently.
+  const extractContext = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    acceptDownloads: true,
+  });
+  const extract = await extractContext.newPage();
+  observe(extract);
+  await extract.goto(baseUrl);
+  await extract.getByRole("button", { name: "Load AAHK pilot", exact: true }).click();
+  await extract.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
+  await extract.getByRole("button", { name: "Read document", exact: true }).nth(2).click();
+  await extract.getByLabel("PDF page", { exact: true }).selectOption("6");
+  const extractPageText = await extract.locator(".document-page").innerText();
+  const extractQuote = extractPageText.match(
+    /AAHK issued[\s\S]*?fully allocated\s+as\s+of\s+31\s+March\s+2025\./,
+  )?.[0];
+  assert.ok(extractQuote, "Expected bond allocation passage on PDF page 6");
+  await extract.getByRole("button", { name: "Link bond", exact: true }).click();
+  await extract.locator("select[name=bondId]").selectOption("B001");
+  await extract.locator("select[name=relationship]").selectOption("REPORT_COVERS");
+  await extract.locator("textarea[name=quote]").fill(`2023 Green Bond\n${extractQuote}`);
+  await extract.getByRole("button", { name: "Save", exact: true }).click();
+  await extract.getByRole("dialog").waitFor({ state: "hidden" });
+  await extract.getByRole("button", { name: "Extract with AI", exact: true }).click();
+  const plan = extract.getByRole("dialog");
+  await plan.getByRole("heading", { name: "Batch extraction plan" }).waitFor();
+  const infoOrBlocked = plan.locator("p, [role=alert]");
+  await infoOrBlocked
+    .filter({ hasText: /Model:|No model key is configured/ })
+    .first()
+    .waitFor({ timeout: 30000 });
+  const firstText = await plan.innerText();
+  if (/No model key is configured/.test(firstText)) {
+    assert.equal(
+      await plan.getByRole("button", { name: /Start extraction/ }).isEnabled(),
+      false,
+      "Start must be disabled when no model key is configured",
+    );
+    checks.push("Extraction dialog blocks a paid run when the server has no model key");
+    await plan.getByRole("button", { name: "Close dialog", exact: true }).click();
+  } else {
+    await plan.getByText(/Pages to call/).waitFor({ timeout: 30000 });
+    const dialogText = await plan.innerText();
+    assert.match(dialogText, /Budget before running/);
+    assert.match(dialogText, /Pages to call\s+1 of 1 selected/);
+    assert.match(dialogText, /Cache hits \(no paid call\)/);
+    assert.match(dialogText, /Est\. cost \(USD\)/);
+    const start = plan.getByRole("button", { name: /Start extraction \(1 page\)/ });
+    assert.equal(await start.isEnabled(), true, "Start should be enabled for a planned page");
+    await start.click();
+    await plan.getByText(/Batch status:\s*completed/i).waitFor({ timeout: 180000 });
+    const finished = await plan.innerText();
+    assert.match(finished, /Completed|Empty/);
+    assert.match(finished, /Estimated spend so far/);
+    await extract.screenshot({ path: join(output, `${prefix}-extract-plan.png`) });
+    await plan.getByRole("button", { name: "Close dialog", exact: true }).click();
+    await plan.waitFor({ state: "hidden" });
+
+    await extract
+      .locator("summary", { hasText: "Extraction runs on this document" })
+      .click();
+    const extractionRun = extract.locator("[data-extraction-run]").first();
+    await extractionRun.waitFor();
+    await extractionRun.getByText(/prompt\s+extraction-v2/).waitFor();
+    const runText = await extract.locator("body").innerText();
+    assert.match(runText, /run run-/);
+    assert.match(runText, /page hash [0-9a-f]{12}/);
+    checks.push(
+      "Extraction dialog shows page budget and estimate before starting; one page runs, records a full run snapshot and saves review-pending claims",
+    );
+
+    await extract.getByRole("button", { name: "Back to library", exact: true }).click();
+    const evidenceTab = extract.getByRole("tab", { name: /^Evidence/ });
+    await evidenceTab.waitFor();
+    const evidenceBefore = Number((await evidenceTab.innerText()).match(/\d+/)?.[0] ?? "0");
+    assert.ok(evidenceBefore >= 1, "Expected at least one accepted claim from AAHK p.6");
+    await evidenceTab.click();
+    const extractedClaim = extract.locator("[data-extraction-claim]").first();
+    await extractedClaim.waitFor();
+    await extractedClaim.getByText(/extraction-v2/).waitFor();
+    const evidenceText = await extract.locator("body").innerText();
+    assert.match(evidenceText, /batch batch-/);
+    assert.match(evidenceText, /extraction-v2/);
+    checks.push("Each extracted claim shows its extraction run, batch, model and prompt version");
+
+    await extract.getByRole("tab", { name: /^Documents/ }).click();
+    await extract.getByRole("button", { name: "Read document", exact: true }).nth(2).click();
+    await extract.getByLabel("PDF page", { exact: true }).selectOption("6");
+    await extract.getByRole("button", { name: "Extract with AI", exact: true }).click();
+    await plan.getByRole("heading", { name: "Batch extraction plan" }).waitFor();
+    await plan.locator('[data-extraction-pages-to-call="0"]').waitFor({ timeout: 30000 });
+    const cachedPlan = await plan.innerText();
+    assert.match(cachedPlan, /Cache hits \(no paid call\)\s+1/);
+    assert.match(cachedPlan, /Est\. cost \(USD\)\s+\$0\.00000/);
+    await plan.getByRole("button", { name: /Start extraction \(1 page\)/ }).click();
+    await plan.getByText(/Batch status:\s*completed/i).waitFor({ timeout: 30000 });
+    assert.match(await plan.innerText(), /Replayed from cache; no paid call\./);
+    await plan.getByRole("button", { name: "Close dialog", exact: true }).click();
+    await plan.waitFor({ state: "hidden" });
+    await extract.getByRole("button", { name: "Back to library", exact: true }).click();
+    const evidenceAfter = Number((await evidenceTab.innerText()).match(/\d+/)?.[0] ?? "0");
+    assert.equal(evidenceAfter, evidenceBefore, "Cache replay must not duplicate accepted claims");
+    checks.push(
+      "Identical page, model, prompt and rules replay from cache at zero cost without duplicating claims",
+    );
+
+    await extract.getByRole("tab", { name: /^Report/ }).click();
+    await extract.getByRole("heading", { name: "Generate report from selected findings" }).waitFor();
+    const selectedLabel = await extract.locator("[data-report-selection-count]").innerText();
+    assert.match(selectedLabel, /Findings · [1-9]\d* of \d+ selected/);
+    await extract.getByRole("button", { name: "Generate report", exact: true }).click();
+    await extract.getByRole("heading", { name: "Generated report" }).waitFor({ timeout: 180000 });
+    const reportPanel = await extract.locator("pre").innerText();
+    assert.match(reportPanel, /\[Doc: [^\]]+, p\.6\]/);
+    assert.match(reportPanel, /not verified|PENDING/i);
+    const reportBody = await extract.locator("body").innerText();
+    assert.match(reportBody, /Input hash/);
+    assert.match(reportBody, /report-v1/);
+    const generated = await exported(
+      extract,
+      extract.getByRole("button", { name: "Export Markdown", exact: true }),
+    );
+    assert.match(generated, /\[Doc: [^\]]+, p\.6\]/);
+    checks.push(
+      "Report is generated from selected findings, cites document and page, keeps unreviewed claims pending and exports with its prompt version",
+    );
+
+    await extract.reload();
+    await extract.getByRole("tab", { name: /^Report/ }).click();
+    await extract.getByRole("heading", { name: "Saved report snapshots" }).waitFor();
+    assert.match(await extract.locator("body").innerText(), /Green bond disclosure review/);
+    await extract.setViewportSize({ width: 390, height: 844 });
+    await noOverflow(extract);
+    await extract.screenshot({ path: join(output, `${prefix}-report-mobile.png`), fullPage: true });
+    checks.push("Report snapshot survives a reload and the report tab fits a 390px viewport");
+  }
+  await extractContext.close();
+
+  const uploadContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const upload = await uploadContext.newPage();
+  observe(upload);
+  await upload.goto(baseUrl);
+  await upload.getByRole("button", { name: "Add bond", exact: true }).click();
+  await upload.locator("input[name=issuer]").fill("Airport Authority");
+  await upload.locator("input[name=name]").fill("Green Bond 2023 — QA upload workflow");
+  await upload.getByRole("button", { name: "Save", exact: true }).click();
+  await upload.getByRole("dialog").waitFor({ state: "hidden" });
+  await upload.getByRole("button", { name: "Import PDF", exact: true }).click();
+  const sourceFile = join(root, "public/pilot/D001_AAHK_Framework.pdf");
+  await upload.locator("input[name=pdf]").setInputFiles(sourceFile);
+  await upload.getByRole("button", { name: "Read and save PDF", exact: true }).click();
+  await upload.getByRole("dialog").waitFor({ state: "hidden", timeout: 45000 });
+  assert.equal(await upload.getByLabel("PDF page", { exact: true }).locator("option").count(), 15);
+  assert.ok((await upload.locator(".document-page").innerText()).length > 50);
+  await upload.reload();
+  await upload.getByRole("button", { name: "Read document", exact: true }).click();
+  await upload.getByRole("link", { name: "Open PDF", exact: true }).waitFor();
+  assert.match(
+    await upload.getByRole("link", { name: "Open PDF", exact: true }).getAttribute("href"),
+    /^blob:/,
+  );
+  checks.push(
+    "PDF.js extracts a real uploaded PDF and persists both page text and original PDF bytes across reload",
+  );
+  await upload.getByRole("button", { name: "Import PDF", exact: true }).click();
+  await upload.locator("input[name=pdf]").setInputFiles(sourceFile);
+  await upload.getByRole("button", { name: "Read and save PDF", exact: true }).click();
+  await upload
+    .getByRole("dialog")
+    .getByRole("alert")
+    .filter({ hasText: "already in the library" })
+    .waitFor({ timeout: 45000 });
+  await upload
+    .locator("input[name=pdf]")
+    .setInputFiles({
+      name: "invalid.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("Not a PDF; QA fixture only."),
+    });
+  await upload.getByRole("button", { name: "Read and save PDF", exact: true }).click();
+  await upload.getByRole("dialog").getByRole("alert").filter({ hasText: "PDF header" }).waitFor();
+  checks.push(
+    "Duplicate PDF copies and malformed uploads are rejected without replacing stored sources",
+  );
+  await uploadContext.close();
+
+  // First-run prompt, language selector, and the interactive six-step guide.
+  // A fresh context has no verigreen.* localStorage, so the prompt must appear.
+  const guideContext = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    acceptDownloads: true,
+  });
+  const guide = await guideContext.newPage();
+  observe(guide);
+  await guide.goto(baseUrl);
+  const guideDialog = guide.getByRole("dialog");
+  const language = guide.locator("header select");
+  await guide.getByRole("heading", { name: "First time using VeriGreen?", exact: true }).waitFor();
+  await language.selectOption("vi");
+  await guide.getByRole("heading", { name: "Bạn dùng VeriGreen lần đầu?", exact: true }).waitFor();
+  assert.equal(await guide.evaluate(() => document.documentElement.lang), "vi");
+  await language.selectOption("zh");
+  await guide.getByRole("heading", { name: "首次使用 VeriGreen？", exact: true }).waitFor();
+  assert.equal(await guide.evaluate(() => document.documentElement.lang), "zh-HK");
+  await language.selectOption("vi");
+  await guide.reload();
+  await guide.getByRole("heading", { name: "Bạn dùng VeriGreen lần đầu?", exact: true }).waitFor();
+  assert.equal(await guide.evaluate(() => document.documentElement.lang), "vi");
+  await language.selectOption("en");
+  await guide.getByRole("heading", { name: "First time using VeriGreen?", exact: true }).waitFor();
+  checks.push("First-run prompt appears in EN/VI/ZH-HK; the language choice persists across reload");
+
+  const tourTargets = ["load-dev", "findings-tab", "asof-date", "run-analysis", "evidence-tab", "first-evidence"];
+  const boxOf = async (locator) => {
+    const box = await locator.boundingBox();
+    assert.ok(box, "Expected a visible box for the tour measurement");
+    return box;
+  };
+  const boxesOverlap = (a, b) =>
+    !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y);
+  const nextButton = () => guideDialog.getByRole("button", { name: "Next", exact: true });
+  const finishButton = () => guideDialog.getByRole("button", { name: "Finish guide", exact: true });
+  const assertAnchored = async (step, expectedPlacement) => {
+    assert.equal(await guideDialog.getAttribute("data-tour-step"), String(step));
+    assert.equal(await guideDialog.getAttribute("data-tour-target"), tourTargets[step - 1]);
+    const target = guide.locator(`[data-tour="${tourTargets[step - 1]}"]`).first();
+    await target.waitFor();
+    await guide.waitForTimeout(500);
+    const dialogBox = await boxOf(guideDialog);
+    const targetBox = await boxOf(target);
+    assert.equal(
+      await guideDialog.getAttribute("data-placement"),
+      expectedPlacement,
+      `step ${step}: quote box placement`,
+    );
+    if (expectedPlacement === "bottom")
+      assert.ok(
+        dialogBox.y >= targetBox.y + targetBox.height + 6,
+        `step ${step}: quote box must sit below its control`,
+      );
+    else
+      assert.ok(
+        dialogBox.y + dialogBox.height <= targetBox.y - 6,
+        `step ${step}: quote box must sit above its control`,
+      );
+    assert.equal(boxesOverlap(dialogBox, targetBox), false, `step ${step}: quote box must not cover its control`);
+    assert.ok(dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 1280 + 1, `step ${step}: quote box stays on screen`);
+    assert.ok(dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= 800 + 1, `step ${step}: quote box stays in view`);
+    return { dialogBox, targetBox };
+  };
+
+  await guide.getByRole("button", { name: "Show me the controls", exact: true }).click();
+  await guideDialog.waitFor();
+  await assertAnchored(1, "bottom");
+  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before the sample is loaded");
+  await guide.locator('[data-tour="load-dev"]').first().click();
+  await guide.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
+  await guide.waitForTimeout(700);
+  // Loading the pack moves the sidebar control: the quote box must follow it.
+  const stepOneAfter = await assertAnchored(1, "top");
+  assert.ok(stepOneAfter.targetBox.y > 500, "Expected the sample control to move after loading the pack");
+  assert.equal(await nextButton().isEnabled(), true);
+  await nextButton().click();
+
+  await assertAnchored(2, "bottom");
+  assert.equal(await nextButton().isEnabled(), true, "Open Findings is completed by the guide's own view switch");
+  await guide.screenshot({ path: join(output, `${prefix}-tour-findings.png`) });
+  await nextButton().click();
+
+  await assertAnchored(3, "top");
+  assert.equal(await nextButton().isEnabled(), true, "The default replay date is already a valid choice");
+  await nextButton().click();
+
+  await assertAnchored(4, "top");
+  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before Run analysis is used");
+  await guide.locator('[data-tour="run-analysis"]').click();
+  await guide.getByRole("heading", { name: "F-R1-B001", exact: true }).waitFor({ timeout: 12000 });
+  await guide.waitForTimeout(700);
+  await assertAnchored(4, "top");
+  assert.equal(await nextButton().isEnabled(), true);
+
+  // English locale must not fall back to the rule engine's Vietnamese wording;
+  // VI and ZH-HK switch the same reason text. (The tour dialog follows the locale.)
+  await guide.locator("main").getByText(/The allocation status of B001/).waitFor();
+  assert.doesNotMatch(await guide.locator("main").innerText(), /Trạng thái vốn/);
+  await language.selectOption("vi");
+  await guide.locator("main").getByText(/Tình trạng vốn của B001/).waitFor();
+  await language.selectOption("zh");
+  await guide.locator("main").getByText(/B001 的資金狀況/).waitFor();
+  await language.selectOption("en");
+  await guide.locator("main").getByText(/The allocation status of B001/).waitFor();
+  await guide.screenshot({ path: join(output, `${prefix}-tour-en-findings.png`) });
+  checks.push("Findings reason and next action localize correctly in EN, VI and ZH-HK");
+
+  await nextButton().click();
+  await assertAnchored(5, "bottom");
+  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before Open Evidence is used");
+  await guide.locator('[data-tour="evidence-tab"]').click();
+  await guide.waitForTimeout(600);
+  await assertAnchored(5, "bottom");
+  assert.equal(await nextButton().isEnabled(), true);
+  await nextButton().click();
+
+  await assertAnchored(6, "bottom");
+  assert.equal(await finishButton().isEnabled(), false, "Finish must be locked before an evidence record is opened");
+  await guide.locator('[data-tour="first-evidence"]').first().click();
+  await guide.waitForTimeout(700);
+  assert.equal(await finishButton().isEnabled(), true);
+  await finishButton().click();
+  await guideDialog.waitFor({ state: "hidden" });
+  checks.push(
+    "Interactive guide walks all six steps, locks Next until the highlighted control is used, and finishes",
+  );
+
+  await guide.getByRole("button", { name: "Quick guide", exact: true }).click();
+  await guideDialog.waitFor();
+  assert.equal(await guideDialog.getAttribute("data-tour-step"), "1");
+  await guideDialog.getByRole("button", { name: "Skip guide", exact: true }).last().click();
+  await guideDialog.waitFor({ state: "hidden" });
+  checks.push("Quick guide reopens the tour from step 1 and can be skipped");
+
+  await guide.setViewportSize({ width: 390, height: 844 });
+  await guide.getByRole("button", { name: "Quick guide", exact: true }).click();
+  await guideDialog.waitFor();
+  await guide.waitForTimeout(800);
+  const mobileDialog = await boxOf(guideDialog);
+  const mobileTarget = await boxOf(guide.locator('[data-tour="load-dev"]').first());
+  assert.ok(mobileDialog.x >= 0 && mobileDialog.x + mobileDialog.width <= 390, "tour quote box fits mobile width");
+  assert.ok(mobileDialog.y >= 0 && mobileDialog.y + mobileDialog.height <= 844, "tour quote box fits mobile height");
+  assert.equal(boxesOverlap(mobileDialog, mobileTarget), false, "tour must not cover its control on mobile");
+  assert.equal(
+    await guide.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1),
+    false,
+    "Tour must not introduce horizontal overflow on mobile",
+  );
+  await guide.screenshot({ path: join(output, `${prefix}-tour-mobile.png`) });
+  await guideDialog.getByRole("button", { name: "Skip guide", exact: true }).last().click();
+  checks.push("Interactive guide stays inside a 390 px viewport without covering its control");
+  await guideContext.close();
+
+  assert.deepEqual(applicationErrors, [], "Unexpected application console or runtime errors");
+  const verdict = { ok: true, baseUrl, checks, applicationErrors, expectedProviderErrors, platformErrors };
+  writeFileSync(join(output, `${prefix}-qa.json`), JSON.stringify(verdict, null, 2));
+  console.log(JSON.stringify(verdict, null, 2));
+} catch (error) {
+  console.error(error);
+  console.error(
+    JSON.stringify({ applicationErrors, expectedProviderErrors, platformErrors, completedChecks: checks }, null, 2),
+  );
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}

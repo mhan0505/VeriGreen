@@ -1,0 +1,114 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import type { Claim, Workspace } from "./contracts.ts";
+import { emptyWorkspace } from "./workspace.ts";
+import { reconcileClaim, workspaceReconciliation } from "./reconcile.ts";
+
+/** Synthetic reconciliation cases, not financial evidence. */
+function claim(overrides: Partial<Claim> = {}): Claim {
+  return {
+    id: "claim-1",
+    issuerId: "issuer",
+    bondId: null,
+    documentId: "doc",
+    evidenceIds: ["ev"],
+    text: "The issuer allocated US$500 million to the project.",
+    scope: "PROJECT",
+    scopeDescription: "Synthetic project",
+    basis: "REPORTED_ACTUAL",
+    eventType: "PROCEEDS_ALLOCATION",
+    eventDate: null,
+    reportingPeriod: "2024",
+    metricName: "Allocated proceeds",
+    valueRaw: "500",
+    unit: "USD million",
+    createdAt: "2026-12-22T00:00:00.000Z",
+    extractionMethod: "MANUAL",
+    ...overrides,
+  };
+}
+
+const quote = "In 2024 the issuer allocated US$500 million to the project.";
+const page = `Preamble text.\n${quote}\nOther rows: US$250 million.`;
+
+test("a value, unit and period present in the cited quote raise no issues", () => {
+  assert.deepEqual(reconcileClaim(claim(), [quote], [page]), []);
+});
+
+test("a value that is not in the quote is reported but the claim is never changed", () => {
+  const input = claim({ valueRaw: "250" });
+  const snapshot = JSON.stringify(input);
+  const issues = reconcileClaim(input, [quote], [page]);
+  assert.equal(issues[0].code, "VALUE_NOT_IN_QUOTE");
+  assert.equal(issues[0].severity, "REVIEW");
+  assert.equal(JSON.stringify(input), snapshot);
+  assert.equal(input.valueRaw, "250");
+});
+
+test("a value absent from the whole page and a missing unit are flagged", () => {
+  const issues = reconcileClaim(claim({ valueRaw: "999", unit: "" }), [quote], [page]);
+  const codes = issues.map((issue) => issue.code);
+  assert.ok(codes.includes("VALUE_NOT_ON_PAGE"));
+  assert.ok(codes.includes("UNIT_MISSING"));
+});
+
+test("currency conflicts are flagged without any conversion", () => {
+  const issues = reconcileClaim(claim({ unit: "EUR million" }), [quote], [page]);
+  const conflict = issues.find((issue) => issue.code === "CURRENCY_CONFLICT");
+  assert.ok(conflict);
+  assert.match(conflict!.message, /Do not convert/);
+  assert.equal(claim({ unit: "EUR million" }).unit, "EUR million");
+});
+
+test("unit words and reporting period must be supported by the cited source", () => {
+  const unitIssues = reconcileClaim(claim({ unit: "USD barrels" }), [quote], [page]);
+  assert.ok(unitIssues.some((issue) => issue.code === "UNIT_NOT_FOUND" && /barrels/.test(issue.message)));
+
+  const periodIssues = reconcileClaim(claim({ reportingPeriod: "2021" }), [quote], [page]);
+  assert.ok(periodIssues.some((issue) => issue.code === "PERIOD_NOT_FOUND"));
+
+  const missingPeriod = reconcileClaim(claim({ reportingPeriod: "" }), [quote], [page]);
+  assert.ok(missingPeriod.some((issue) => issue.code === "PERIOD_MISSING"));
+});
+
+test("portfolio or project figures linked to a bond are not treated as bond allocations", () => {
+  const issues = reconcileClaim(claim({ bondId: "bond-1", scope: "PORTFOLIO" }), [quote], [page]);
+  assert.equal(issues[0].code, "SCOPE_NOT_BOND");
+  assert.equal(issues[0].severity, "INFO");
+});
+
+test("qualitative claims without digits do not produce numeric reconciliation noise", () => {
+  const issues = reconcileClaim(
+    claim({ valueRaw: "", unit: "", reportingPeriod: "" }),
+    [quote],
+    [page],
+  );
+  assert.deepEqual(issues, []);
+});
+
+test("workspaceReconciliation maps issues per claim using its own evidence and page", () => {
+  const workspace: Workspace = emptyWorkspace();
+  workspace.issuers.push({ id: "issuer", legalName: "Synthetic issuer" });
+  workspace.documents.push({
+    id: "doc",
+    issuerId: "issuer",
+    title: "Allocation report",
+    type: "ALLOCATION_REPORT",
+    publisher: "Synthetic issuer",
+    sourceUrl: "",
+    filename: "doc.pdf",
+    sha256: "a".repeat(64),
+    publicationDate: null,
+    publicationPrecision: "UNKNOWN",
+    reportingPeriod: "2024",
+    importedAt: "2026-12-22T00:00:00.000Z",
+    origin: "UPLOAD",
+    pages: [{ number: 3, text: page }],
+  });
+  workspace.evidence.push({ id: "ev", documentId: "doc", page: 3, quote });
+  workspace.claims.push(claim());
+  workspace.claims.push(claim({ id: "claim-2", valueRaw: "777", unit: "USD million" }));
+  const map = workspaceReconciliation(workspace);
+  assert.deepEqual(map.get("claim-1"), []);
+  assert.ok(map.get("claim-2")?.some((issue) => issue.code === "VALUE_NOT_ON_PAGE"));
+});

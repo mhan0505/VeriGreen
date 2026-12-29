@@ -1,0 +1,94 @@
+# VeriGreen
+
+At first launch, VeriGreen asks whether this is your first time and offers a six-step interactive guide. Each step is a floating quote box with an arrow and an accent outline pointing at the real control; **Next** unlocks after the highlighted action (steps the guide completes itself, such as opening Findings with a valid default date, unlock immediately). The box repositions when the layout changes and stays inside a 390 px viewport. Reopen it from **Quick guide** at any time. The header language selector supports English, Vietnamese and Traditional Chinese (Hong Kong); the browser remembers your choice, and finding reasons/next actions follow the interface language while source PDFs, quotes and user-entered records retain their original wording.
+
+Green bond disclosure workspace. The product runs independently of the graph implementation; the graph team can integrate through the versioned analysis contract later.
+
+## Current product
+
+- Add issuers and bonds, retaining identity review status.
+- Load three pinned AAHK source PDFs, load the five-document AAHK DEV package, or import a PDF (25 MB / 250 pages maximum).
+- Extract page text in the browser, calculate SHA-256 and reject duplicate copies.
+- Capture manual claims with an exact page quote, monitoring category, scope, claim basis and optional metrics.
+- Extract candidate claims in bounded per-page batches with the SCNet model. Before a batch starts the dialog shows selected pages, cache hits, characters, estimated tokens/cost and a batch budget; each page is re-checked server-side (quote verbatim on the cited page) before saving. Extracted claims are labelled `AI-extracted`, stay review-pending, and carry optional extraction uncertainty plus model/prompt/run provenance. The model never assigns a verification decision.
+- Reconcile each claim against its cited page (number, currency/unit, reporting period, bond scope) as non-mutating issues for human review.
+- Propose document–bond links with source evidence; these remain pending review.
+- Record human claim review decisions and retain their history.
+- Save metadata, extracted text and uploaded PDFs locally in IndexedDB (v3: workspaces, PDFs, extraction runs, extraction cache, report snapshots).
+- Generate a Markdown report from selected findings and their source evidence; every factual statement is cited to document and page, reported facts/commitments/estimates/review opinions stay distinct, unreviewed claims stay pending, and the report snapshot retains input hash, model, prompt version and output time. The model output is post-checked for citations and prohibited conclusions before it is shown or saved.
+- Export evidence records, a Markdown review report or a graph analysis input package.
+
+The legacy AAHK pilot remains available with publication dates UNKNOWN in `public/pilot/workspace.json`. The separate dated DEV package has five documents, 16 claims, 16 evidence records, four links and zero reviews. Its publication dates support integration replay but are DEV assumptions, not certified gold dates. PDF text extraction does not perform OCR. Automated extraction and report generation run through `/api/extract` and `/api/report`.
+
+The former synthetic property baseline remains in `src/lib/sentinel/` and `src/components/sentinel/`. The main route now uses `src/components/product/desk.tsx`.
+
+## Development
+
+Node 22.12+ or a recent Node 24 release is required by the installed Vite version.
+
+```sh
+npm install
+npm run start:local
+```
+
+`npm run dev` runs the same development command in the foreground. `startup.sh` remains the Linux restart entry point. Build and validate with:
+
+```sh
+npm run typecheck
+npm run test:product
+npm run build
+```
+
+The pinned source package is included under `public/pilot/`, so running the product does not need Python. To regenerate that package from the original, hash-pinned workspace PDFs, install PyMuPDF in your Python environment and run `npm run prepare:pilot`. This script reads only the source manifest and PDFs, never annotations or adjudication.
+
+`npm run qa:product` exercises pilot loading, DEV pack loading and restore, pinned Findings at all three replay dates (4/1/0, plus the no-fixture empty state), claim-to-PDF navigation, claim capture, source quotation validation, review history, exports, local persistence, batch extraction planning/cache/budget, report generation and snapshots, real PDF upload and mobile layouts in isolated Playwright contexts. The final checks cover the first-run prompt, EN/VI/ZH-HK language persistence and finding localization, the six-step guide (Next gating, tooltip placement/repositioning after the sample load, Quick guide reopen, 390 px viewport without covering the control or overflowing horizontally). Pass a preview URL as an argument to check the built output. Screenshots and detailed results are saved under `screenshots/`. If Playwright's bundled Chromium is not installed, set `PRODUCT_QA_CHANNEL=msedge` (or another installed Chromium channel) to run the same checks; `npx playwright install chromium` installs it. Expected offline-provider errors (`/analyze` connection refused, and a missing replay result file if a fixture is removed) are recorded separately and never count as application errors. On Windows, `npm run preview:restart` exits because it needs `/proc`: stop the old `vite preview` process and run `npm run preview` again. Product QA requests PDFs with `Accept-Encoding: identity` because the local built preview's Nitro static server brotli-compresses large PDFs slowly; the app itself never fetches PDF bytes during review.
+
+The inherited Grok branding script at `https://grok.com/grok-app-builder/extensions.js` is currently rejected by the browser with `ERR_BLOCKED_BY_RESPONSE.NotSameOrigin` on local previews. The unfiltered baseline smoke check reports this resource error. Product QA records it separately and still fails on any application error; the branding integration remains intact.
+
+## Model access
+
+Claim extraction runs server-side in `src/routes/api/extract.ts`; the browser only receives claims that passed quote checks. The key is read from `SCNET_API_KEY`, falling back to `baseproduct/.grok/scnet.local.json` for local development. It is never sent to the client, so it must not be placed in `public/` or any `VITE_` variable.
+
+Optional overrides: `SCNET_BASE_URL` (default `https://api.scnet.ai/api/llm/v1`) and `SCNET_EXTRACT_MODEL` (default `Qwen3.8-Flash`). Verify access with `node scripts/scnet-ping.mjs`.
+
+Model choice is measured, not assumed: on the AAHK annual report page 6, `Qwen3.8-Flash` with thinking disabled returned usable JSON in ~4 s with ~350 completion tokens, while the same page with thinking on took ~79 s and ~7.5k tokens, and `DeepSeek-V4-Pro-0813` burned its whole token budget on reasoning and returned empty content. The route sends `enable_thinking: false` for `Qwen*` models; other models are used as-is.
+
+Not every model id listed by the account is callable: on 21 Dec 2026, `GLM-5.4`, `GLM-5.3`, `GLM-5.3-Flash` and `Kimi-K3.1-Pro` returned 401 with a valid key while nine other ids returned 200. Treat a 401 for one model as "no entitlement", not "bad key", and do not retry it in a loop.
+
+Extraction is a proposal step. The model returns no verification status, every quote is matched against the cited page (normalized whitespace), duplicates and bond-scoped claims without a linked bond are dropped, and the claim is stored with `extractionMethod: "LLM"` plus provenance (`extractionModel`, `extractionPromptVersion`, `extractionAt`, `extractionTokens`, optional `extractionUncertainty`, `extractionRunId`, `extractionBatchId`) for the reviewer to accept or reject. Hover the `AI-extracted` badge to see which model and prompt produced the claim.
+
+Batch extraction is explicit and user-initiated. Each selected page is one bounded request (contract limits: 6 pages, 6,000 characters per page, 20,000 total); the dialog shows pages, cache hits, estimated tokens/cost and a budget before starting. The run stops before a call that would exceed the budget and stops on auth, rate-limit, timeout or missing-credit failures with an actionable message. A successful page result is cached under a key of page text hash + model + prompt version + rules version + schema version, so an identical page is replayed at zero cost and accepted claims are not duplicated; failed pages can be retried without repeating finished pages.
+
+Run the whole pinned pilot with `node scripts/scnet-corpus-extract.mjs` (dev server running): it sends every page with text through `/api/extract`, summarizes accepted claims and rejection codes per document, and writes a run snapshot to `.grok/corpus-extract-run.json` (no keys, no gold labels).
+
+Every extraction call from the UI is recorded in browser storage (IndexedDB v3 `runs` store): document and page hashes, source/revision, model, prompt/rules/schema versions, nullable graph version, HTTP status, final status and failure reason, kept/dropped counts, rejection codes, tokens, estimated cost, latency, batch ID and resulting claim IDs. The document reader shows runs under "Extraction runs on this document" and each extracted claim shows the run and batch that produced it. Report generation uses `POST /api/report` with the same server-side key and stores snapshots in the `reports` store.
+
+## Graph handoff
+
+The contract is in `src/lib/product/contracts.ts`. `AnalysisProvider.analyze(request, signal)` is implemented by the HTTP and file providers. `createAnalysisRequest()` provides product IDs and validated references. Historical replay excludes unknown and future publication dates, together with their claims/evidence/links. Human review decisions are excluded from all analysis inputs.
+
+The Findings tab tries the configured graph HTTP provider first, with a three-second timeout, and then a replay-specific JSON file under `public/pilot/` only when the request exactly matches the pinned DEV pack at one of its three replay dates. Results pass `validateAnalysisResult()` against the replay-filtered workspace and the request ID is checked before display. An empty `findings` array is a valid empty result; missing or invalid providers show no generated findings. Human review actions use the same append-only `reviewClaim` history as the review queue.
+
+Pinned DEV results are produced from the same pack by `FinGraph_GreenBond_Data/06_Graph/minhanh/build_graph.py` (`sentinel-graph-v1`: 43 nodes, 80 edges, five `SAME_METRIC_NEXT` edges) and `.../baohan/run_rules.py` (R1–R4), then copied to `public/pilot/analysis_result_dev.json`, `analysis_result_dev_2024-09-01.json` and `analysis_result_dev_2023-01-15.json`. The 2025-12-31 replay returns four findings (`F-R1-B001`–`F-R4-B001`; R4 is `UNVERIFIED`/`NEEDS_REVIEW`, and no alert is `YES`), 2024-09-01 returns only `F-R4-B001`, and 2023-01-15 returns an empty list. These are approved DEV fixtures, not gold labels. `npm run test:product` validates each fixture against the replay workspace and guards drift between the bridge pack and the pinned public pack.
+
+Evidence exports contain page text and source records, including review history. Original uploaded PDF bytes stay in the browser and are not included in JSON exports. Record-pack restore replaces the current metadata workspace and retains a local PDF only when its document ID and SHA-256 match the imported source; for documents without a pinned `pdfPath`, missing PDF bytes require re-uploading the original. Local changes are intended for one active browser tab.
+
+## DEV sample
+
+Use **Load DEV sample (AAHK 2023)** to load D001–D005 with 16 claims, 16 evidence records, four document–bond links and no seeded human reviews. It can safely upgrade an unchanged, empty-annotation legacy pilot. The static pinned PDF URLs keep the import compact and allow the pack JSON to be restored on another machine with the same product build. The legacy pilot button and `workspace.json` remain separate. The bridge's DEV publication dates are used for replay demonstrations and are not certified gold dates.
+
+## Nhập/xuất record pack
+
+**Export records** downloads workspace metadata, page text, evidence and review history as JSON. **Nhập gói hồ sơ (.json)** validates and restores that workspace. Uploaded PDF binary data is not part of a record pack; the UI warns when a restored document has no pinned PDF URL or local PDF bytes. Re-upload the source PDF when needed to inspect its original layout.
+
+## Hợp đồng analysis (request/result)
+
+Requests use `sentinel-analysis-v1`, include a validated replay-filtered workspace and omit human review history. Results require a nonempty request ID, valid statuses and alert decisions, unique finding/claim/evidence IDs, at least one known claim per finding, and evidence that belongs to at least one claim in that finding. A valid empty finding list remains empty. The product does not create findings or promote a status when a provider fails.
+
+## Chạy replay 3 mốc
+
+From `FinGraph_GreenBond_Data/05_Product_Bridge/`, run `python build_bridge.py`, `python build_bridge.py --as-of 2024-09-01` and `python build_bridge.py --as-of 2023-01-15`. They write the default request and the two date-suffixed requests and fail if the pinned document/claim counts drift (5/16, 4/9 and 2/2). Historical replay filters only on the recorded publication date; unknown dates remain excluded.
+
+To rebuild the pinned graph and findings, run `python build_graph.py --request ../../05_Product_Bridge/analysis_request_dev.json --out graph_dev.json` (and the two replay requests) from `FinGraph_GreenBond_Data/06_Graph/minhanh/`, then `python run_rules.py --graph ../minhanh/graph_dev.json --out analysis_result_dev.json` (and the two replay graphs) from `.../baohan/`. `python test_build_graph.py` and `python test_run_rules.py` must print OK. Copy the three `analysis_result_dev*.json` files into `public/pilot/`.
+
+Scope and team responsibilities: [project context](../docs/PROJECT_CONTEXT.md), [implementation plan](../docs/PRODUCT_IMPLEMENTATION.md). Competition submission pack (proposal, demo video, evidence chain, adjudication, QA): [submission/README.md](../submission/README.md).

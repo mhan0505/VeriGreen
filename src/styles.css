@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #121410;
+  --color-surface: #1c201b;
+  --color-surface-2: #262b24;
+  --color-fg: #ece8df;
+  --color-muted: #a39e92;
+  --color-line: #3a3f36;
+  --color-accent: #d07a45;
+  --color-accent-fg: #1a120c;
+  --color-overlay: #000000b3;
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Instrument Serif has no Vietnamese or CJK glyphs; the explicit fallbacks
+     keep Vietnamese diacritics and Chinese headings readable instead of
+     decomposing them into broken combining marks. */
+  --font-display: "Instrument Serif", "Noto Serif", "Noto Serif TC", ui-serif, Georgia, serif;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  /* Use one display family per non-Latin locale so headings do not mix two
+     serif designs (e.g. "VeriGreen" + Vietnamese words on the same line). */
+  html[lang="vi"] {
+    --font-display: "Noto Serif", "Instrument Serif", ui-serif, Georgia, serif;
+  }
+  html[lang="zh-HK"] {
+    --font-display: "Noto Serif TC", "Noto Serif", "Instrument Serif", ui-serif, Georgia, serif;
+  }
+  html,
+  body {
+    background: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-accent-fg);
+  }
+  button,
+  input,
+  select,
+  textarea,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .product-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .document-page {
+    min-height: 24rem;
+    max-width: 85ch;
+    padding: 1.5rem;
+    border: 1px solid var(--color-line);
+    background: var(--color-bg);
+    border-radius: var(--radius);
+  }
+  .tab-trigger[data-state="active"] {
+    background: var(--color-surface-2);
+    color: var(--color-fg);
+  }
+  .source-link {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--color-accent);
+    font-size: 0.875rem;
+    text-decoration: underline;
+    text-underline-offset: 0.25rem;
+  }
+  .modal-shell {
+    width: calc(100% - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+  @media (min-width: 64rem) {
+    .product-layout {
+      grid-template-columns: 17rem minmax(0, 1fr);
+    }
+    .product-sidebar {
+      min-height: calc(100dvh - 6rem);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

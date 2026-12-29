@@ -1,0 +1,5 @@
+.vercel
+node_modules/
+.tanstack/
+.grok/
+*.log

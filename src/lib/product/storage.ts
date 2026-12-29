@@ -1,0 +1,369 @@
+import type { Workspace } from "./contracts.ts";
+import type { ExtractedClaim } from "./extraction.ts";
+import { EXTRACTION_PROMPT_VERSION, EXTRACTION_RULES_VERSION } from "./extraction.ts";
+import { SCHEMA_VERSION } from "./contracts.ts";
+import { estimateCostUsd, type TokenUsage } from "./pipeline.ts";
+import { validateWorkspace, newId } from "./workspace.ts";
+
+const DB_NAME = "fingraph-product-v1";
+const WORKSPACE_STORE = "workspace";
+const RUNS_STORE = "runs";
+const CACHE_STORE = "extraction_cache";
+const REPORTS_STORE = "reports";
+const DB_VERSION = 3;
+
+async function openDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      // Preserve data saved under older schemas: only create stores that are
+      // missing. v2 added runs; v3 adds the extraction cache and report snapshots.
+      if (!request.result.objectStoreNames.contains(WORKSPACE_STORE))
+        request.result.createObjectStore(WORKSPACE_STORE);
+      if (!request.result.objectStoreNames.contains(RUNS_STORE))
+        request.result.createObjectStore(RUNS_STORE, { keyPath: "runId" });
+      if (!request.result.objectStoreNames.contains(CACHE_STORE))
+        request.result.createObjectStore(CACHE_STORE, { keyPath: "cacheKey" });
+      if (!request.result.objectStoreNames.contains(REPORTS_STORE))
+        request.result.createObjectStore(REPORTS_STORE, { keyPath: "reportId" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Cannot open local storage."));
+  });
+}
+
+export async function loadWorkspace(): Promise<Workspace | null> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction(WORKSPACE_STORE, "readonly");
+      const request = transaction.objectStore(WORKSPACE_STORE).get("current");
+      request.onsuccess = () => {
+        try {
+          resolve(request.result ? validateWorkspace(request.result) : null);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Metadata and PDF bytes commit together so a successful save is reloadable. */
+export async function saveWorkspace(
+  workspace: Workspace,
+  pdf?: { documentId: string; file: Blob },
+): Promise<void> {
+  const checked = validateWorkspace(workspace);
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(WORKSPACE_STORE, "readwrite");
+      const store = transaction.objectStore(WORKSPACE_STORE);
+      store.put(checked, "current");
+      if (pdf) store.put(pdf.file, `pdf:${pdf.documentId}`);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Local save failed."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Local save aborted."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Replace record metadata and keep only PDF blobs whose bytes were verified by the caller. */
+export async function replaceWorkspace(
+  workspace: Workspace,
+  retainedPdfIds: ReadonlySet<string> = new Set(),
+): Promise<void> {
+  const checked = validateWorkspace(workspace);
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(WORKSPACE_STORE, "readwrite");
+      const store = transaction.objectStore(WORKSPACE_STORE);
+      store.put(checked, "current");
+      const cursorRequest = store.openCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) return;
+        if (typeof cursor.key === "string" && cursor.key.startsWith("pdf:")) {
+          const documentId = cursor.key.slice(4);
+          if (!retainedPdfIds.has(documentId)) cursor.delete();
+        }
+        cursor.continue();
+      };
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Record-pack restore failed."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Record-pack restore aborted."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function loadPdf(documentId: string): Promise<Blob | null> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const request = db
+        .transaction(WORKSPACE_STORE, "readonly")
+        .objectStore(WORKSPACE_STORE)
+        .get(`pdf:${documentId}`);
+      request.onsuccess = () => resolve(request.result ?? null);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function hasMatchingPdf(documentId: string, expectedSha256: string): Promise<boolean> {
+  const blob = await loadPdf(documentId);
+  if (!blob) return false;
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  const actual = [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  return actual === expectedSha256;
+}
+
+export type ExtractionRunStatus = "COMPLETED" | "EMPTY" | "CACHED" | "FAILED" | "STOPPED";
+
+/**
+ * One extraction call through /api/extract, kept for audit. Newer fields are
+ * optional on the type so runs saved by earlier builds still load and list.
+ */
+export type ExtractionRun = {
+  runId: string;
+  at: string;
+  documentId: string;
+  documentTitle: string;
+  page: number;
+  model: string | null;
+  promptVersion: string;
+  httpStatus: number;
+  error: string | null;
+  acceptedCount: number;
+  rejectedByCode: Record<string, number>;
+  tokens: { prompt: number; completion: number };
+  ms: number;
+  // Complete run snapshot (v3). Optional for backward compatibility.
+  status?: ExtractionRunStatus;
+  failureReason?: string | null;
+  rulesVersion?: string;
+  schemaVersion?: string;
+  graphVersion?: string | null;
+  estimatedCostUsd?: number;
+  documentSha256?: string;
+  pageTextSha256?: string;
+  pageChars?: number;
+  batchId?: string | null;
+  claimIds?: string[];
+  cacheKey?: string | null;
+};
+
+export function recordExtractionRun(input: {
+  runId?: string;
+  documentId: string;
+  documentTitle: string;
+  page: number;
+  model: string | null;
+  httpStatus: number;
+  error?: string;
+  acceptedCount: number;
+  rejectedByCode?: Record<string, number>;
+  tokens?: { prompt: number; completion: number };
+  ms: number;
+  status?: ExtractionRunStatus;
+  batchId?: string | null;
+  claimIds?: string[];
+  documentSha256?: string;
+  pageTextSha256?: string;
+  pageChars?: number;
+  promptVersion?: string;
+  rulesVersion?: string;
+  schemaVersion?: string;
+  graphVersion?: string | null;
+  estimatedCostUsd?: number;
+  cacheKey?: string | null;
+}): ExtractionRun {
+  const tokens = input.tokens ?? { prompt: 0, completion: 0 };
+  const status: ExtractionRunStatus =
+    input.status ??
+    (input.httpStatus >= 200 && input.httpStatus < 300
+      ? input.acceptedCount > 0
+        ? "COMPLETED"
+        : "EMPTY"
+      : "FAILED");
+  return {
+    runId: input.runId ?? newId("run"),
+    at: new Date().toISOString(),
+    documentId: input.documentId,
+    documentTitle: input.documentTitle,
+    page: input.page,
+    model: input.model,
+    promptVersion: input.promptVersion ?? EXTRACTION_PROMPT_VERSION,
+    httpStatus: input.httpStatus,
+    error: input.error ? input.error.slice(0, 200) : null,
+    acceptedCount: input.acceptedCount,
+    rejectedByCode: input.rejectedByCode ?? {},
+    tokens,
+    ms: input.ms,
+    status,
+    failureReason: status === "FAILED" ? (input.error ?? `HTTP ${input.httpStatus}`).slice(0, 200) : null,
+    rulesVersion: input.rulesVersion ?? EXTRACTION_RULES_VERSION,
+    schemaVersion: input.schemaVersion ?? SCHEMA_VERSION,
+    graphVersion: input.graphVersion ?? null,
+    estimatedCostUsd: input.estimatedCostUsd ?? estimateCostUsd(tokens),
+    documentSha256: input.documentSha256,
+    pageTextSha256: input.pageTextSha256,
+    pageChars: input.pageChars,
+    batchId: input.batchId ?? null,
+    claimIds: input.claimIds ?? [],
+    cacheKey: input.cacheKey ?? null,
+  };
+}
+
+/** Append one run; newest first for display. Kept per browser, no secrets. */
+export async function appendExtractionRun(run: ExtractionRun): Promise<void> {
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(RUNS_STORE, "readwrite");
+      transaction.objectStore(RUNS_STORE).put(run);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error ?? new Error("Run save failed."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("Run save aborted."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function listExtractionRuns(limit = 25): Promise<ExtractionRun[]> {
+  const db = await openDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const store = db.transaction(RUNS_STORE, "readonly").objectStore(RUNS_STORE);
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const rows = (request.result ?? []) as ExtractionRun[];
+        resolve(
+          rows
+            .sort((a, b) => (a.at < b.at ? 1 : -1))
+            .slice(0, limit),
+        );
+      };
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Cache of successful page extractions. Keyed by page hash + model + prompt
+ * version + rules version + schema version, so a prompt or schema change
+ * never reuses an older result.
+ */
+export type CachedExtraction = {
+  cacheKey: string;
+  documentId: string;
+  documentSha256: string;
+  page: number;
+  pageTextSha256: string;
+  model: string;
+  promptVersion: string;
+  rulesVersion: string;
+  schemaVersion: string;
+  accepted: ExtractedClaim[];
+  rejectedCount: number;
+  rejectedByCode: Record<string, number>;
+  tokens: TokenUsage;
+  createdAt: string;
+  runId: string;
+  /** Claims already materialised from this cache entry, to avoid duplicates. */
+  materializedClaimIds?: string[];
+};
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error ?? new Error("Local save failed."));
+    transaction.onabort = () => reject(transaction.error ?? new Error("Local save aborted."));
+  });
+}
+
+export async function getCachedExtraction(cacheKey: string): Promise<CachedExtraction | null> {
+  const db = await openDatabase();
+  try {
+    const row = await requestResult(
+      db.transaction(CACHE_STORE, "readonly").objectStore(CACHE_STORE).get(cacheKey),
+    );
+    return (row as CachedExtraction | undefined) ?? null;
+  } finally {
+    db.close();
+  }
+}
+
+export async function putCachedExtraction(record: CachedExtraction): Promise<void> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(CACHE_STORE, "readwrite");
+    transaction.objectStore(CACHE_STORE).put(record);
+    await transactionDone(transaction);
+  } finally {
+    db.close();
+  }
+}
+
+/** Report snapshots retain input IDs/hash, model, prompt version and output time. */
+export type ReportRecord = {
+  reportId: string;
+  at: string;
+  title: string;
+  model: string | null;
+  promptVersion: string;
+  schemaVersion: string;
+  inputHash: string;
+  claimIds: string[];
+  markdown: string;
+  tokens: TokenUsage;
+  estimatedCostUsd: number;
+};
+
+export async function appendReport(record: ReportRecord): Promise<void> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(REPORTS_STORE, "readwrite");
+    transaction.objectStore(REPORTS_STORE).put(record);
+    await transactionDone(transaction);
+  } finally {
+    db.close();
+  }
+}
+
+export async function listReports(limit = 10): Promise<ReportRecord[]> {
+  const db = await openDatabase();
+  try {
+    const rows = await requestResult(
+      db.transaction(REPORTS_STORE, "readonly").objectStore(REPORTS_STORE).getAll(),
+    );
+    return ((rows ?? []) as ReportRecord[])
+      .sort((a, b) => (a.at < b.at ? 1 : -1))
+      .slice(0, limit);
+  } finally {
+    db.close();
+  }
+}
