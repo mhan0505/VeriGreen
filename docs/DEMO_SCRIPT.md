@@ -1,6 +1,8 @@
 # VeriGreen — 3-minute demo
 
-This is the script behind `submission/demo/VeriGreen_demo.webm` (2:50, 1280×720, English captions, no voice-over). The same flow can be run by hand from the workspace. “DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark.
+**Live demo:** https://baseproduct.vercel.app/ · **Source:** https://github.com/mhan0505/VeriGreen
+
+This is the script behind `submission/demo/VeriGreen_demo.webm` (2:51, 1280×720, English captions, no voice-over). The same flow can be run by hand from the workspace. “DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark. On the public deployment the pinned replay, onboarding, tour, languages, evidence, review and export work; AI extraction/report need a server-side `SCNET_API_KEY`, which is intentionally not set there.
 
 ## 0:00–0:25 — The problem and a first-run workspace
 
