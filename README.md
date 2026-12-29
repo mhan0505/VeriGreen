@@ -1,5 +1,9 @@
 # VeriGreen
 
+**Live demo:** https://baseproduct.vercel.app/ · **Source:** https://github.com/mhan0505/VeriGreen
+
+The live demo runs the pinned DEV replay, the first-run onboarding, the six-step guided tour, the three interface languages, PDF/page evidence, human review and portable record export. AI claim extraction and report generation need a server-side `SCNET_API_KEY`; the public deployment does not store one, so those two paths show their "not configured" state there. Workspace data and reviews stay in each visitor's browser (IndexedDB).
+
 At first launch, VeriGreen asks whether this is your first time and offers a six-step interactive guide. Each step is a floating quote box with an arrow and an accent outline pointing at the real control; **Next** unlocks after the highlighted action (steps the guide completes itself, such as opening Findings with a valid default date, unlock immediately). The box repositions when the layout changes and stays inside a 390 px viewport. Reopen it from **Quick guide** at any time. The header language selector supports English, Vietnamese and Traditional Chinese (Hong Kong); the browser remembers your choice, and finding reasons/next actions follow the interface language while source PDFs, quotes and user-entered records retain their original wording.
 
 Green bond disclosure workspace. The product runs independently of the graph implementation; the graph team can integrate through the versioned analysis contract later.
@@ -65,6 +69,8 @@ Every extraction call from the UI is recorded in browser storage (IndexedDB v3 `
 
 ## Graph handoff
 
+This repository ships the product and its validated `public/pilot/` fixtures. The bridge/graph source tree (`FinGraph_GreenBond_Data/`) and the competition submission pack are maintained in the team workspace and attached to the submission.
+
 The contract is in `src/lib/product/contracts.ts`. `AnalysisProvider.analyze(request, signal)` is implemented by the HTTP and file providers. `createAnalysisRequest()` provides product IDs and validated references. Historical replay excludes unknown and future publication dates, together with their claims/evidence/links. Human review decisions are excluded from all analysis inputs.
 
 The Findings tab tries the configured graph HTTP provider first, with a three-second timeout, and then a replay-specific JSON file under `public/pilot/` only when the request exactly matches the pinned DEV pack at one of its three replay dates. Results pass `validateAnalysisResult()` against the replay-filtered workspace and the request ID is checked before display. An empty `findings` array is a valid empty result; missing or invalid providers show no generated findings. Human review actions use the same append-only `reviewClaim` history as the review queue.
@@ -91,4 +97,4 @@ From `FinGraph_GreenBond_Data/05_Product_Bridge/`, run `python build_bridge.py`,
 
 To rebuild the pinned graph and findings, run `python build_graph.py --request ../../05_Product_Bridge/analysis_request_dev.json --out graph_dev.json` (and the two replay requests) from `FinGraph_GreenBond_Data/06_Graph/minhanh/`, then `python run_rules.py --graph ../minhanh/graph_dev.json --out analysis_result_dev.json` (and the two replay graphs) from `.../baohan/`. `python test_build_graph.py` and `python test_run_rules.py` must print OK. Copy the three `analysis_result_dev*.json` files into `public/pilot/`.
 
-Scope and team responsibilities: [project context](../docs/PROJECT_CONTEXT.md), [implementation plan](../docs/PRODUCT_IMPLEMENTATION.md). Competition submission pack (proposal, demo video, evidence chain, adjudication, QA): [submission/README.md](../submission/README.md).
+Scope and team responsibilities, the evidence bridge and the competition submission pack (proposal, demo video, evidence chain, adjudication, QA) are maintained in the team workspace. The demo walkthrough is in [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
