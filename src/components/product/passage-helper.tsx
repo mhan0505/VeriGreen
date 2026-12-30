@@ -91,10 +91,13 @@ export function PassageHelper({ locale }: { locale: Locale }) {
     openRef.current = open;
   }, [open]);
 
-  // Availability is fetched once; failures degrade to "glossary only".
+  // Availability is fetched once, with a short timeout; failures or a hung
+  // endpoint degrade to "glossary only" instead of leaving the helper stuck.
   useEffect(() => {
     let active = true;
-    fetch("/api/explain")
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5_000);
+    fetch("/api/explain", { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((info: Partial<ServerInfo> | null) => {
         if (!active) return;
@@ -105,9 +108,12 @@ export function PassageHelper({ locale }: { locale: Locale }) {
       })
       .catch(() => {
         if (active) setServer({ configured: false, model: "" });
-      });
+      })
+      .finally(() => window.clearTimeout(timer));
     return () => {
       active = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, []);
 

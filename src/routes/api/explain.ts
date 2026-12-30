@@ -7,6 +7,7 @@ import {
   buildExplainMessages,
   checkExplainScope,
   explainCacheKey,
+  explainClientId,
   explainRequestSchema,
   normalizeExplainInput,
   parseExplainResponse,
@@ -43,11 +44,6 @@ const RATE_MAX_CALLS = 24;
 
 const cache = new Map<string, { at: number; result: ExplainResult }>();
 const rateHits = new Map<string, number[]>();
-
-function clientId(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || request.headers.get("x-real-ip")?.trim() || "local";
-}
 
 /** Counts only requests that would reach the model; cache hits are free. */
 function rateLimited(id: string, now: number): boolean {
@@ -159,7 +155,7 @@ export const Route = createFileRoute("/api/explain")({
         const hit = readCache(key, now);
         if (hit) return json({ ...hit, cached: true });
 
-        if (rateLimited(clientId(request), now)) {
+        if (rateLimited(explainClientId(request.headers), now)) {
           return json(
             {
               error: "RATE_LIMITED",

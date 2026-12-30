@@ -417,6 +417,26 @@ export function refusalTextForVerdict(locale: ExplainLocale, verdict: Extract<Ex
   return refusalMessage(locale, verdict.reason);
 }
 
+/**
+ * Rate-limit client key. On Vercel `x-real-ip` is set by the platform; when it
+ * is absent, trust only the right-most hop of `x-forwarded-for` (the address
+ * appended by the proxy), never a client-supplied left-most entry.
+ */
+export function explainClientId(headers: Headers): string {
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 128);
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const last = forwarded
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .at(-1);
+    if (last) return last.slice(0, 128);
+  }
+  return "local";
+}
+
 /** Deterministic cache key for one bounded explanation. Not cryptographic. */
 export function explainCacheKey(input: ExplainInput): string {
   const material = JSON.stringify({

@@ -8,6 +8,7 @@ import {
   checkExplainScope,
   defaultExplainQuestion,
   explainCacheKey,
+  explainClientId,
   explainRequestSchema,
   normalizeExplainInput,
   parseExplainResponse,
@@ -295,7 +296,7 @@ test("refusals are localized and never mention internal configuration details", 
   assert.match(refusalMessage("en", "ADVICE"), /advi[cs]e/i);
 });
 
-test("cache key is deterministic and changes with passage, question or locale", () => {
+test("cache key is deterministic and rate-limit client id ignores spoofed forwarded prefixes", () => {
   const base = normalizeExplainInput(
     explainRequestSchema.parse({ passage: PASSAGE, question: "What does earmarked mean?", locale: "en" }),
   );
@@ -312,6 +313,20 @@ test("cache key is deterministic and changes with passage, question or locale", 
   assert.notEqual(explainCacheKey(base), explainCacheKey(otherQuestion));
   assert.notEqual(explainCacheKey(base), explainCacheKey(otherLocale));
   assert.match(explainCacheKey(base), /^[0-9a-f]{16}$/);
+  // On Vercel the left-most forwarded entry can be supplied by the client;
+  // prefer the platform x-real-ip and otherwise the right-most proxy hop.
+  assert.equal(
+    explainClientId(new Headers({ "x-forwarded-for": "1.2.3.4, 203.0.113.9" })),
+    "203.0.113.9",
+  );
+  assert.equal(explainClientId(new Headers({ "x-forwarded-for": "203.0.113.9, " })), "203.0.113.9");
+  assert.equal(
+    explainClientId(
+      new Headers({ "x-real-ip": "198.51.100.7", "x-forwarded-for": "1.2.3.4, 203.0.113.9" }),
+    ),
+    "198.51.100.7",
+  );
+  assert.equal(explainClientId(new Headers()), "local");
 });
 
 test("PDF reader link always opens the cited page", () => {
