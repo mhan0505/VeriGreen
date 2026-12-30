@@ -555,7 +555,7 @@ try {
   await guide.getByRole("heading", { name: "First time using VeriGreen?", exact: true }).waitFor();
   checks.push("First-run prompt appears in EN/VI/ZH-HK; the language choice persists across reload");
 
-  const tourTargets = ["load-dev", "findings-tab", "asof-date", "run-analysis", "evidence-tab", "first-evidence"];
+  const tourTargets = ["source-choice", "agent-tab", "agent-objective", "run-agent-cycle", "findings-tab", "first-evidence"];
   const boxOf = async (locator) => {
     const box = await locator.boundingBox();
     assert.ok(box, "Expected a visible box for the tour measurement");
@@ -597,50 +597,45 @@ try {
   await guide.getByRole("button", { name: "Show me the controls", exact: true }).click();
   await guideDialog.waitFor();
   await assertAnchored(1, "bottom");
-  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before the sample is loaded");
-  await guide.locator('[data-tour="load-dev"]').first().click();
+  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before a source is loaded");
+  await guide.locator('[data-tour="source-choice"]').getByRole("button", { name: "Load DEV sample (AAHK 2023)", exact: true }).click();
   await guide.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
   await guide.waitForTimeout(700);
-  // Loading the pack moves the sidebar control: the quote box must follow it.
+  // Loading the pack changes the workspace: the quote box must follow the source choice.
   const stepOneAfter = await assertAnchored(1, "top");
-  assert.ok(stepOneAfter.targetBox.y > 500, "Expected the sample control to move after loading the pack");
+  assert.ok(stepOneAfter.targetBox.height > 40, "Expected the source choice to remain visible after loading the pack");
   assert.equal(await nextButton().isEnabled(), true);
   await nextButton().click();
 
   await assertAnchored(2, "bottom");
-  assert.equal(await nextButton().isEnabled(), true, "Open Findings is completed by the guide's own view switch");
-  await guide.screenshot({ path: join(output, `${prefix}-tour-findings.png`) });
+  assert.equal(await nextButton().isEnabled(), false, "The monitoring-agent tab must be opened");
+  await guide.locator('[data-tour="agent-tab"]').click();
+  assert.equal(await nextButton().isEnabled(), true);
+  await guide.screenshot({ path: join(output, `${prefix}-tour-agent.png`) });
   await nextButton().click();
 
-  await assertAnchored(3, "top");
-  assert.equal(await nextButton().isEnabled(), true, "The default replay date is already a valid choice");
+  await assertAnchored(3, "bottom");
+  assert.equal(await nextButton().isEnabled(), true, "The valid default monitoring objective can be kept");
+  await guide.locator('[data-tour="agent-objective"]').fill("");
+  await guide.locator('[data-tour="agent-objective"]').press("Tab");
+  assert.equal(await nextButton().isEnabled(), false, "An empty objective must keep Next locked");
+  await guide.locator('[data-tour="agent-objective"]').fill("Monitor allocation and impact changes for the selected bond.");
+  await guide.locator('[data-tour="agent-objective"]').press("Tab");
+  assert.equal(await nextButton().isEnabled(), true);
   await nextButton().click();
 
   await assertAnchored(4, "top");
-  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before Run analysis is used");
-  await guide.locator('[data-tour="run-analysis"]').click();
-  await guide.getByRole("heading", { name: "F-R1-B001", exact: true }).waitFor({ timeout: 12000 });
+  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before the agent cycle is started");
+  await guide.locator('[data-tour="run-agent-cycle"]').click();
+  await guide.getByText(/Agent plan ·/).waitFor({ timeout: 30000 });
   await guide.waitForTimeout(700);
   await assertAnchored(4, "top");
   assert.equal(await nextButton().isEnabled(), true);
 
-  // English locale must not fall back to the rule engine's Vietnamese wording;
-  // VI and ZH-HK switch the same reason text. (The tour dialog follows the locale.)
-  await guide.locator("main").getByText(/The allocation status of B001/).waitFor();
-  assert.doesNotMatch(await guide.locator("main").innerText(), /Trạng thái vốn/);
-  await language.selectOption("vi");
-  await guide.locator("main").getByText(/Tình trạng vốn của B001/).waitFor();
-  await language.selectOption("zh");
-  await guide.locator("main").getByText(/B001 的資金狀況/).waitFor();
-  await language.selectOption("en");
-  await guide.locator("main").getByText(/The allocation status of B001/).waitFor();
-  await guide.screenshot({ path: join(output, `${prefix}-tour-en-findings.png`) });
-  checks.push("Findings reason and next action localize correctly in EN, VI and ZH-HK");
-
   await nextButton().click();
   await assertAnchored(5, "bottom");
-  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before Open Evidence is used");
-  await guide.locator('[data-tour="evidence-tab"]').click();
+  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before findings are opened");
+  await guide.locator('[data-tour="findings-tab"]').click();
   await guide.waitForTimeout(600);
   await assertAnchored(5, "bottom");
   assert.equal(await nextButton().isEnabled(), true);
@@ -653,6 +648,19 @@ try {
   assert.equal(await finishButton().isEnabled(), true);
   await finishButton().click();
   await guideDialog.waitFor({ state: "hidden" });
+  await guide.getByRole("tab", { name: /Findings/ }).click();
+  // English locale must not fall back to the rule engine's Vietnamese wording;
+  // VI and ZH-HK switch the same reason text.
+  await guide.locator("main").getByText(/The allocation status of B001/).waitFor();
+  assert.doesNotMatch(await guide.locator("main").innerText(), /Trạng thái vốn/);
+  await language.selectOption("vi");
+  await guide.locator("main").getByText(/Tình trạng vốn của B001/).waitFor();
+  await language.selectOption("zh");
+  await guide.locator("main").getByText(/B001 的資金狀況/).waitFor();
+  await language.selectOption("en");
+  await guide.locator("main").getByText(/The allocation status of B001/).waitFor();
+  await guide.screenshot({ path: join(output, `${prefix}-agent-findings.png`) });
+  checks.push("Findings reason and next action localize correctly in EN, VI and ZH-HK");
   checks.push(
     "Interactive guide walks all six steps, locks Next until the highlighted control is used, and finishes",
   );

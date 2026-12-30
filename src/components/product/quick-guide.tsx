@@ -39,11 +39,11 @@ const guide: Record<Locale, TourCopy> = {
     actionHint: "Use the highlighted control, then continue.",
     targetMissing: "Preparing this control…",
     steps: [
-      { target: "load-dev", title: "Load the sample", body: "Start here. Load the five pinned source documents and 16 claims for the AAHK 2023 green bond.", action: "click" },
-      { target: "findings-tab", title: "Open Findings", body: "Open this tab to see graph findings. The replay date controls which published documents are in scope.", action: "click" },
-      { target: "asof-date", title: "Choose a replay date", body: "Keep 2025-12-31 for the approved current replay, or choose an earlier date to see only information available then.", action: "change" },
-      { target: "run-analysis", title: "Run the replay", body: "Run the analysis after choosing the date. Results stay tied to the pinned claims and evidence.", action: "click" },
-      { target: "evidence-tab", title: "Open Evidence", body: "Open Evidence to inspect the source quotes and exact PDF pages before recording a human review.", action: "click" },
+      { target: "source-choice", title: "Add a source", body: "A DEV sample is optional. Add the bond you monitor and import its first source PDF, or choose the sample if you only want a guided demo.", action: "click" },
+      { target: "agent-tab", title: "Open the monitoring agent", body: "The agent plans a review cycle and coordinates source checks, graph comparison and human handoff.", action: "click" },
+      { target: "agent-objective", title: "Set the monitoring objective", body: "State which changes matter to this review. The objective and workspace counts are sent to the configured planning model.", action: "change" },
+      { target: "run-agent-cycle", title: "Run an agent cycle", body: "The model chooses from the available tools. VeriGreen validates graph results and leaves review decisions to a person.", action: "click" },
+      { target: "findings-tab", title: "Inspect graph findings", body: "Open findings to inspect classifications and source-linked evidence before deciding what to do.", action: "click" },
       { target: "first-evidence", title: "Inspect a source record", body: "Open one evidence record to see the original wording and page. Missing information alone does not establish greenwashing.", action: "click" },
     ],
   },
@@ -60,11 +60,11 @@ const guide: Record<Locale, TourCopy> = {
     actionHint: "Hãy dùng control được viền sáng rồi chọn tiếp tục.",
     targetMissing: "Đang chuẩn bị control này…",
     steps: [
-      { target: "load-dev", title: "Nạp dữ liệu mẫu", body: "Bắt đầu tại đây. Nạp 5 tài liệu nguồn đã ghim và 16 phát biểu về trái phiếu xanh AAHK 2023.", action: "click" },
-      { target: "findings-tab", title: "Mở mục Phát hiện", body: "Mở tab này để xem các phát hiện từ đồ thị. Ngày chốt quyết định tài liệu công bố nào được đưa vào.", action: "click" },
-      { target: "asof-date", title: "Chọn ngày phát lại", body: "Giữ ngày 2025-12-31 cho lượt phát lại hiện tại, hoặc chọn ngày sớm hơn để xem thông tin đã công bố đến thời điểm đó.", action: "change" },
-      { target: "run-analysis", title: "Chạy phát lại", body: "Chạy phân tích sau khi chọn ngày. Kết quả vẫn liên kết với các phát biểu và bằng chứng đã ghim.", action: "click" },
-      { target: "evidence-tab", title: "Mở mục Bằng chứng", body: "Mở Bằng chứng để xem nguyên văn và số trang trước khi lưu quyết định rà soát.", action: "click" },
+      { target: "source-choice", title: "Thêm nguồn của bạn", body: "Không bắt buộc phải có gói DEV. Thêm trái phiếu bạn đang theo dõi và nhập PDF nguồn đầu tiên; nếu chỉ muốn xem demo thì chọn gói mẫu.", action: "click" },
+      { target: "agent-tab", title: "Mở agent giám sát", body: "Agent lập kế hoạch rà soát và điều phối kiểm tra nguồn, so sánh đồ thị, rồi bàn giao cho người rà soát.", action: "click" },
+      { target: "agent-objective", title: "Đặt mục tiêu giám sát", body: "Nêu loại thay đổi cần chú ý. Mục tiêu và số lượng hồ sơ được gửi tới mô hình lập kế hoạch đã cấu hình.", action: "change" },
+      { target: "run-agent-cycle", title: "Chạy một lượt agent", body: "Mô hình chọn các công cụ có sẵn. VeriGreen kiểm tra kết quả đồ thị và để con người quyết định review.", action: "click" },
+      { target: "findings-tab", title: "Rà soát phát hiện đồ thị", body: "Mở phát hiện để kiểm tra phân loại và bằng chứng gắn nguồn trước khi quyết định bước tiếp theo.", action: "click" },
       { target: "first-evidence", title: "Kiểm tra một bản ghi nguồn", body: "Mở một bản ghi để xem nguyên văn và trang PDF. Thiếu thông tin không đủ để kết luận tẩy xanh.", action: "click" },
     ],
   },
@@ -81,11 +81,11 @@ const guide: Record<Locale, TourCopy> = {
     actionHint: "請使用已標示的控制項，然後繼續。",
     targetMissing: "正在準備此控制項……",
     steps: [
-      { target: "load-dev", title: "載入示範資料", body: "從這裡開始。載入 AAHK 2023 綠色債券的 5 份原始文件和 16 項陳述。", action: "click" },
-      { target: "findings-tab", title: "開啟分析發現", body: "開啟此分頁查看圖譜發現。重播截點日期決定哪些已公布文件納入範圍。", action: "click" },
-      { target: "asof-date", title: "選擇重播日期", body: "保留 2025-12-31 查看目前核准的重播，或選擇較早日期查看當時已公布的資料。", action: "change" },
-      { target: "run-analysis", title: "執行重播", body: "選擇日期後執行分析。結果仍會連結至已載入的陳述及證據。", action: "click" },
-      { target: "evidence-tab", title: "開啟證據", body: "開啟證據分頁，記錄人工覆核前先查看原文和頁碼。", action: "click" },
+      { target: "source-choice", title: "加入自己的來源", body: "不一定要有開發示範資料。新增你正在監察的債券並匯入第一份來源 PDF；只想觀看示範時才選擇示範資料。", action: "click" },
+      { target: "agent-tab", title: "開啟監察智能體", body: "智能體會規劃覆核週期，協調來源核對、圖譜比較，並交由人員跟進。", action: "click" },
+      { target: "agent-objective", title: "設定監察目標", body: "說明本次需要留意的變化。目標及工作區數量會傳送至已設定的規劃模型。", action: "change" },
+      { target: "run-agent-cycle", title: "執行智能體週期", body: "模型會從可用工具中選擇。VeriGreen 會驗證圖譜結果，覆核決定仍由人員作出。", action: "click" },
+      { target: "findings-tab", title: "檢視圖譜發現", body: "開啟發現，查看分類及連結來源的證據，再決定如何跟進。", action: "click" },
       { target: "first-evidence", title: "核對來源記錄", body: "開啟一項證據記錄查看原文和 PDF 頁碼。單憑缺少資料不足以判定漂綠。", action: "click" },
     ],
   },
@@ -194,7 +194,10 @@ export function QuickGuide({
       target.style.outlineOffset = "4px";
       setTargetReady(true);
       if (
-        (current.action === "change" && "value" in target && target.value) ||
+        (current.target === "asof-date" && target instanceof HTMLInputElement && target.value) ||
+        (current.target === "agent-objective" &&
+          (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+          target.value.trim()) ||
         (current.target === "findings-tab" && target.getAttribute("aria-selected") === "true")
       ) {
         setActed(true);
@@ -202,7 +205,11 @@ export function QuickGuide({
       const eventName = current.action === "change" ? "change" : "click";
       const markActed = () => setActed(true);
       target.addEventListener(eventName, markActed);
-      cleanupAction = () => target?.removeEventListener(eventName, markActed);
+      if (current.action === "change") target.addEventListener("input", markActed);
+      cleanupAction = () => {
+        target?.removeEventListener(eventName, markActed);
+        if (current.action === "change") target?.removeEventListener("input", markActed);
+      };
       window.requestAnimationFrame(update);
       window.setTimeout(update, 180);
     };

@@ -17,6 +17,19 @@ Document review|Rà soát tài liệu|文件覆核
 Documents below belong to this issuer. Applicability to this bond needs its own source evidence.|Các tài liệu bên dưới thuộc tổ chức phát hành này. Cần bằng chứng riêng để xác định tài liệu áp dụng cho trái phiếu này.|下列文件屬於此發行人。是否適用於此債券，須有獨立的來源證據。
 Restoring your workspace…|Đang khôi phục không gian làm việc…|正在還原工作區…
 Start with a source you can inspect.|Bắt đầu từ một tài liệu bạn có thể kiểm tra.|由可查閱的原始資料開始。
+Start with your own source.|Bắt đầu từ nguồn của bạn.|從自己的來源開始。
+Add my bond and source|Thêm trái phiếu và nguồn của tôi|新增我的債券及來源
+A DEV sample is optional. Add the issuer and bond you actually monitor, then import a source PDF. Claims and review decisions start empty until you capture evidence.|Không bắt buộc phải có gói DEV. Thêm tổ chức phát hành và trái phiếu bạn thực sự theo dõi, sau đó nhập PDF nguồn. Phát biểu và quyết định rà soát sẽ bắt đầu trống cho đến khi bạn ghi nhận bằng chứng.|開發示範資料並非必要。新增你實際監察的發行人及債券，再匯入來源 PDF。擷取證據前，陳述及覆核決定會保持空白。
+Your own source path: add bond → import PDF → capture or extract claims → run monitoring cycle|Luồng dùng nguồn riêng: thêm trái phiếu → nhập PDF → ghi nhận hoặc trích xuất phát biểu → chạy lượt giám sát|使用自己的來源：新增債券 → 匯入 PDF → 擷取或提取陳述 → 執行監察週期
+No DEV package is required. Add your bond and import a PDF to begin; the agent will not create a finding until source-backed claims exist.|Không cần gói DEV. Thêm trái phiếu và nhập PDF để bắt đầu; agent sẽ không tạo phát hiện nếu chưa có phát biểu gắn với nguồn.|不需要開發示範資料。新增債券並匯入 PDF 即可開始；沒有附來源的陳述前，智能體不會建立發現。
+Your source is ready, but no claims have been captured yet.|Nguồn của bạn đã sẵn sàng nhưng chưa có phát biểu nào được ghi nhận.|你的來源已準備好，但尚未擷取任何陳述。
+Open the source library|Mở thư viện nguồn|開啟來源文件庫
+Open the source library, read a page, then capture a source-backed claim or use Extract with AI. The monitoring cycle can inventory the document, but it will not invent findings from a PDF alone.|Mở thư viện nguồn, đọc một trang, rồi ghi nhận phát biểu có nguồn hoặc dùng Trích xuất bằng AI. Lượt giám sát có thể kiểm kê tài liệu nhưng không tự bịa phát hiện chỉ từ một PDF.|開啟來源文件庫並閱讀頁面，然後擷取附來源的陳述或使用 AI 提取。監察週期可以清點文件，但不會單憑 PDF 虛構發現。
+The agent needs at least one source document. DEV sample is optional.|Agent cần ít nhất một tài liệu nguồn. Gói DEV không bắt buộc.|智能體至少需要一份來源文件。開發示範資料並非必要。
+No source is loaded. Add your bond and import a PDF before starting a monitoring cycle.|Chưa có nguồn nào. Hãy thêm trái phiếu và nhập PDF trước khi chạy lượt giám sát.|尚未載入來源。請先新增債券並匯入 PDF，再開始監察週期。
+Source inventory found documents but no source-backed claims.|Kiểm kê nguồn thấy có tài liệu nhưng chưa có phát biểu gắn với nguồn.|來源清單找到文件，但沒有附來源的陳述。
+Capture a claim from a PDF page or use Extract with AI; no finding was created.|Ghi nhận phát biểu từ một trang PDF hoặc dùng Trích xuất bằng AI; chưa tạo phát hiện nào.|請從 PDF 頁面擷取陳述或使用 AI 提取；未有建立發現。
+No claims are available yet. The agent will not infer findings from document text alone.|Chưa có phát biểu. Agent sẽ không chỉ dựa vào văn bản tài liệu để suy ra phát hiện.|目前沒有陳述。智能體不會單憑文件文字推斷發現。
 The AAHK pilot includes a framework, second-party opinion and annual report. All three are pinned source PDFs. Claims and review decisions start empty.|Bộ thử AAHK gồm khung trái phiếu, ý kiến bên thứ hai và báo cáo thường niên. Cả ba PDF nguồn đã được lưu sẵn; chưa có nhận định hay quyết định rà soát.|AAHK 試用資料包括框架、第二方意見及年報，均為預先提供的原始 PDF，尚未建立陳述或覆核決定。
 Load AAHK pilot|Nạp bộ thử AAHK|載入 AAHK 試用資料
 Use my own documents|Dùng tài liệu của tôi|使用自己的文件
@@ -338,7 +351,59 @@ The pinned legacy pilot could not be verified.|Không xác minh được gói th
 Local storage is unavailable. Reload before loading the DEV package.|Không thể dùng bộ nhớ trình duyệt. Hãy tải lại trước khi nạp gói DEV.|瀏覽器儲存空間不可用。載入開發示範前請重新載入。
 AAHK DEV record IDs already exist. Clear the duplicate pack before loading it again.|Mã hồ sơ DEV AAHK đã tồn tại. Hãy xóa gói trùng trước khi nạp lại.|AAHK 開發紀錄編號已存在。重新載入前請清除重複資料包。
 The report could not be generated.|Không thể tạo báo cáo.|無法產生報告。
-The generated report was rejected:|Báo cáo đã tạo bị từ chối:|產生的報告未通過檢查：`;
+The generated report was rejected:|Báo cáo đã tạo bị từ chối:|產生的報告未通過檢查：
+Checking agent model availability…|Đang kiểm tra khả năng kết nối mô hình agent…|正在檢查智能體模型是否可用……
+Agent planner is connected. Each cycle makes one bounded model request.|Mô hình lập kế hoạch của agent đã kết nối. Mỗi lượt gửi một yêu cầu có giới hạn.|智能體規劃模型已連接。每個週期只會發出一個有界限的模型請求。
+Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.|Máy chủ chưa cấu hình mô hình lập kế hoạch cho agent. Cần khóa SCNet phía máy chủ để chạy agent.|此伺服器尚未設定智能體規劃模型。請在伺服器端設定 SCNet 金鑰以執行智能體。
+Agent-led monitoring|Giám sát do agent điều phối|由智能體協調監察
+Set a monitoring objective, then let the agent coordinate the available review tools.|Đặt mục tiêu giám sát để agent điều phối các công cụ rà soát hiện có.|設定監察目標，讓智能體協調現有覆核工具。
+Agent workspace|Không gian agent|智能體工作區
+This objective is sent with workspace counts to the configured planning model. Source discovery is not connected in this prototype.|Mục tiêu này cùng số lượng hồ sơ được gửi tới mô hình lập kế hoạch đã cấu hình. Bản thử nghiệm chưa kết nối chức năng tự tìm nguồn.|此目標及工作區數量會傳送至已設定的規劃模型。本原型尚未連接自動搜尋來源功能。
+Agent is planning this cycle with the configured model.|Agent đang dùng mô hình đã cấu hình để lập kế hoạch cho lượt này.|智能體正在使用已設定的模型規劃此週期。
+Agent plan|Kế hoạch của agent|智能體計劃
+Agent planning is unavailable. No review cycle was started.|Không thể lập kế hoạch cho agent. Chưa bắt đầu lượt rà soát.|智能體無法制定計劃，未有開始覆核週期。
+Agent planning is unavailable.|Chức năng lập kế hoạch của agent hiện không khả dụng.|智能體規劃功能目前不可用。
+Human handoff prepared:|Đã chuẩn bị bàn giao cho người rà soát:|已準備交由人員覆核：
+findings need human review|phát hiện cần người rà soát|項發現需要人工覆核
+No review decision was made automatically. Open the review queue to resolve any flagged item.|Không có quyết định rà soát nào được tự động đưa ra. Mở hàng đợi để xử lý các mục được gắn cờ.|未有自動作出覆核決定。請開啟覆核佇列處理已標記項目。
+Agent|Agent|智能體
+Monitoring agent|Agent giám sát|監察智能體
+What changed, and what needs attention?|Có thay đổi gì và việc nào cần xử lý?|有甚麼變化？哪些事項需要跟進？
+The agent checks the saved source workspace, verifies evidence references, compares reporting periods with the graph tool, and routes uncertain items to a person.|Agent kiểm tra nguồn đã lưu, đối chiếu tham chiếu bằng chứng, so sánh kỳ báo cáo bằng công cụ đồ thị và chuyển điểm chưa chắc chắn cho người rà soát.|智能體會檢查已儲存的來源工作區、核對證據引用、使用圖譜工具比較報告期，並把未確定事項交由人員覆核。
+Ready for a review cycle|Sẵn sàng chạy lượt rà soát|可開始覆核週期
+Waiting for sources|Đang chờ nguồn|等待來源
+Monitoring objective|Mục tiêu giám sát|監察目標
+This objective guides the review. Source discovery is not connected in this prototype.|Mục tiêu này định hướng việc rà soát. Bản thử nghiệm chưa kết nối chức năng tự tìm nguồn.|此目標用於引導覆核。本原型尚未連接自動搜尋來源功能。
+Run monitoring cycle|Chạy lượt giám sát|執行監察週期
+Agent activity|Hoạt động của agent|智能體活動
+Last run|Lần chạy gần nhất|上次執行
+Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.|Đặt mục tiêu rồi chạy một lượt. Agent sẽ hiển thị từng bước dùng công cụ và kết quả tại đây.|設定監察目標並開始週期。智能體會在此顯示各工具步驟及結果。
+Available tools|Công cụ sẵn có|可用工具
+Source inventory|Kiểm kê nguồn|來源清單
+Counts documents and claims already in this workspace.|Đếm tài liệu và phát biểu đã có trong không gian làm việc.|統計工作區內現有文件及陳述。
+Evidence checks|Kiểm tra bằng chứng|證據核對
+Checks recorded values, units, periods and scopes against cited page text.|Đối chiếu giá trị, đơn vị, kỳ và phạm vi với văn bản trang được dẫn.|按引用頁面文字核對已記錄的數值、單位、期間及範圍。
+Temporal graph|Đồ thị theo thời gian|時序圖譜
+Compares linked claims and returns validated, source-linked findings.|So sánh các phát biểu có liên kết và trả về phát hiện đã kiểm tra, gắn với nguồn.|比較已連結的陳述，並傳回經驗證及連結來源的發現。
+Human review|Người rà soát|人工覆核
+Keeps uncertain cases in the review queue for a person to decide.|Giữ trường hợp chưa chắc chắn trong hàng đợi để con người quyết định.|把未確定個案留在覆核佇列，由人員決定。
+Current handoff|Bàn giao hiện tại|目前交接
+findings|phát hiện|項發現
+YES alerts|cảnh báo YES|YES 警示
+need human review|cần người rà soát|需要人工覆核
+No graph result is attached to this cycle yet.|Lượt này chưa có kết quả đồ thị.|此週期尚未附有圖譜結果。
+Open findings and review|Mở phát hiện và rà soát|查看發現並覆核
+Agent interpreted the monitoring objective and prepared a bounded review plan.|Agent đã hiểu mục tiêu giám sát và lập kế hoạch rà soát có giới hạn.|智能體已理解監察目標並制定有界限的覆核計劃。
+Source inventory checked:|Đã kiểm kê nguồn:|已檢查來源清單：
+evidence records|bản ghi bằng chứng|項證據紀錄
+Evidence checks complete:|Đã kiểm tra bằng chứng:|已完成證據核對：
+items need source review|mục cần rà nguồn|項目需要覆核來源
+Temporal graph comparison is running for the selected replay date.|Đang so sánh đồ thị theo ngày phát lại đã chọn.|正在按所選重播日期比較時序圖譜。
+Risk classification and human follow-up are waiting.|Đang chờ phân loại rủi ro và người xử lý tiếp.|等待風險分類及人員跟進。
+Graph analysis is unavailable. Keep the source checks; no finding was created.|Phân tích đồ thị hiện không khả dụng. Giữ kết quả kiểm tra nguồn; không tạo phát hiện.|圖譜分析目前不可用。保留來源核對結果；未有建立發現。
+Connect a graph provider or use a matching approved replay, then review any returned items.|Kết nối provider đồ thị hoặc dùng replay đã duyệt khớp workspace, sau đó rà soát kết quả trả về.|連接圖譜服務，或使用與工作區相符的已核准重播，再覆核傳回項目。
+Graph comparison returned|So sánh đồ thị trả về|圖譜比較傳回
+Findings are classified and source-linked. Human review remains the next decision.|Các phát hiện đã được phân loại và gắn nguồn. Bước quyết định tiếp theo thuộc về người rà soát.|發現已分類並連結來源。下一步仍由人員作出覆核決定。`;
 
 const messages = new Map(rows.split("\n").map((row) => {
   const [en, vi, zh] = row.split("|");

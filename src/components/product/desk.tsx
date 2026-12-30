@@ -106,7 +106,7 @@ import {
   type ReportFindingInput,
 } from "@/lib/product/report";
 
-type View = "documents" | "claims" | "reviews" | "findings" | "report";
+type View = "agent" | "documents" | "claims" | "reviews" | "findings" | "report";
 type DialogName = "bond" | "upload" | "claim" | "metadata" | "link" | "export" | "extract" | null;
 
 type PageStatus =
@@ -198,7 +198,7 @@ export function ProductDesk() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [view, setView] = useState<View>("documents");
+  const [view, setView] = useState<View>("agent");
   const [bondId, setBondId] = useState("all");
   const [query, setQuery] = useState("");
   const [docId, setDocId] = useState<string | null>(null);
@@ -233,6 +233,10 @@ export function ProductDesk() {
   const [reportHistory, setReportHistory] = useState<ReportRecord[]>([]);
   const [analysis, setAnalysis] = useState<{ result: AnalysisResult; source: string } | null>(null);
   const [asOfDate, setAsOfDate] = useState("2025-12-31");
+  const [agentGoal, setAgentGoal] = useState("Monitor this workspace for material allocation, impact and reporting changes.");
+  const [agentSteps, setAgentSteps] = useState<{ label: string; state: "done" | "active" | "waiting" | "error" }[]>([]);
+  const [agentLastRun, setAgentLastRun] = useState("");
+  const [agentPlannerReady, setAgentPlannerReady] = useState<boolean | null>(null);
 
   useEffect(() => {
     try {
@@ -248,6 +252,19 @@ export function ProductDesk() {
     document.documentElement.lang = locale === "zh" ? "zh-HK" : locale;
   }, [locale]);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/agent-plan")
+      .then((response) => response.json())
+      .then((result: { configured?: boolean }) => {
+        if (active) setAgentPlannerReady(result.configured === true);
+      })
+      .catch(() => {
+        if (active) setAgentPlannerReady(false);
+      });
+    return () => { active = false; };
+  }, []);
+
   function chooseLanguage(value: Locale) {
     setLocale(value);
     try { localStorage.setItem(languageKey, value); } catch { /* Session preference still works. */ }
@@ -260,11 +277,10 @@ export function ProductDesk() {
   }
 
   function changeGuideStep(step: number) {
-    // Keep the highlighted control mounted before QuickGuide measures it.
-    // The replay controls live inside Findings and the evidence records live
-    // inside Evidence, so those steps need to change the workspace view first.
-    if (step >= 1 && step <= 3) setView("findings");
-    if (step >= 4) setView("claims");
+    // Keep each highlighted agent control mounted before QuickGuide measures it.
+    if (step >= 1 && step <= 3) setView("agent");
+    if (step === 4) setView("findings");
+    if (step >= 5) setView("claims");
   }
 
   useEffect(() => {
@@ -472,12 +488,12 @@ export function ProductDesk() {
     if (invalidateAnalysis) setAnalysis(null);
   }
 
-  async function perform(label: string, action: () => Promise<void>) {
+  async function perform<T>(label: string, action: () => Promise<T>): Promise<T | undefined> {
     setBusy(label);
     setError("");
     setNotice("");
     try {
-      await action();
+      return await action();
     } catch (reason) {
       setError(messageOf(reason));
     } finally {
@@ -609,8 +625,15 @@ export function ProductDesk() {
     });
   }
 
-  async function runAnalysis() {
-    await perform(t("Running graph analysis…"), async () => {
+  function startOwnDocuments() {
+    // A real review does not need the bundled AAHK fixture. Create the bond
+    // identity first when the browser workspace is empty; after that the same
+    // action can open the PDF importer directly.
+    setDialog(workspace.bonds.length ? "upload" : "bond");
+  }
+
+  async function runAnalysis(keepAgentView = false) {
+    const completedResult = await perform(t("Running graph analysis…"), async () => {
       const request = createAnalysisRequest(workspace, asOfDate || null);
       const base = import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787";
       const replayFile =
@@ -648,11 +671,14 @@ export function ProductDesk() {
           if (result.requestId !== providerRequest.requestId)
             throw new Error(t("AnalysisResult.requestId does not match the current request."));
           setAnalysis({ result, source: provider.name });
-          setView("findings");
+          if (!keepAgentView) setView("findings");
           setNotice(
             `${t("Analysis loaded from")} ${t(provider.name === "http" ? "graph service" : "approved file")}.`,
           );
-          return;
+          return {
+            findings: result.findings.length,
+            needsReview: result.findings.filter((finding) => finding.alertDecision === "NEEDS_REVIEW").length,
+          };
         } catch (reason) {
           lastError = reason;
         } finally {
@@ -664,6 +690,85 @@ export function ProductDesk() {
         `${t("No analysis result yet: the graph is not ready. The manual workflow still works.")} ${messageOf(lastError)}`,
       );
     });
+    return completedResult ?? null;
+  }
+
+  async function runAgentCycle() {
+    if (!workspace.documents.length) {
+      setAgentSteps([{ label: t("No source is loaded. Add your bond and import a PDF before starting a monitoring cycle."), state: "waiting" }]);
+      setError(t("The agent needs at least one source document. DEV sample is optional."));
+      return;
+    }
+    if (!workspace.claims.length) {
+      setAgentSteps([
+        { label: t("Source inventory found documents but no source-backed claims."), state: "done" },
+        { label: t("Capture a claim from a PDF page or use Extract with AI; no finding was created."), state: "waiting" },
+      ]);
+      setNotice(t("No claims are available yet. The agent will not infer findings from document text alone."));
+      return;
+    }
+    setView("agent");
+    setAgentLastRun(new Date().toISOString());
+    setAgentSteps([{ label: t("Agent is planning this cycle with the configured model."), state: "active" }]);
+    let planResponse: Response;
+    try {
+      planResponse = await fetch("/api/agent-plan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          objective: agentGoal,
+          inventory: { documents: workspace.documents.length, claims: workspace.claims.length, evidence: workspace.evidence.length },
+          replayDate: asOfDate || null,
+        }),
+      });
+    } catch {
+      setAgentSteps([{ label: t("Agent planning is unavailable. No review cycle was started."), state: "error" }]);
+      return;
+    }
+    const planPayload = await planResponse.json().catch(() => ({})) as {
+      error?: string;
+      summary?: string;
+      steps?: { tool: string; reason: string }[];
+      model?: string;
+    };
+    if (!planResponse.ok || !planPayload.steps?.length) {
+      setAgentSteps([{ label: t("Agent planning is unavailable. No review cycle was started."), state: "error" }]);
+      setError(planPayload.error ?? t("Agent planning is unavailable."));
+      return;
+    }
+
+    const completed: { label: string; state: "done" | "active" | "waiting" | "error" }[] = [
+      { label: `${t("Agent plan")} · ${planPayload.summary}`, state: "done" },
+    ];
+    let analysisSummary: { findings: number; needsReview: number } | null = null;
+    for (const step of planPayload.steps) {
+      if (step.tool === "source_inventory") {
+        completed.push({ label: `${t("Source inventory checked:")} ${workspace.documents.length} ${t("documents")}, ${workspace.claims.length} ${t("claims")}, ${workspace.evidence.length} ${t("evidence records")}. ${step.reason}`, state: "done" });
+      } else if (step.tool === "evidence_check") {
+        const issueCount = [...reconciliation.values()].reduce((sum, issues) => sum + issues.filter((issue) => issue.severity === "REVIEW").length, 0);
+        completed.push({ label: `${t("Evidence checks complete:")} ${workspace.evidence.length} ${t("evidence records")}; ${issueCount} ${t("items need source review")}. ${step.reason}`, state: "done" });
+      } else if (step.tool === "temporal_compare") {
+        completed.push({ label: t("Temporal graph comparison is running for the selected replay date."), state: "active" });
+        setAgentSteps([...completed]);
+        const result = await runAnalysis(true);
+        if (result === null) {
+          completed[completed.length - 1] = { label: t("Graph analysis is unavailable. Keep the source checks; no finding was created."), state: "error" };
+          setAgentSteps([...completed]);
+          return;
+        }
+        analysisSummary = result;
+        completed[completed.length - 1] = { label: `${t("Graph comparison returned")} ${result.findings} ${t("findings")}. ${step.reason}`, state: "done" };
+      } else if (step.tool === "human_handoff") {
+        const needsReview = analysisSummary?.needsReview ?? 0;
+        completed.push({ label: `${t("Human handoff prepared:")} ${needsReview} ${t("findings need human review")}. ${step.reason}`, state: needsReview ? "waiting" : "done" });
+      }
+      setAgentSteps([...completed]);
+    }
+    if (!planPayload.steps.some((step) => step.tool === "human_handoff")) {
+      completed.push({ label: t("No review decision was made automatically. Open the review queue to resolve any flagged item."), state: "waiting" });
+    }
+    setAgentSteps(completed);
+    setView("agent");
   }
 
   function openExtraction() {
@@ -1306,6 +1411,7 @@ export function ProductDesk() {
     }
     const data = new FormData(event.currentTarget);
     await perform(t("Saving…"), async () => {
+      let nextDialog: DialogName = null;
       if (dialog === "bond") {
         const issuerName = field(data, "issuer");
         let issuer = workspace.issuers.find(
@@ -1327,6 +1433,7 @@ export function ProductDesk() {
         await commit({ ...workspace, issuers, bonds: [...workspace.bonds, bond] });
         setBondId(bond.id);
         setNotice(t("Bond added. Identity awaits source review."));
+        nextDialog = "upload";
       } else if (dialog === "upload") {
         const file = data.get("pdf");
         if (!(file instanceof File) || !file.size) throw new Error(t("Choose a PDF to import."));
@@ -1438,7 +1545,7 @@ export function ProductDesk() {
           `Analysis input exported: ${request.workspace.documents.length} documents. ${workspace.documents.length - request.workspace.documents.length} excluded by publication date. Human review decisions are excluded.`,
         );
       }
-      setDialog(null);
+      setDialog(nextDialog);
     });
   }
 
@@ -1589,16 +1696,22 @@ export function ProductDesk() {
                   }}
                 />
               </label>
-               <Button
-                 className="justify-start"
-                 variant="primary"
-                 disabled={disabled}
-                 data-tour="load-dev"
-                 onClick={importDevPack}
-               >
-                <Plus size={14} />
-                {t("Load DEV sample (AAHK 2023)")}
-              </Button>
+               <div data-tour="source-choice" className="flex flex-col gap-2">
+                 <Button className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
+                   <FilePlus2 size={14} />
+                   {t("Add my bond and source")}
+                 </Button>
+                 <Button
+                   className="justify-start"
+                   variant="primary"
+                   disabled={disabled}
+                   data-tour="load-dev"
+                   onClick={importDevPack}
+                 >
+                   <Plus size={14} />
+                   {t("Load DEV sample (AAHK 2023)")}
+                 </Button>
+               </div>
               <Button
                 className="justify-start"
                 disabled={disabled || !workspace.documents.length}
@@ -1615,18 +1728,18 @@ export function ProductDesk() {
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-accent">
-                {t("Disclosure monitoring")}
+                {view === "agent" ? t("Agent-led monitoring") : t("Disclosure monitoring")}
               </p>
               <h2 className="mt-2 font-display text-4xl">
-                {activeBond ? t("Bond workspace") : t("Evidence starts here.")}
+                {view === "agent" ? t("Monitoring agent") : activeBond ? t("Bond workspace") : t("Evidence starts here.")}
               </h2>
               <p className="mt-2 max-w-2xl text-sm text-muted">
                 {activeBond
                   ? activeBond.name
-                  : t("Collect source documents, capture what they say, and keep each review tied to its evidence.")}
+                  : view === "agent" ? t("Set a monitoring objective, then let the agent coordinate the available review tools.") : t("Collect source documents, capture what they say, and keep each review tied to its evidence.")}
               </p>
             </div>
-            <Badge>{t("Document review")}</Badge>
+            <Badge>{t(view === "agent" ? "Agent workspace" : "Document review")}</Badge>
           </div>
           {activeBond && (
             <Panel className="mb-5">
@@ -1666,31 +1779,26 @@ export function ProductDesk() {
           )}
           {!ready ? (
             <Panel>{t("Restoring your workspace…")}</Panel>
-          ) : !workspace.documents.length && !currentDoc ? (
-            <Panel className="py-10">
-              <BookOpen size={28} className="mb-5 text-accent" />
-              <h3 className="text-xl">{t("Start with a source you can inspect.")}</h3>
-              <p className="mt-3 max-w-xl text-sm text-muted">
-                {t("The AAHK pilot includes a framework, second-party opinion and annual report. All three are pinned source PDFs. Claims and review decisions start empty.")}
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Button variant="primary" disabled={disabled} onClick={importPilot}>
-                  <Plus size={16} />
-                  {t("Load AAHK pilot")}
-                </Button>
+           ) : !workspace.documents.length && !currentDoc && view !== "agent" ? (
+             <Panel className="py-10">
+               <BookOpen size={28} className="mb-5 text-accent" />
+               <h3 className="text-xl">{t("Start with your own source.")}</h3>
+               <p className="mt-3 max-w-xl text-sm text-muted">
+                 {t("A DEV sample is optional. Add the issuer and bond you actually monitor, then import a source PDF. Claims and review decisions start empty until you capture evidence.")}
+               </p>
+               <div className="mt-6 flex flex-wrap gap-3">
+                 <Button variant="primary" disabled={disabled} onClick={startOwnDocuments}>
+                   <Plus size={16} />
+                   {t("Add my bond and source")}
+                 </Button>
                  <Button disabled={disabled} data-tour="load-dev" onClick={importDevPack}>
                    {t("Load DEV sample (AAHK 2023)")}
                  </Button>
-                <Button
-                  disabled={disabled}
-                  onClick={() => setDialog(workspace.bonds.length ? "upload" : "bond")}
-                >
-                  {t("Use my own documents")}
-                </Button>
-              </div>
-              <p className="mt-5 text-xs text-muted">
-                {t("Guided DEV pilot · publication dates UNKNOWN · excluded from historical replay until dated")}
-              </p>
+                 <Button disabled={disabled} onClick={importPilot}>{t("Load AAHK pilot")}</Button>
+               </div>
+               <p className="mt-5 text-xs text-muted">
+                 {t("Your own source path: add bond → import PDF → capture or extract claims → run monitoring cycle")}
+               </p>
             </Panel>
           ) : currentDoc && currentPage ? (
             <>
@@ -1897,7 +2005,8 @@ export function ProductDesk() {
                 <Tabs.List aria-label={t("Workspace sections")} className="flex flex-wrap gap-1">
                   {(
                     [
-                       ["documents", t("Documents"), documents.length],
+                      ["agent", t("Agent"), analysis?.result.findings.length ?? 0],
+                      ["documents", t("Documents"), documents.length],
                        ["claims", t("Evidence"), claims.length],
                       ["reviews", t("Review queue"), pending.length],
                       ["findings", t("Findings"), analysis?.result.findings.length ?? 0],
@@ -1907,7 +2016,7 @@ export function ProductDesk() {
                      <Tabs.Trigger
                        key={key}
                        value={key}
-                       data-tour={key === "findings" ? "findings-tab" : key === "claims" ? "evidence-tab" : undefined}
+                        data-tour={key === "agent" ? "agent-tab" : key === "findings" ? "findings-tab" : key === "claims" ? "evidence-tab" : undefined}
                        className="tab-trigger flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-muted"
                     >
                       {label}
@@ -1926,6 +2035,62 @@ export function ProductDesk() {
                   />
                 </label>
               </div>
+              <Tabs.Content value="agent">
+                <Panel className="mb-4 border-accent/50">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="max-w-3xl">
+                      <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-accent"><Sparkles size={15} />{t("Monitoring agent")}</p>
+                      <h3 className="mt-2 font-display text-3xl">{t("What changed, and what needs attention?")}</h3>
+                      <p className="mt-2 text-sm text-muted">{t("The agent checks the saved source workspace, verifies evidence references, compares reporting periods with the graph tool, and routes uncertain items to a person.")}</p>
+                    </div>
+                    <Badge accent>{workspace.documents.length ? t("Ready for a review cycle") : t("Waiting for sources")}</Badge>
+                  </div>
+                  <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                    <Field label={t("Monitoring objective")} hint={t("This objective is sent with workspace counts to the configured planning model. Source discovery is not connected in this prototype.")}>
+                      <Textarea data-tour="agent-objective" value={agentGoal} maxLength={500} onChange={(event) => setAgentGoal(event.target.value)} />
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                       {workspace.documents.length === 0 && <Button variant="primary" data-tour="source-start" disabled={disabled} onClick={startOwnDocuments}><FilePlus2 size={15} />{t("Add my bond and source")}</Button>}
+                       {workspace.documents.length === 0 && <Button disabled={disabled} onClick={importDevPack}><Plus size={15} />{t("Load DEV sample (AAHK 2023)")}</Button>}
+                      <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || agentSteps.some((step) => step.state === "active") || !workspace.documents.length || !agentGoal.trim()} onClick={() => void runAgentCycle()}><Sparkles size={15} />{t("Run monitoring cycle")}</Button>
+                    </div>
+                  </div>
+                  <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? t("Agent planner is connected. Each cycle makes one bounded model request.") : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")}</p>
+                  {!workspace.documents.length && <p className="mt-2 text-sm text-muted">{t("No DEV package is required. Add your bond and import a PDF to begin; the agent will not create a finding until source-backed claims exist.")}</p>}
+                  {!!workspace.documents.length && !workspace.claims.length && (
+                    <Panel className="mt-4 border-line bg-surface-2">
+                      <p className="text-sm font-medium">{t("Your source is ready, but no claims have been captured yet.")}</p>
+                      <p className="mt-2 text-sm text-muted">{t("Open the source library, read a page, then capture a source-backed claim or use Extract with AI. The monitoring cycle can inventory the document, but it will not invent findings from a PDF alone.")}</p>
+                      <Button className="mt-4" onClick={() => setView("documents")}>{t("Open source library")}</Button>
+                    </Panel>
+                  )}
+                </Panel>
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)]">
+                  <Panel>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="text-lg font-medium">{t("Agent activity")}</h3>
+                      {agentLastRun && <span className="text-xs text-muted">{t("Last run")} · {new Date(agentLastRun).toLocaleString()}</span>}
+                    </div>
+                    {agentSteps.length ? <ol className="mt-5 flex flex-col gap-4">{agentSteps.map((step, index) => <li key={`${index}-${step.label}`} className="flex gap-3"><span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs ${step.state === "done" ? "border-accent text-accent" : step.state === "error" ? "border-rose-500 text-rose-400" : "border-line text-muted"}`}>{step.state === "done" ? <Check size={14} /> : step.state === "active" ? <LoaderCircle size={14} className="animate-spin" /> : index + 1}</span><p className={`text-sm ${step.state === "waiting" ? "text-muted" : "text-fg"}`}>{step.label}</p></li>)}</ol> : <p className="mt-4 text-sm text-muted">{t("Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.")}</p>}
+                  </Panel>
+                  <div className="flex flex-col gap-4">
+                    <Panel>
+                      <h3 className="text-lg font-medium">{t("Available tools")}</h3>
+                      <ul className="mt-3 flex flex-col gap-3 text-sm">
+                        <li><strong>{t("Source inventory")}</strong><span className="mt-1 block text-xs text-muted">{t("Counts documents and claims already in this workspace.")}</span></li>
+                        <li><strong>{t("Evidence checks")}</strong><span className="mt-1 block text-xs text-muted">{t("Checks recorded values, units, periods and scopes against cited page text.")}</span></li>
+                        <li><strong>{t("Temporal graph")}</strong><span className="mt-1 block text-xs text-muted">{t("Compares linked claims and returns validated, source-linked findings.")}</span></li>
+                        <li><strong>{t("Human review")}</strong><span className="mt-1 block text-xs text-muted">{t("Keeps uncertain cases in the review queue for a person to decide.")}</span></li>
+                      </ul>
+                    </Panel>
+                    <Panel>
+                      <h3 className="text-lg font-medium">{t("Current handoff")}</h3>
+                      <p className="mt-2 text-sm text-muted">{analysis ? `${analysis.result.findings.length} ${t("findings")} · ${analysis.result.findings.filter((finding) => finding.alertDecision === "YES").length} ${t("YES alerts")} · ${analysis.result.findings.filter((finding) => finding.alertDecision === "NEEDS_REVIEW").length} ${t("need human review")}` : t("No graph result is attached to this cycle yet.")}</p>
+                      {analysis && <Button className="mt-4" onClick={() => setView("findings")}>{t("Open findings and review")}</Button>}
+                    </Panel>
+                  </div>
+                </div>
+              </Tabs.Content>
               <Tabs.Content value="findings">
                 <Panel className="mb-4">
                   <div className="flex flex-wrap items-end gap-3">
@@ -1947,7 +2112,7 @@ export function ProductDesk() {
                       variant="primary"
                       disabled={disabled || !workspace.documents.length}
                       data-tour="run-analysis"
-                      onClick={runAnalysis}
+                      onClick={() => void runAnalysis()}
                     >
                       <Search size={15} />
                       {t("Run analysis")}
