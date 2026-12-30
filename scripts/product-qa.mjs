@@ -489,8 +489,8 @@ try {
   await upload.locator("input[name=issuer]").fill("Airport Authority");
   await upload.locator("input[name=name]").fill("Green Bond 2023 — QA upload workflow");
   await upload.getByRole("button", { name: "Save", exact: true }).click();
-  await upload.getByRole("dialog").waitFor({ state: "hidden" });
-  await upload.getByRole("button", { name: "Import PDF", exact: true }).click();
+  // Adding the first bond continues straight into the source import dialog.
+  await upload.locator("input[name=pdf]").waitFor();
   const sourceFile = join(root, "public/pilot/D001_AAHK_Framework.pdf");
   await upload.locator("input[name=pdf]").setInputFiles(sourceFile);
   await upload.getByRole("button", { name: "Read and save PDF", exact: true }).click();
@@ -624,17 +624,20 @@ try {
   assert.equal(await nextButton().isEnabled(), true);
   await nextButton().click();
 
-  await assertAnchored(4, "top");
+  await assertAnchored(4, "bottom");
   assert.equal(await nextButton().isEnabled(), false, "Next must be locked before the agent cycle is started");
   await guide.locator('[data-tour="run-agent-cycle"]').click();
   await guide.getByText(/Agent plan ·/).waitFor({ timeout: 30000 });
   await guide.waitForTimeout(700);
-  await assertAnchored(4, "top");
+  await assertAnchored(4, "bottom");
   assert.equal(await nextButton().isEnabled(), true);
 
   await nextButton().click();
   await assertAnchored(5, "bottom");
-  assert.equal(await nextButton().isEnabled(), false, "Next must be locked before findings are opened");
+  // The monitoring cycle runs graph comparison and opens the Findings tab as
+  // part of step 4, so the step-5 control is already in its used state.
+  assert.equal(await guide.locator('[data-tour="findings-tab"]').getAttribute("aria-selected"), "true");
+  assert.equal(await nextButton().isEnabled(), true);
   await guide.locator('[data-tour="findings-tab"]').click();
   await guide.waitForTimeout(600);
   await assertAnchored(5, "bottom");
@@ -648,6 +651,12 @@ try {
   assert.equal(await finishButton().isEnabled(), true);
   await finishButton().click();
   await guideDialog.waitFor({ state: "hidden" });
+  // Step 6 opens the cited source page in the reader; return to the workspace tabs first.
+  const backToLibrary = guide.getByRole("button", { name: "Back to library", exact: true });
+  if (await backToLibrary.isVisible().catch(() => false)) {
+    await backToLibrary.click();
+    await guide.waitForTimeout(400);
+  }
   await guide.getByRole("tab", { name: /Findings/ }).click();
   // English locale must not fall back to the rule engine's Vietnamese wording;
   // VI and ZH-HK switch the same reason text.

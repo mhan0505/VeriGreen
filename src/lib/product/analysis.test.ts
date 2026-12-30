@@ -67,3 +67,41 @@ test("unsupported statuses and missing claim references are rejected", () => {
   assert.throws(() => validateAnalysisResult({ ...valid, findings: [{ ...valid.findings[0], status: "MAYBE" }] }, workspace), /status không hợp lệ/);
   assert.throws(() => validateAnalysisResult({ ...valid, findings: [{ ...valid.findings[0], claimIds: [] }] }, workspace), /ít nhất một claim/);
 });
+
+test("optional engine provenance is kept when well-formed and dropped when malformed", () => {
+  const withEngine = validateAnalysisResult(
+    {
+      ...valid,
+      engine: {
+        name: "verigreen-graph",
+        version: "1.1.0",
+        graphSchema: "sentinel-graph-v1",
+        domainRules: ["R1", "R2", "R3", "R4"],
+        genericRules: ["G1", "G2", "G3", "G4", "G5", "G6"],
+        genericApplied: true,
+        graphNodes: 42,
+        graphEdges: 40,
+      },
+    },
+    workspace,
+  );
+  assert.equal(withEngine.engine?.version, "1.1.0");
+  assert.equal(withEngine.engine?.genericApplied, true);
+  assert.equal(withEngine.engine?.graphNodes, 42);
+  const malformed = validateAnalysisResult({ ...valid, engine: { name: "x" } }, workspace);
+  assert.equal(malformed.engine, undefined);
+  assert.equal(validateAnalysisResult(valid, workspace).engine, undefined);
+});
+
+test("generic rule findings validate like domain findings", () => {
+  const generic = validateAnalysisResult(
+    {
+      ...valid,
+      requestId: "run-live-1",
+      findings: [{ ...valid.findings[0], id: "F-G6-B001" }],
+    },
+    workspace,
+  );
+  assert.equal(generic.findings[0].id, "F-G6-B001");
+  assert.equal(generic.requestId, "run-live-1");
+});

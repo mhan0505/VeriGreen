@@ -40,7 +40,9 @@ import {
   scopeLevels,
   type Bond,
   type Claim,
+  type AnalysisFinding,
   type AnalysisResult,
+  type Evidence,
   type ProductDocument,
   type Workspace,
 } from "@/lib/product/contracts";
@@ -186,6 +188,386 @@ const LocaleContext = createContext<Locale>("en");
 const languageKey = "verigreen.language";
 const guideKey = "verigreen.guide-seen";
 
+function ruleOfFinding(findingId: string): string {
+  return /^F-([RG]\d+)-/.exec(findingId)?.[1] ?? "";
+}
+
+function graphEdgeForRule(rule: string): string {
+  if (["R1", "R2", "R3", "G1", "G3"].includes(rule)) return "SAME_METRIC_NEXT";
+  if (rule === "G2") return "same metric · multiple scopes";
+  if (rule === "G6") return "same metric · same period";
+  if (rule === "G5") return "PUBLISHES → Document";
+  if (rule === "G4") return "missing EVIDENCE_FOR";
+  if (rule === "R4") return "PROCEEDS_ALLOCATION (by date)";
+  return "—";
+}
+
+function shortHash(hash: string): string {
+  return hash.length > 22 ? `${hash.slice(0, 12)}…${hash.slice(-8)}` : hash;
+}
+
+/** SHA-256 of the normalised evidence quote; computed client-side on demand. */
+function QuoteHash({ quote }: { quote: string }) {
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    let active = true;
+    sha256Hex(normalizeQuote(quote))
+      .then((value) => {
+        if (active) setHash(value);
+      })
+      .catch(() => {
+        if (active) setHash("unavailable");
+      });
+    return () => {
+      active = false;
+    };
+  }, [quote]);
+  if (!hash) return <span className="text-muted">…</span>;
+  return (
+    <code title={hash} className="break-all font-mono text-[11px]">
+      {shortHash(hash)}
+    </code>
+  );
+}
+
+/**
+ * Per-request engine status. Every line is factual for this browser session:
+ * a planner counts as connected only when the server reports a configured
+ * model, the graph engine only after an HTTP result or an explicit check.
+ */
+function EngineStatusPanel({
+  locale,
+  agentPlannerReady,
+  graphEngine,
+  analysis,
+  workspace,
+  onCheck,
+}: {
+  locale: Locale;
+  agentPlannerReady: boolean | null;
+  graphEngine: "unknown" | "connected" | "unavailable";
+  analysis: { result: AnalysisResult; source: string } | null;
+  workspace: Workspace;
+  onCheck: () => void;
+}) {
+  const t = (text: string) => translate(locale, text);
+  const { verified, total } = useMemo(() => {
+    let ok = 0;
+    for (const item of workspace.evidence) {
+      const doc = workspace.documents.find((entry) => entry.id === item.documentId);
+      const page = doc?.pages.find((entry) => entry.number === item.page);
+      if (page && normalizeQuote(page.text).includes(normalizeQuote(item.quote))) ok += 1;
+    }
+    return { verified: ok, total: workspace.evidence.length };
+  }, [workspace.evidence, workspace.documents]);
+  const claimsWithEvidence = workspace.claims.filter(
+    (claim) =>
+      claim.evidenceIds.length > 0 &&
+      claim.evidenceIds.every((id) => workspace.evidence.some((item) => item.id === id)),
+  ).length;
+  const integrity =
+    total === 0
+      ? t("no evidence yet")
+      : `${verified === total ? t("passed") : t("incomplete")} · ${verified}/${total} ${t("quotes verified on cited page")}`;
+  const engine = analysis?.result.engine;
+  const rows: { label: string; value: string }[] = [
+    {
+      label: t("Agent planner"),
+      value:
+        agentPlannerReady === null
+          ? t("checking…")
+          : agentPlannerReady
+            ? t("connected")
+            : t("not configured"),
+    },
+    {
+      label: t("Graph engine"),
+      value:
+        graphEngine === "connected"
+          ? t("connected")
+          : graphEngine === "unavailable"
+            ? t("unavailable")
+            : t("not queried yet"),
+    },
+    {
+      label: t("Evidence integrity"),
+      value: `${integrity}${workspace.claims.length ? ` · ${claimsWithEvidence}/${workspace.claims.length} ${t("claims carry evidence")}` : ""}`,
+    },
+    {
+      label: t("Findings source"),
+      value: analysis
+        ? analysis.source === "http"
+          ? t("live analysis")
+          : t("approved replay file")
+        : t("no analysis yet"),
+    },
+  ];
+  return (
+    <Panel className="mb-4" data-engine-status>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-medium">{t("Engine status")}</h3>
+        <Button onClick={onCheck}>
+          <Search size={14} />
+          {t("Check graph connection")}
+        </Button>
+      </div>
+      <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="flex items-center justify-between gap-3 rounded-md border border-line bg-bg px-3 py-2"
+          >
+            <dt className="text-muted">{row.label}</dt>
+            <dd className="text-right font-medium">{row.value}</dd>
+          </div>
+        ))}
+      </dl>
+      {engine && (
+        <p className="mt-3 text-xs text-muted">
+          {engine.name} {engine.version}
+          {engine.genericApplied !== undefined &&
+            ` · ${t("generic rules")}: ${engine.genericApplied ? t("active") : t("skipped for pinned replay")}`}
+          {engine.graphNodes !== undefined &&
+            ` · ${engine.graphNodes} ${t("nodes")} / ${engine.graphEdges ?? 0} ${t("edges")}`}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+/** Plain-language before/after view of a finding plus its audit trail. */
+function FindingDetails({
+  finding,
+  claims,
+  workspace,
+  result,
+  source,
+  locale,
+  onOpen,
+}: {
+  finding: AnalysisFinding;
+  claims: Claim[];
+  workspace: Workspace;
+  result: AnalysisResult;
+  source: string;
+  locale: Locale;
+  onOpen: (documentId: string, page: number) => void;
+}) {
+  const t = (text: string) => translate(locale, text);
+  const rule = ruleOfFinding(finding.id);
+  const ordered = [...claims].sort((left, right) => {
+    const a = `${left.eventDate ?? ""}|${left.reportingPeriod ?? ""}|${left.id}`;
+    const b = `${right.eventDate ?? ""}|${right.reportingPeriod ?? ""}|${right.id}`;
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+  const first = ordered[0];
+  const last = ordered[ordered.length - 1];
+  const numeric = (claim: Claim | undefined) =>
+    claim ? Number.parseFloat(claim.valueRaw.replaceAll(",", "")) : Number.NaN;
+  const sameMetric =
+    !!first &&
+    !!last &&
+    first.metricName === last.metricName &&
+    first.unit === last.unit &&
+    first.scope === last.scope;
+  const start = numeric(first);
+  const end = numeric(last);
+  const comparable = ordered.length > 1 && sameMetric && Number.isFinite(start) && Number.isFinite(end);
+  const delta = comparable ? end - start : null;
+  const pct = comparable && start !== 0 && delta !== null ? (delta / Math.abs(start)) * 100 : null;
+  const formatValue = (claim: Claim) => `${claim.valueRaw}${claim.unit ? ` ${claim.unit}` : ""}`;
+  const conclusion =
+    finding.alertDecision === "YES"
+      ? t("Contradiction — alert raised")
+      : finding.alertDecision === "NEEDS_REVIEW"
+        ? t("Uncertain — human review required")
+        : t("Status update — no alert");
+  const decisions = workspace.reviews
+    .filter((review) => finding.claimIds.includes(review.claimId))
+    .sort((left, right) => (left.reviewedAt < right.reviewedAt ? -1 : left.reviewedAt > right.reviewedAt ? 1 : 0));
+  const latest = decisions[decisions.length - 1];
+  const lastClaim = last;
+  const lastEvidence = lastClaim
+    ? workspace.evidence.find((item) => lastClaim.evidenceIds.includes(item.id))
+    : undefined;
+  const engine = result.engine;
+  const provider = source === "http" ? (engine?.name ?? "graph service") : t("approved replay file");
+
+  return (
+    <>
+      {ordered.length > 0 && (
+        <div className="mt-4 rounded-lg border border-line bg-surface-2 p-4" data-story>
+          <p className="text-xs font-medium uppercase tracking-wider text-muted">{t("Monitoring story")}</p>
+          {ordered.length > 1 && sameMetric && first && last ? (
+            <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-muted">{t("Before")}</dt>
+                <dd className="mt-0.5">
+                  {first.eventDate ?? first.reportingPeriod} · {formatValue(first)} · {first.id}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">{t("After")}</dt>
+                <dd className="mt-0.5">
+                  {last.eventDate ?? last.reportingPeriod} · {formatValue(last)} · {last.id}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">{t("Change")}</dt>
+                <dd className="mt-0.5">
+                  {delta !== null
+                    ? `${delta > 0 ? "+" : ""}${delta.toLocaleString("en-US", { maximumFractionDigits: 4 })}${last.unit ? ` ${last.unit}` : ""}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}`
+                    : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">{t("Conclusion")}</dt>
+                <dd className="mt-0.5">{conclusion}</dd>
+              </div>
+            </dl>
+          ) : (
+            <div className="mt-3 text-sm">
+              <p className="text-xs text-muted">{t("Claims in this finding")}</p>
+              <ul className="mt-1 flex flex-col gap-1">
+                {ordered.map((claim) => (
+                  <li key={claim.id} className="break-words">
+                    {claim.eventDate ?? claim.reportingPeriod ?? claim.id} · {formatValue(claim)} ·{" "}
+                    {claim.metricName || claim.id}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2">
+                <span className="text-xs text-muted">{t("Conclusion")}: </span>
+                {conclusion}
+              </p>
+            </div>
+          )}
+          {ordered.length > 0 && (
+            <ol className="mt-4 flex flex-wrap items-center gap-2 text-xs" aria-label={t("Timeline")}>
+              {ordered.map((claim, index) => (
+                <li key={claim.id} className="flex items-center gap-2">
+                  {index > 0 && <span aria-hidden className="h-px w-6 bg-line" />}
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg px-2.5 py-1">
+                    <span aria-hidden className="size-2 rounded-full bg-accent" />
+                    {claim.eventDate ?? claim.reportingPeriod ?? claim.id} · {claim.id}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            {lastClaim && lastEvidence && (
+              <Button onClick={() => onOpen(lastClaim.documentId, lastEvidence.page)}>
+                <BookOpen size={14} />
+                {t("Open cited page")}
+              </Button>
+            )}
+            <p className="text-muted">
+              {t("Handled by")}:{" "}
+              {latest
+                ? `${latest.decision} · ${latest.reviewedAt.slice(0, 10)} · ${latest.reason}`
+                : t("Pending human review")}
+            </p>
+          </div>
+        </div>
+      )}
+      <details className="mt-4 rounded-lg border border-line bg-bg p-4" data-audit>
+        <summary className="cursor-pointer text-sm font-medium">{t("Audit trail")}</summary>
+        <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
+          <div className="flex gap-2">
+            <dt className="text-muted">{t("Rule")}:</dt>
+            <dd>{rule || "—"} · {graphEdgeForRule(rule)}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-muted">{t("Request ID")}:</dt>
+            <dd className="break-all font-mono">{result.requestId}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-muted">{t("Provider")}:</dt>
+            <dd>{provider}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-muted">{t("Provider version")}:</dt>
+            <dd>{engine ? `${engine.name} ${engine.version}` : "—"}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="text-muted">{t("Graph size")}:</dt>
+            <dd>
+              {engine && engine.graphNodes !== undefined
+                ? `${engine.graphNodes} ${t("nodes")} / ${engine.graphEdges ?? 0} ${t("edges")}`
+                : "—"}
+            </dd>
+          </div>
+          {engine?.genericApplied !== undefined && (
+            <div className="flex gap-2">
+              <dt className="text-muted">{t("generic rules")}:</dt>
+              <dd>{engine.genericApplied ? t("active") : t("skipped for pinned replay")}</dd>
+            </div>
+          )}
+        </dl>
+        <div className="mt-4 flex flex-col gap-3">
+          {ordered.map((claim) => {
+            const doc = workspace.documents.find((entry) => entry.id === claim.documentId);
+            const claimEvidence = workspace.evidence.filter((item) => claim.evidenceIds.includes(item.id));
+            const claimDecisions = workspace.reviews.filter((review) => review.claimId === claim.id);
+            return (
+              <div key={claim.id} className="rounded-md border border-line bg-surface-2 p-3 text-xs">
+                <p className="font-medium">
+                  {claim.id} · {doc?.title ?? claim.documentId}
+                </p>
+                <dl className="mt-2 grid gap-1 sm:grid-cols-2">
+                  <div className="flex gap-2">
+                    <dt className="text-muted">{t("PDF SHA-256")}:</dt>
+                    <dd>
+                      {doc ? (
+                        <code title={doc.sha256} className="break-all font-mono text-[11px]">
+                          {shortHash(doc.sha256)}
+                        </code>
+                      ) : (
+                        "—"
+                      )}
+                    </dd>
+                  </div>
+                  <div className="flex gap-2">
+                    <dt className="text-muted">{t("Imported")}:</dt>
+                    <dd>{doc ? doc.importedAt.replace("T", " ").slice(0, 19) : "—"}</dd>
+                  </div>
+                  <div className="flex gap-2">
+                    <dt className="text-muted">{t("Extraction model")}:</dt>
+                    <dd>
+                      {claim.extractionMethod === "LLM"
+                        ? `${claim.extractionModel ?? "model not recorded"}${claim.extractionPromptVersion ? ` · ${t("Prompt version")} ${claim.extractionPromptVersion}` : ""}`
+                        : t("manual capture")}
+                    </dd>
+                  </div>
+                  <div className="flex gap-2">
+                    <dt className="text-muted">{t("Human decision history")}:</dt>
+                    <dd>
+                      {claimDecisions.length
+                        ? claimDecisions
+                            .map((review) => `${review.decision} · ${review.reviewedAt.slice(0, 10)} · ${review.reason}`)
+                            .join(" | ")
+                        : t("No human decision yet")}
+                    </dd>
+                  </div>
+                </dl>
+                {claimEvidence.map((item) => (
+                  <div key={item.id} className="mt-2 flex flex-wrap gap-2 border-t border-line pt-2">
+                    <span className="text-muted">
+                      {t("Evidence quote")} · {item.documentId} p.{item.page} · {t("Quote SHA-256")}:
+                    </span>
+                    <QuoteHash quote={item.quote} />
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </details>
+    </>
+  );
+}
+
 export function ProductDesk() {
   const [locale, setLocale] = useState<Locale>("en");
   const [guide, setGuide] = useState<"ask" | "steps" | null>(null);
@@ -198,7 +580,7 @@ export function ProductDesk() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [view, setView] = useState<View>("agent");
+  const [view, setView] = useState<View>("documents");
   const [bondId, setBondId] = useState("all");
   const [query, setQuery] = useState("");
   const [docId, setDocId] = useState<string | null>(null);
@@ -237,6 +619,7 @@ export function ProductDesk() {
   const [agentSteps, setAgentSteps] = useState<{ label: string; state: "done" | "active" | "waiting" | "error" }[]>([]);
   const [agentLastRun, setAgentLastRun] = useState("");
   const [agentPlannerReady, setAgentPlannerReady] = useState<boolean | null>(null);
+  const [graphEngine, setGraphEngine] = useState<"unknown" | "connected" | "unavailable">("unknown");
 
   useEffect(() => {
     try {
@@ -671,6 +1054,7 @@ export function ProductDesk() {
           if (result.requestId !== providerRequest.requestId)
             throw new Error(t("AnalysisResult.requestId does not match the current request."));
           setAnalysis({ result, source: provider.name });
+          setGraphEngine(provider.name === "http" ? "connected" : "unavailable");
           if (!keepAgentView) setView("findings");
           setNotice(
             `${t("Analysis loaded from")} ${t(provider.name === "http" ? "graph service" : "approved file")}.`,
@@ -691,6 +1075,20 @@ export function ProductDesk() {
       );
     });
     return completedResult ?? null;
+  }
+
+  async function checkGraphConnection() {
+    const base = import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787";
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3000);
+    try {
+      const response = await fetch(`${base.replace(/\/$/, "")}/health`, { signal: controller.signal });
+      setGraphEngine(response.ok ? "connected" : "unavailable");
+    } catch {
+      setGraphEngine("unavailable");
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
 
   async function runAgentCycle() {
@@ -1664,23 +2062,41 @@ export function ProductDesk() {
               {t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}
             </p>
             <div className="flex flex-wrap gap-2 lg:mt-4 lg:flex-col">
-              <Button
-                className="justify-start"
-                disabled={disabled || !workspace.documents.length}
-                onClick={() => {
-                  download(
-                    "sentinel-evidence-pack.json",
-                    JSON.stringify(workspace, null, 2),
-                    "application/json",
-                  );
-                  setNotice(
-                    t("Evidence pack exported with page text and review history. Original uploaded PDF bytes remain on this device."),
-                  );
-                }}
-              >
-                <ArrowDownToLine size={14} />
-                {t("Export records")}
-              </Button>
+              <div data-tour="source-choice" className="flex flex-col gap-2">
+                <Button className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
+                  <FilePlus2 size={14} />
+                  {t("Add my bond and source")}
+                </Button>
+                <Button
+                  className="justify-start"
+                  variant="primary"
+                  disabled={disabled}
+                  data-tour="load-dev"
+                  onClick={importDevPack}
+                >
+                  <Plus size={14} />
+                  {t("Load DEV sample (AAHK 2023)")}
+                </Button>
+              </div>
+              {workspace.documents.length > 0 && (
+                <Button
+                  className="justify-start"
+                  disabled={disabled}
+                  onClick={() => {
+                    download(
+                      "sentinel-evidence-pack.json",
+                      JSON.stringify(workspace, null, 2),
+                      "application/json",
+                    );
+                    setNotice(
+                      t("Evidence pack exported with page text and review history. Original uploaded PDF bytes remain on this device."),
+                    );
+                  }}
+                >
+                  <ArrowDownToLine size={14} />
+                  {t("Export records")}
+                </Button>
+              )}
               <label className="inline-flex min-h-11 cursor-pointer items-center justify-start gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40">
                 <ArrowDownToLine size={14} />
                 {t("Import records (.json)")}
@@ -1696,22 +2112,6 @@ export function ProductDesk() {
                   }}
                 />
               </label>
-               <div data-tour="source-choice" className="flex flex-col gap-2">
-                 <Button className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
-                   <FilePlus2 size={14} />
-                   {t("Add my bond and source")}
-                 </Button>
-                 <Button
-                   className="justify-start"
-                   variant="primary"
-                   disabled={disabled}
-                   data-tour="load-dev"
-                   onClick={importDevPack}
-                 >
-                   <Plus size={14} />
-                   {t("Load DEV sample (AAHK 2023)")}
-                 </Button>
-               </div>
               <Button
                 className="justify-start"
                 disabled={disabled || !workspace.documents.length}
@@ -1744,7 +2144,7 @@ export function ProductDesk() {
           {activeBond && (
             <Panel className="mb-5">
               <div className="flex flex-wrap items-center gap-3">
-              <Badge accent>{pretty(activeBond.identityStatus)}</Badge>
+              <Badge accent>{t(pretty(activeBond.identityStatus))}</Badge>
                 <span className="break-words text-sm">
                   {activeBond.isin || t("ISIN not recorded")}
                 </span>
@@ -2119,6 +2519,14 @@ export function ProductDesk() {
                     </Button>
                   </div>
                 </Panel>
+                <EngineStatusPanel
+                  locale={locale}
+                  agentPlannerReady={agentPlannerReady}
+                  graphEngine={graphEngine}
+                  analysis={analysis}
+                  workspace={workspace}
+                  onCheck={() => void checkGraphConnection()}
+                />
                 {!analysis ? (
                   <Empty text={t("No analysis results yet. Findings appear only when the graph returns results.")} />
                 ) : analysis.result.findings.length === 0 ? (
@@ -2136,6 +2544,9 @@ export function ProductDesk() {
                         <Panel key={finding.id}>
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="mr-auto text-lg font-medium">{finding.id}</h3>
+                            {ruleOfFinding(finding.id) && (
+                              <Badge accent>{ruleOfFinding(finding.id)}</Badge>
+                            )}
                             <Badge
                               tone={
                                 finding.status === "UNVERIFIED"
@@ -2157,9 +2568,18 @@ export function ProductDesk() {
                               {finding.alertDecision}
                             </Badge>
                           </div>
-                          <p className="mt-2 text-xs text-muted">{t("Source:")} {" "}{analysis.source}</p>
+                          <p className="mt-2 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")}</p>
                            <p className="mt-4 text-sm leading-relaxed">{translateFinding(locale, finding.reason)}</p>
                            <p className="mt-2 text-sm text-muted">{t("Next action:")} {" "}{translateFinding(locale, finding.nextAction)}</p>
+                          <FindingDetails
+                            finding={finding}
+                            claims={relatedClaims}
+                            workspace={workspace}
+                            result={analysis.result}
+                            source={analysis.source}
+                            locale={locale}
+                            onOpen={openDocument}
+                          />
                           <div className="mt-4 flex flex-wrap gap-2" aria-label={t("Claims in finding")}>
                             {relatedClaims.map((claim) => {
                               const source = workspace.evidence.find((item) => claim.evidenceIds.includes(item.id));

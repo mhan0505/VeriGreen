@@ -75,5 +75,42 @@ export function validateAnalysisResult(value: unknown, workspace: Workspace): An
     };
   });
 
-  return { contractVersion: "sentinel-analysis-v1", requestId, findings };
+  const engine = engineOf(result.engine);
+  return {
+    contractVersion: "sentinel-analysis-v1",
+    requestId,
+    findings,
+    ...(engine ? { engine } : {}),
+  };
+}
+
+function stringList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) return undefined;
+  return value as string[];
+}
+
+/**
+ * Provenance is optional and display-only: a provider that omits it still
+ * validates, and malformed provenance is dropped rather than rejecting the
+ * findings the user needs to review.
+ */
+function engineOf(value: unknown): AnalysisResult["engine"] | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  if (!nonemptyString(raw.name) || !nonemptyString(raw.version)) return undefined;
+  const engine: NonNullable<AnalysisResult["engine"]> = {
+    name: raw.name,
+    version: raw.version,
+  };
+  if (nonemptyString(raw.graphSchema)) engine.graphSchema = raw.graphSchema;
+  const domainRules = stringList(raw.domainRules);
+  if (domainRules) engine.domainRules = domainRules;
+  const genericRules = stringList(raw.genericRules);
+  if (genericRules) engine.genericRules = genericRules;
+  if (typeof raw.genericApplied === "boolean") engine.genericApplied = raw.genericApplied;
+  if (typeof raw.graphNodes === "number" && Number.isInteger(raw.graphNodes) && raw.graphNodes >= 0)
+    engine.graphNodes = raw.graphNodes;
+  if (typeof raw.graphEdges === "number" && Number.isInteger(raw.graphEdges) && raw.graphEdges >= 0)
+    engine.graphEdges = raw.graphEdges;
+  return engine;
 }

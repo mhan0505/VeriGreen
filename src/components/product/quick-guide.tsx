@@ -203,7 +203,18 @@ export function QuickGuide({
         setActed(true);
       }
       const eventName = current.action === "change" ? "change" : "click";
-      const markActed = () => setActed(true);
+      const markActed = () => {
+        if (
+          current.target === "agent-objective" &&
+          (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+        ) {
+          // A cleared objective is not a completed step, even though the
+          // field already held the default text when this step opened.
+          setActed(Boolean(target.value.trim()));
+          return;
+        }
+        setActed(true);
+      };
       target.addEventListener(eventName, markActed);
       if (current.action === "change") target.addEventListener("input", markActed);
       cleanupAction = () => {

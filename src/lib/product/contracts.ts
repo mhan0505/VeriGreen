@@ -175,10 +175,24 @@ export interface AnalysisFinding {
   nextAction: string;
 }
 
+/** Optional provenance metadata returned by a live graph engine. */
+export interface AnalysisEngine {
+  name: string;
+  version: string;
+  graphSchema?: string;
+  domainRules?: string[];
+  genericRules?: string[];
+  genericApplied?: boolean;
+  graphNodes?: number;
+  graphEdges?: number;
+}
+
 export interface AnalysisResult {
   contractVersion: AnalysisRequest["contractVersion"];
   requestId: string;
   findings: AnalysisFinding[];
+  /** Absent when a provider did not report engine provenance. */
+  engine?: AnalysisEngine;
 }
 
 export interface AnalysisProvider {

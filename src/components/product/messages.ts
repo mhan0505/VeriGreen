@@ -325,6 +325,7 @@ Partial|Một phần|部分完成
 Failed|Thất bại|失敗
 Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
 Analysis loaded from|Đã tải kết quả phân tích từ|已載入分析結果，來源：
+Analysis loaded from graph service.|Đã tải kết quả phân tích từ dịch vụ đồ thị.|已載入分析結果，來源：圖譜服務。
 Imported|Đã nhập|已匯入
 review decisions.|quyết định rà soát.|項覆核決定。
 documents have metadata only and need the original PDF to verify.|tài liệu chỉ có metadata, cần PDF gốc để đối chiếu.|份文件只有中繼資料，須原始 PDF 核對。
@@ -403,7 +404,62 @@ Risk classification and human follow-up are waiting.|Đang chờ phân loại r�
 Graph analysis is unavailable. Keep the source checks; no finding was created.|Phân tích đồ thị hiện không khả dụng. Giữ kết quả kiểm tra nguồn; không tạo phát hiện.|圖譜分析目前不可用。保留來源核對結果；未有建立發現。
 Connect a graph provider or use a matching approved replay, then review any returned items.|Kết nối provider đồ thị hoặc dùng replay đã duyệt khớp workspace, sau đó rà soát kết quả trả về.|連接圖譜服務，或使用與工作區相符的已核准重播，再覆核傳回項目。
 Graph comparison returned|So sánh đồ thị trả về|圖譜比較傳回
-Findings are classified and source-linked. Human review remains the next decision.|Các phát hiện đã được phân loại và gắn nguồn. Bước quyết định tiếp theo thuộc về người rà soát.|發現已分類並連結來源。下一步仍由人員作出覆核決定。`;
+Findings are classified and source-linked. Human review remains the next decision.|Các phát hiện đã được phân loại và gắn nguồn. Bước quyết định tiếp theo thuộc về người rà soát.|發現已分類並連結來源。下一步仍由人員作出覆核決定。
+Engine status|Trạng thái engine|引擎狀態
+Check graph connection|Kiểm tra kết nối đồ thị|檢查圖譜連接
+Agent planner|Bộ lập kế hoạch agent|智能體規劃器
+checking…|đang kiểm tra…|檢查中…
+connected|đã kết nối|已連接
+not configured|chưa cấu hình|未設定
+Graph engine|Engine đồ thị|圖譜引擎
+unavailable|không khả dụng|不可用
+not queried yet|chưa kiểm tra|尚未查詢
+Evidence integrity|Toàn vẹn bằng chứng|證據完整性
+no evidence yet|chưa có bằng chứng|尚無證據
+passed|đạt|通過
+incomplete|chưa đạt|未通過
+quotes verified on cited page|trích dẫn khớp trang được dẫn|引文已在引用頁面核實
+claims carry evidence|phát biểu có bằng chứng|項陳述附有證據
+Findings source|Nguồn phát hiện|發現來源
+live analysis|phân tích trực tiếp|即時分析
+approved replay file|tệp phát lại đã duyệt|已核准重播檔案
+no analysis yet|chưa phân tích|尚未分析
+generic rules|luật tổng quát|通用規則
+active|đang bật|已啟用
+skipped for pinned replay|bỏ qua cho bản phát lại cố định|固定重播時略過
+nodes|nút|節點
+edges|cạnh|邊
+Monitoring story|Câu chuyện giám sát|監察脈絡
+Before|Trước|之前
+After|Sau|之後
+Change|Thay đổi|變化
+Conclusion|Kết luận|結論
+Contradiction — alert raised|Mâu thuẫn — đã phát cảnh báo|矛盾——已發出警示
+Uncertain — human review required|Chưa chắc chắn — cần người rà soát|未確定——需要人工覆核
+Status update — no alert|Cập nhật trạng thái — không cảnh báo|狀況更新——不發出警示
+Open cited page|Mở trang được dẫn|開啟引用頁面
+Handled by|Người xử lý|處理人
+Pending human review|Chờ người rà soát|等待人工覆核
+Audit trail|Dấu vết kiểm toán|審計軌跡
+Rule|Luật|規則
+Request ID|Mã yêu cầu|請求編號
+Provider|Nhà cung cấp|供應方
+Provider version|Phiên bản nhà cung cấp|供應方版本
+Graph size|Kích thước đồ thị|圖譜規模
+PDF SHA-256|SHA-256 của PDF|PDF 的 SHA-256
+Imported|Đã nhập|已匯入
+Extraction model|Mô hình trích xuất|擷取模型
+manual capture|ghi nhận thủ công|手動擷取
+Prompt version|Phiên bản chỉ dẫn|提示詞版本
+Human decision history|Lịch sử quyết định của người rà soát|人工決定紀錄
+No human decision yet|Chưa có quyết định của người rà soát|尚無人工決定
+Evidence quote|Trích dẫn bằng chứng|證據引文
+Quote SHA-256|SHA-256 của trích dẫn|引文的 SHA-256
+Timeline|Dòng thời gian|時間線
+Claims in this finding|Các phát biểu trong phát hiện này|此發現中的陳述
+Findings source:|Nguồn phát hiện:|發現來源：
+live graph service|dịch vụ đồ thị trực tiếp|即時圖譜服務
+model not recorded|chưa ghi nhận mô hình|未記錄模型`;
 
 const messages = new Map(rows.split("\n").map((row) => {
   const [en, vi, zh] = row.split("|");
@@ -497,7 +553,103 @@ export function translateLabel(locale: Locale, text: string) {
   return locale === "en" ? text : labels.get(text.toLowerCase())?.[locale] ?? translate(locale, text);
 }
 
+// Generic rules G1-G6 (07_Analysis_Service/generic_rules.py) quote variable
+// metadata (metric names, IDs, dates, values) inside fixed Vietnamese
+// sentences. Match the fixed skeleton and localise it, leaving quoted
+// metadata untouched. Slots {1}..{7} are positional capture groups.
+type DynamicTemplate = { pattern: RegExp; en: string; vi: string; zh: string };
+
+const dynamicFindingTemplates: DynamicTemplate[] = [
+  {
+    pattern: /^Đơn vị đo của metric "(.+?)" \(bond (.+?)\) đổi từ "(.+?)" sang "(.+?)" giữa (\S+) và (\S+)\. Cần rà soát trước khi so sánh số liệu\.$/,
+    en: 'The unit of metric "{1}" (bond {2}) changed from "{3}" to "{4}" between {5} and {6}. Review before comparing figures.',
+    vi: 'Đơn vị đo của metric "{1}" (bond {2}) đổi từ "{3}" sang "{4}" giữa {5} và {6}. Cần rà soát trước khi so sánh số liệu.',
+    zh: '指標「{1}」（債券 {2}）的計量單位由「{3}」改為「{4}」（{5} 至 {6}）。比較數字前須先覆核。',
+  },
+  {
+    pattern: /^Metric "(.+?)" của bond (.+?) xuất hiện ở nhiều phạm vi: (.+?)\. So sánh theo thời gian có thể nối sai phạm vi\.$/,
+    en: 'Metric "{1}" for bond {2} appears under several scopes: {3}. A time comparison could chain the wrong scope.',
+    vi: 'Metric "{1}" của bond {2} xuất hiện ở nhiều phạm vi: {3}. So sánh theo thời gian có thể nối sai phạm vi.',
+    zh: '指標「{1}」（債券 {2}）出現在多個範圍：{3}。按時間比較可能錯誤連接範圍。',
+  },
+  {
+    pattern: /^Cơ sở số liệu của metric "(.+?)" \(bond (.+?)\) đổi từ (\S+) sang (\S+) giữa (\S+) và (\S+)\. Số ước tính và số thực đo không so sánh trực tiếp\.$/,
+    en: 'The basis of metric "{1}" (bond {2}) changed from {3} to {4} between {5} and {6}. Estimates and reported actuals are not directly comparable.',
+    vi: 'Cơ sở số liệu của metric "{1}" (bond {2}) đổi từ {3} sang {4} giữa {5} và {6}. Số ước tính và số thực đo không so sánh trực tiếp.',
+    zh: '指標「{1}」（債券 {2}）的數據基礎由 {3} 改為 {4}（{5} 至 {6}）。估算數字與實測數字不可直接比較。',
+  },
+  {
+    pattern: /^Các claim sau của bond (.+?) chưa có bản ghi bằng chứng: (.+?)\.$/,
+    en: 'The following claims of bond {1} have no evidence record yet: {2}.',
+    vi: 'Các claim sau của bond {1} chưa có bản ghi bằng chứng: {2}.',
+    zh: '債券 {1} 的以下陳述尚未有證據紀錄：{2}。',
+  },
+  {
+    pattern: /^Tài liệu nguồn của các claim (.+?) \(bond (.+?)\) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử\.$/,
+    en: 'The source documents of claims {1} (bond {2}) have no publication date, so they are excluded from historical replay.',
+    vi: 'Tài liệu nguồn của các claim {1} (bond {2}) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử.',
+    zh: '陳述 {1}（債券 {2}）的來源文件未確定發布日期，因此不納入歷史重播。',
+  },
+  {
+    pattern: /^Hai claim cùng kỳ (\S+) của metric "(.+?)" \(bond (.+?)\) ghi giá trị khác nhau: (.+?) \(tại (\S+)\) và (.+?) \(tại (\S+)\)\.$/,
+    en: 'Two claims for the same period {1} of metric "{2}" (bond {3}) report different values: {4} (at {5}) and {6} (at {7}).',
+    vi: 'Hai claim cùng kỳ {1} của metric "{2}" (bond {3}) ghi giá trị khác nhau: {4} (tại {5}) và {6} (tại {7}).',
+    zh: '同一期間 {1} 的指標「{2}」（債券 {3}）有兩項陳述記載不同數值：{4}（{5}）及 {6}（{7}）。',
+  },
+];
+
+const dynamicNextTemplates: DynamicTemplate[] = [
+  {
+    pattern: /^Chuẩn hoá đơn vị hoặc ghi nhận chuyển đổi trước khi so sánh\.$/,
+    en: "Normalise units or record the conversion before comparing.",
+    vi: "Chuẩn hoá đơn vị hoặc ghi nhận chuyển đổi trước khi so sánh.",
+    zh: "比較前先統一計量單位或記錄換算。",
+  },
+  {
+    pattern: /^Xác nhận phạm vi đúng của từng claim rồi mới nối chuỗi thời gian\.$/,
+    en: "Confirm the correct scope of each claim before linking the time chain.",
+    vi: "Xác nhận phạm vi đúng của từng claim rồi mới nối chuỗi thời gian.",
+    zh: "先確認每項陳述的正確範圍，再連接時序鏈。",
+  },
+  {
+    pattern: /^So sánh riêng số ước tính và số thực đo; không trộn basis\.$/,
+    en: "Compare estimates and reported actuals separately; do not mix bases.",
+    vi: "So sánh riêng số ước tính và số thực đo; không trộn basis.",
+    zh: "分別比較估算數字與實測數字；不要混合數據基礎。",
+  },
+  {
+    pattern: /^Bổ sung evidence trích trang PDF cho từng claim rồi chạy lại phân tích\.$/,
+    en: "Add a page-level PDF evidence quote for each claim, then run the analysis again.",
+    vi: "Bổ sung evidence trích trang PDF cho từng claim rồi chạy lại phân tích.",
+    zh: "為每項陳述補充 PDF 頁面證據引文，然後重新執行分析。",
+  },
+  {
+    pattern: /^Xác minh ngày công bố từ nguồn gốc rồi cập nhật tài liệu\.$/,
+    en: "Verify the publication date from the original source and update the document.",
+    vi: "Xác minh ngày công bố từ nguồn gốc rồi cập nhật tài liệu.",
+    zh: "從原始來源核實發布日期，然後更新文件。",
+  },
+  {
+    pattern: /^Rà báo cáo gốc để xác định giá trị đúng; giữ NEEDS_REVIEW đến khi xử lý\.$/,
+    en: "Check the original report to confirm the correct value; keep NEEDS_REVIEW until resolved.",
+    vi: "Rà báo cáo gốc để xác định giá trị đúng; giữ NEEDS_REVIEW đến khi xử lý.",
+    zh: "核對原始報告以確定正確數值；處理前維持 NEEDS_REVIEW。",
+  },
+];
+
+function translateDynamic(locale: Locale, text: string): string | null {
+  for (const template of [...dynamicFindingTemplates, ...dynamicNextTemplates]) {
+    const match = template.pattern.exec(text);
+    if (!match) continue;
+    let output = template[locale];
+    for (let index = 1; index < match.length; index += 1)
+      output = output.replaceAll(`{${index}}`, match[index]);
+    return output;
+  }
+  return null;
+}
+
 export function translateFinding(locale: Locale, text: string) {
-  if (locale === "en") return findingEnglish.get(text) ?? text;
-  return findingMessages.get(text)?.[locale] ?? text;
+  if (locale === "en") return findingEnglish.get(text) ?? translateDynamic(locale, text) ?? text;
+  return findingMessages.get(text)?.[locale] ?? translateDynamic(locale, text) ?? text;
 }
