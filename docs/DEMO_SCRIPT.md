@@ -48,7 +48,7 @@ and the provenance line `verigreen-graph 1.1.0 · generic rules: active · 11 no
 ## 1:13–1:55 — Three live findings: G6, G5, G1
 
 - **G6 — `CONTRADICTED` / `YES` · same period, two precisions.** p.2 says `HKD29.1 billion`, p.3 says `HKD 29,075,744,705` for 2024. This is a rounding/precision mismatch **flagged for human review, not a misstatement call**.
-  - **Audit trail**: rule G6, graph edge, request ID, provider `verigreen-graph 1.1.0`, 11 nodes / 20 edges, PDF SHA-256, quote SHA-256, import time, human decision history.
+  - **Audit trail**: rule G6, graph edge, request ID, provider `verigreen-graph 1.2.0`, 11 nodes / 20 edges, PDF SHA-256, quote SHA-256, import time, human decision history.
   - **Open cited page**: the p.3 quote opens PDF page 3 and highlights `29,075,744,705`.
 - **G5 — `SUPPORTED` / `NO` · unknown publication date.** The source report has no verified publication date, so its claims are excluded from historical replay. The p.10 quote opens PDF page 10 and highlights `881,474,236` inside the issuer’s own sentence.
 - **G1 — `UNVERIFIED` / `NEEDS_REVIEW` · unit change.** The same 2024 metric is reported in `HKD billion` and in `HKD`; the graph flags the unit change before comparing values.

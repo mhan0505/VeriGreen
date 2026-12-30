@@ -77,7 +77,7 @@ test("optional engine provenance is kept when well-formed and dropped when malfo
         version: "1.1.0",
         graphSchema: "sentinel-graph-v1",
         domainRules: ["R1", "R2", "R3", "R4"],
-        genericRules: ["G1", "G2", "G3", "G4", "G5", "G6"],
+        genericRules: ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"],
         genericApplied: true,
         graphNodes: 42,
         graphEdges: 40,

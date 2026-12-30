@@ -196,6 +196,8 @@ function graphEdgeForRule(rule: string): string {
   if (["R1", "R2", "R3", "G1", "G3"].includes(rule)) return "SAME_METRIC_NEXT";
   if (rule === "G2") return "same metric · multiple scopes";
   if (rule === "G6") return "same metric · same period";
+  if (rule === "G7") return "EVIDENCE_FOR → page text";
+  if (rule === "G8") return "COMMITMENT vs REPORTED_ACTUAL";
   if (rule === "G5") return "PUBLISHES → Document";
   if (rule === "G4") return "missing EVIDENCE_FOR";
   if (rule === "R4") return "PROCEEDS_ALLOCATION (by date)";

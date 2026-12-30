@@ -553,7 +553,7 @@ export function translateLabel(locale: Locale, text: string) {
   return locale === "en" ? text : labels.get(text.toLowerCase())?.[locale] ?? translate(locale, text);
 }
 
-// Generic rules G1-G6 (07_Analysis_Service/generic_rules.py) quote variable
+// Generic rules G1-G8 (07_Analysis_Service/generic_rules.py) quote variable
 // metadata (metric names, IDs, dates, values) inside fixed Vietnamese
 // sentences. Match the fixed skeleton and localise it, leaving quoted
 // metadata untouched. Slots {1}..{7} are positional capture groups.
@@ -596,6 +596,18 @@ const dynamicFindingTemplates: DynamicTemplate[] = [
     vi: 'Hai claim cùng kỳ {1} của metric "{2}" (bond {3}) ghi giá trị khác nhau: {4} (tại {5}) và {6} (tại {7}).',
     zh: '同一期間 {1} 的指標「{2}」（債券 {3}）有兩項陳述記載不同數值：{4}（{5}）及 {6}（{7}）。',
   },
+  {
+    pattern: /^Trích dẫn bằng chứng của các cặp claim ← evidence sau \(bond (.+?)\) không tìm thấy trong văn bản của trang đã trích: (.+?)\. Trích dẫn có thể bị lỗi trích xuất hoặc đã bị thay đổi sau khi chụp\.$/,
+    en: 'The evidence quotes of the following claim ← evidence pairs (bond {1}) were not found in the cited page text: {2}. The quote may be an extraction error or was changed after capture.',
+    vi: 'Trích dẫn bằng chứng của các cặp claim ← evidence sau (bond {1}) không tìm thấy trong văn bản của trang đã trích: {2}. Trích dẫn có thể bị lỗi trích xuất hoặc đã bị thay đổi sau khi chụp.',
+    zh: '債券 {1} 的以下「陳述 ← 證據」配對，其引文未見於所引頁面的文字：{2}。引文可能為擷取錯誤，或在擷取後曾被更改。',
+  },
+  {
+    pattern: /^Cam kết "(.+?)" \(bond (.+?), kỳ (.+?)\) là (.+?) nhưng số báo cáo thực tế cùng kỳ chỉ là (.+?)\. Khoảng cách cam kết – thực tế cần người thẩm định\.$/,
+    en: 'The commitment "{1}" (bond {2}, period {3}) is {4} but the reported actual for the same period is only {5}. The commitment-vs-actual gap needs human review.',
+    vi: 'Cam kết "{1}" (bond {2}, kỳ {3}) là {4} nhưng số báo cáo thực tế cùng kỳ chỉ là {5}. Khoảng cách cam kết – thực tế cần người thẩm định.',
+    zh: '「{1}」的承諾（債券 {2}，期間 {3}）為 {4}，但同期實際申報數字僅為 {5}。承諾與實際的差距須由人員審核。',
+  },
 ];
 
 const dynamicNextTemplates: DynamicTemplate[] = [
@@ -634,6 +646,18 @@ const dynamicNextTemplates: DynamicTemplate[] = [
     en: "Check the original report to confirm the correct value; keep NEEDS_REVIEW until resolved.",
     vi: "Rà báo cáo gốc để xác định giá trị đúng; giữ NEEDS_REVIEW đến khi xử lý.",
     zh: "核對原始報告以確定正確數值；處理前維持 NEEDS_REVIEW。",
+  },
+  {
+    pattern: /^Mở lại PDF tại trang đã trích, chụp lại đúng đoạn văn gốc rồi chạy lại phân tích\.$/,
+    en: "Reopen the PDF at the cited page, re-capture the exact original passage, then run the analysis again.",
+    vi: "Mở lại PDF tại trang đã trích, chụp lại đúng đoạn văn gốc rồi chạy lại phân tích.",
+    zh: "重新開啟 PDF 至所引頁面，重新擷取原文段落，然後再次執行分析。",
+  },
+  {
+    pattern: /^Soát cam kết trong framework và số thực tế trong báo cáo; ghi nhận lý do chênh lệch hoặc nâng mức cảnh báo\.$/,
+    en: "Check the framework commitment against the reported actual; record why they differ or escalate the alert.",
+    vi: "Soát cam kết trong framework và số thực tế trong báo cáo; ghi nhận lý do chênh lệch hoặc nâng mức cảnh báo.",
+    zh: "核對框架承諾與申報實際數字；記錄差異原因或提升警報層級。",
   },
 ];
 
