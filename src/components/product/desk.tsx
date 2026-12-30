@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
+import { PassageHelper } from "./passage-helper";
+import { pdfReaderHref } from "@/lib/product/links";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
@@ -398,7 +400,13 @@ function FindingDetails({
   return (
     <>
       {ordered.length > 0 && (
-        <div className="mt-4 rounded-lg border border-line bg-surface-2 p-4" data-story>
+        <div
+          className="mt-4 rounded-lg border border-line bg-surface-2 p-4"
+          data-story
+          data-explainable
+          data-explain-kind="finding"
+          data-explain-title={rule || finding.id}
+        >
           <p className="text-xs font-medium uppercase tracking-wider text-muted">{t("Monitoring story")}</p>
           {ordered.length > 1 && sameMetric && first && last ? (
             <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -2020,6 +2028,7 @@ export function ProductDesk() {
           onStepChange={changeGuideStep}
         />
       )}
+      {guide !== "steps" && <PassageHelper locale={locale} />}
 
       <div className="product-layout mx-auto max-w-screen-2xl">
         <aside className="product-sidebar border-b border-line p-5 lg:border-b-0 lg:border-r lg:p-6">
@@ -2226,7 +2235,7 @@ export function ProductDesk() {
                   {pdfUrl && (
                     <a
                       className="source-link"
-                      href={`${pdfUrl}#page=${pageNumber}`}
+                      href={pdfReaderHref(pdfUrl, pageNumber)}
                       target="_blank"
                       rel="noreferrer"
                     >
@@ -2347,6 +2356,20 @@ export function ProductDesk() {
                     >
                       <ArrowRight size={15} />
                     </Button>
+                    {pdfUrl && (
+                      <a
+                        className="source-link rounded-lg border border-accent bg-surface-2 px-3 text-sm font-medium no-underline hover:bg-surface"
+                        href={pdfReaderHref(pdfUrl, pageNumber)}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-tour="first-evidence-reader"
+                      >
+                        <FileText size={14} />
+                        {t("Open PDF reader")}
+                        <span className="text-xs text-muted">p.{pageNumber}</span>
+                        <ExternalLink size={13} />
+                      </a>
+                    )}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -2384,6 +2407,10 @@ export function ProductDesk() {
                 </p>
                 <div
                   className="document-page whitespace-pre-wrap break-words text-sm leading-relaxed"
+                  data-explainable
+                  data-explain-kind="passage"
+                  data-explain-title={currentDoc.title}
+                  data-explain-page={pageNumber}
                   onMouseUp={() => {
                     const selected = window.getSelection();
                     if (
@@ -3544,7 +3571,14 @@ function ClaimCard({
             {claim.extractionPromptVersion ?? t("prompt unknown")}
           </p>
         )}
-      <h3 className="mt-3 text-lg">{claim.text}</h3>
+      <h3
+        className="mt-3 text-lg"
+        data-explainable
+        data-explain-kind="claim"
+        data-explain-title={claim.documentId}
+      >
+        {claim.text}
+      </h3>
       <p className="mt-2 text-xs text-muted">
         {claim.scopeDescription} · {pretty(claim.eventType)} ·{" "}
         {claim.reportingPeriod || t("Period not recorded")}
@@ -3575,7 +3609,13 @@ function ClaimCard({
         const doc = workspace.documents.find((row) => row.id === evidence.documentId)!;
         return (
           <div key={ref} className="mt-4 border-l-2 border-accent pl-4">
-            <blockquote className="whitespace-pre-wrap break-words text-sm text-muted">
+            <blockquote
+              className="whitespace-pre-wrap break-words text-sm text-muted"
+              data-explainable
+              data-explain-kind="quote"
+              data-explain-title={doc.title}
+              data-explain-page={evidence.page}
+            >
               {evidence.quote}
             </blockquote>
             <Button

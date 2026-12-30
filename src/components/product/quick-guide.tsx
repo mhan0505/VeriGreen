@@ -5,6 +5,8 @@ import type { Locale } from "./messages";
 
 type TourStep = {
   target: string;
+  /** Targets to highlight if the primary control unmounts (e.g. a click opens a new view). */
+  fallbackTargets?: string[];
   title: string;
   body: string;
   action: "click" | "change";
@@ -44,7 +46,7 @@ const guide: Record<Locale, TourCopy> = {
       { target: "agent-objective", title: "Set the monitoring objective", body: "State which changes matter to this review. The objective and workspace counts are sent to the configured planning model.", action: "change" },
       { target: "run-agent-cycle", title: "Run an agent cycle", body: "The model chooses from the available tools. VeriGreen validates graph results and leaves review decisions to a person.", action: "click" },
       { target: "findings-tab", title: "Inspect graph findings", body: "Open findings to inspect classifications and source-linked evidence before deciding what to do.", action: "click" },
-      { target: "first-evidence", title: "Inspect a source record", body: "Open one evidence record to see the original wording and page. Missing information alone does not establish greenwashing.", action: "click" },
+      { target: "first-evidence", fallbackTargets: ["first-evidence-reader"], title: "Inspect a source record", body: "Open one evidence record to see the original wording, then use the highlighted PDF reader link to compare the original page layout. Missing information alone does not establish greenwashing.", action: "click" },
     ],
   },
   vi: {
@@ -65,7 +67,7 @@ const guide: Record<Locale, TourCopy> = {
       { target: "agent-objective", title: "Đặt mục tiêu giám sát", body: "Nêu loại thay đổi cần chú ý. Mục tiêu và số lượng hồ sơ được gửi tới mô hình lập kế hoạch đã cấu hình.", action: "change" },
       { target: "run-agent-cycle", title: "Chạy một lượt agent", body: "Mô hình chọn các công cụ có sẵn. VeriGreen kiểm tra kết quả đồ thị và để con người quyết định review.", action: "click" },
       { target: "findings-tab", title: "Rà soát phát hiện đồ thị", body: "Mở phát hiện để kiểm tra phân loại và bằng chứng gắn nguồn trước khi quyết định bước tiếp theo.", action: "click" },
-      { target: "first-evidence", title: "Kiểm tra một bản ghi nguồn", body: "Mở một bản ghi để xem nguyên văn và trang PDF. Thiếu thông tin không đủ để kết luận tẩy xanh.", action: "click" },
+      { target: "first-evidence", fallbackTargets: ["first-evidence-reader"], title: "Kiểm tra một bản ghi nguồn", body: "Mở một bản ghi để xem nguyên văn, rồi dùng liên kết đọc PDF được viền sáng để đối chiếu bố cục trang gốc. Thiếu thông tin không đủ để kết luận tẩy xanh.", action: "click" },
     ],
   },
   zh: {
@@ -86,7 +88,7 @@ const guide: Record<Locale, TourCopy> = {
       { target: "agent-objective", title: "設定監察目標", body: "說明本次需要留意的變化。目標及工作區數量會傳送至已設定的規劃模型。", action: "change" },
       { target: "run-agent-cycle", title: "執行智能體週期", body: "模型會從可用工具中選擇。VeriGreen 會驗證圖譜結果，覆核決定仍由人員作出。", action: "click" },
       { target: "findings-tab", title: "檢視圖譜發現", body: "開啟發現，查看分類及連結來源的證據，再決定如何跟進。", action: "click" },
-      { target: "first-evidence", title: "核對來源記錄", body: "開啟一項證據記錄查看原文和 PDF 頁碼。單憑缺少資料不足以判定漂綠。", action: "click" },
+      { target: "first-evidence", fallbackTargets: ["first-evidence-reader"], title: "核對來源記錄", body: "開啟一項證據記錄查看原文，再用已標示的 PDF 閱讀器連結核對原始頁面版面。單憑缺少資料不足以判定漂綠。", action: "click" },
     ],
   },
 };
@@ -114,6 +116,7 @@ export function QuickGuide({
   const [step, setStep] = useState(0);
   const [acted, setActed] = useState(false);
   const [targetReady, setTargetReady] = useState(false);
+  const [anchorTarget, setAnchorTarget] = useState<string | null>(null);
   const [position, setPosition] = useState<Position>({
     top: 110,
     left: 20,
@@ -129,6 +132,7 @@ export function QuickGuide({
     setStep(next);
     setActed(false);
     setTargetReady(false);
+    setAnchorTarget(null);
     onStepChange?.(next);
   }
 
@@ -138,12 +142,14 @@ export function QuickGuide({
     let retryTimer: number | undefined;
     let retryCount = 0;
     let target: HTMLElement | null = null;
+    let anchorName = "";
     let cleanupAction = () => {};
     let previousOutline = "";
     let previousOffset = "";
+    const candidateNames = [current.target, ...(current.fallbackTargets ?? [])];
 
     const update = () => {
-      if (!target || cancelled) return;
+      if (!target || cancelled || !target.isConnected) return;
       const rect = target.getBoundingClientRect();
       const tooltip = tooltipRef.current?.getBoundingClientRect();
       if (!rect.width || !rect.height || !tooltip) return;
@@ -178,15 +184,29 @@ export function QuickGuide({
       });
     };
 
-    const findTarget = () => {
-      if (cancelled) return;
-      target = document.querySelector<HTMLElement>(`[data-tour="${current.target}"]`);
-      if (!target && retryCount < 40) {
-        retryCount += 1;
-        retryTimer = window.setTimeout(findTarget, 50);
-        return;
+    const releaseTarget = () => {
+      cleanupAction();
+      cleanupAction = () => {};
+      if (target) {
+        target.style.outline = previousOutline;
+        target.style.outlineOffset = previousOffset;
       }
-      if (!target) return;
+      target = null;
+    };
+
+    const findCandidate = (): { element: HTMLElement; name: string } | null => {
+      for (const name of candidateNames) {
+        const element = document.querySelector<HTMLElement>(`[data-tour="${name}"]`);
+        if (element) return { element, name };
+      }
+      return null;
+    };
+
+    const attach = (found: { element: HTMLElement; name: string }) => {
+      releaseTarget();
+      target = found.element;
+      anchorName = found.name;
+      setAnchorTarget(anchorName);
       target.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
       previousOutline = target.style.outline;
       previousOffset = target.style.outlineOffset;
@@ -194,18 +214,18 @@ export function QuickGuide({
       target.style.outlineOffset = "4px";
       setTargetReady(true);
       if (
-        (current.target === "asof-date" && target instanceof HTMLInputElement && target.value) ||
-        (current.target === "agent-objective" &&
+        (anchorName === "asof-date" && target instanceof HTMLInputElement && target.value) ||
+        (anchorName === "agent-objective" &&
           (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
           target.value.trim()) ||
-        (current.target === "findings-tab" && target.getAttribute("aria-selected") === "true")
+        (anchorName === "findings-tab" && target.getAttribute("aria-selected") === "true")
       ) {
         setActed(true);
       }
       const eventName = current.action === "change" ? "change" : "click";
       const markActed = () => {
         if (
-          current.target === "agent-objective" &&
+          anchorName === "agent-objective" &&
           (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
         ) {
           // A cleared objective is not a completed step, even though the
@@ -225,22 +245,44 @@ export function QuickGuide({
       window.setTimeout(update, 180);
     };
 
+    const findTarget = () => {
+      if (cancelled) return;
+      const found = findCandidate();
+      if (!found && retryCount < 40) {
+        retryCount += 1;
+        retryTimer = window.setTimeout(findTarget, 50);
+        return;
+      }
+      if (!found) return;
+      attach(found);
+    };
+
+    // Some steps replace the view when their control is used (step 6 opens the
+    // reader and unmounts the evidence card). Move the highlight to the next
+    // fallback control, such as the PDF reader link, instead of leaving the
+    // quote box pointing at a removed element.
+    const syncAnchor = () => {
+      if (cancelled || !target) return;
+      if (target.isConnected) {
+        update();
+        return;
+      }
+      const found = findCandidate();
+      if (found) attach(found);
+    };
+
     findTarget();
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     // Layout can change without a scroll/resize event (loading the sample
     // adds a bond card above the sidebar button). Keep the quote box anchored
     // to the real control while the step is active.
-    const syncTimer = window.setInterval(update, 120);
+    const syncTimer = window.setInterval(syncAnchor, 120);
     return () => {
       cancelled = true;
       window.clearInterval(syncTimer);
       if (retryTimer) window.clearTimeout(retryTimer);
-      cleanupAction();
-      if (target) {
-        target.style.outline = previousOutline;
-        target.style.outlineOffset = previousOffset;
-      }
+      releaseTarget();
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
@@ -271,6 +313,7 @@ export function QuickGuide({
       data-placement={position.placement}
       data-tour-step={step + 1}
       data-tour-target={current.target}
+      data-tour-anchor={anchorTarget ?? current.target}
       className="fixed z-30 w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-accent bg-surface p-4 text-fg shadow-2xl"
       style={{ top: position.top, left: position.left }}
     >

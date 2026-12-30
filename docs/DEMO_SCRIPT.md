@@ -2,7 +2,7 @@
 
 **Live demo:** https://baseproduct.vercel.app/ · **Source:** https://github.com/mhan0505/VeriGreen
 
-This is the script behind `submission/demo/VeriGreen_demo.webm` (2:50, 1280×720, English captions, no voice-over). The same flow can be run by hand from the workspace. “DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark. The live half of the recording uses the local Python graph service `07_Analysis_Service` at `http://127.0.0.1:8787/` (`/health`, `/analyze`); on the public deployment that service is not hosted, so a live workspace shows an explicit empty state and the pinned replay is used. AI extraction/report need a server-side `SCNET_API_KEY`, which is intentionally not set on the public deployment.
+This is the script behind `submission/demo/VeriGreen_demo.webm` (2:55, 1280×720, English captions, no voice-over; recorded 31 December 2026 on engine 1.2.0). The same flow can be run by hand from the workspace. “DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark. The live half of the recording uses the local Python graph service `07_Analysis_Service` at `http://127.0.0.1:8787/` (`/health`, `/analyze`, `verigreen-graph 1.2.0`, G1–G8); the same engine is also hosted at `https://verigreen-analysis.vercel.app`. The browser defaults to `:8787` and can switch to the hosted URL with `VITE_ANALYSIS_URL`. The public product deployment has no `VITE_ANALYSIS_URL` and no server-side `SCNET_API_KEY`, so there it shows the pinned replay (and an explicit empty state for live runs), and the passage helper degrades to its static glossary.
 
 ## 0:00–0:17 — First run and three languages
 
@@ -43,9 +43,11 @@ The **Engine status** panel states its sources explicitly, never a generic “AI
 - **Evidence integrity** — passed · 4/4 quotes verified on cited page · 4/4 claims carry evidence
 - **Findings source** — live analysis
 
-and the provenance line `verigreen-graph 1.1.0 · generic rules: active · 11 nodes / 20 edges`. Each finding says **Findings source: live graph service**. With the service stopped the same request returns an explicit empty state — no finding is invented.
+and the provenance line `verigreen-graph 1.2.0 · generic rules: active · 11 nodes / 20 edges`. Each finding says **Findings source: live graph service**. With the service stopped the same request returns an explicit empty state — no finding is invented.
 
 ## 1:13–1:55 — Three live findings: G6, G5, G1
+
+The generic layer is G1–G8; on this workspace G1, G5 and G6 fire.
 
 - **G6 — `CONTRADICTED` / `YES` · same period, two precisions.** p.2 says `HKD29.1 billion`, p.3 says `HKD 29,075,744,705` for 2024. This is a rounding/precision mismatch **flagged for human review, not a misstatement call**.
   - **Audit trail**: rule G6, graph edge, request ID, provider `verigreen-graph 1.2.0`, 11 nodes / 20 edges, PDF SHA-256, quote SHA-256, import time, human decision history.
@@ -71,9 +73,16 @@ Clear IndexedDB, reload, **Load DEV sample (AAHK 2023)**: 5 documents, 16 claims
 - **01 Sep 2024** → only `F-R4-B001`.
 - **15 Jan 2023** → explicit empty findings state.
 
-## 2:36–2:50 — Closing
+## 2:39–2:55 — Closing
 
-Three live findings, zero invented verdicts; pinned replay 4 / 1 / 0 with zero YES alerts; 67 unit tests, 29/29 browser QA (dev and built), and a 30-case **synthetic** evaluation suite (synthetic only — not an accuracy claim on issuer data).
+Three live findings, zero invented verdicts; pinned replay 4 / 1 / 0 with zero YES alerts; 81 unit tests, 37/37 browser QA (dev and built), and a 41-case hand-built evaluation suite (synthetic workspaces plus a real-document MTR family — not an accuracy claim on issuer data).
+
+## Not in the recording: passage helper and step-6 reader link
+
+The 31 December cut updates the facts (engine 1.2.0, G1–G8, 81 tests, 37 QA, 41 hand-built cases) but keeps the same flow, so it does not demonstrate the two UI additions from the same day. Covered by browser QA (`scripts/product-qa.mjs`, 37 checks) and screenshots under `screenshots/`:
+
+- **Step 6/6 of the tour** retargets from the evidence card to a visible **Open PDF reader** link that opens the same cited PDF page (`#page=N`) as **Open PDF**.
+- **Corner passage helper**: selecting text in the PDF reader page, evidence quote, claim or finding opens a small panel with a 16-entry EN/VI/ZH-HK glossary (zero model calls) and, when `/api/explain` is configured, one scoped server-side explanation; off-topic questions are refused before any call and the helper never changes claim, review or finding status. Without a key it shows “Glossary only — live AI explanation is not configured on this server.”
 
 ## Verified counts
 
@@ -82,20 +91,20 @@ Three live findings, zero invented verdicts; pinned replay 4 / 1 / 0 with zero Y
 | MTR report pages imported | 15 |
 | MTR claims captured | 4 (2 on p.10, 1 on p.2, 1 on p.3) |
 | Live findings (MTR, replay date cleared) | 3: G1, G5, G6 |
-| Live graph | 11 nodes / 20 edges; `verigreen-graph 1.1.0`; generic rules active |
+| Live graph | 11 nodes / 20 edges; `verigreen-graph 1.2.0`; generic rules G1–G8 active |
 | Evidence integrity | 4/4 quotes verified on cited page; 4/4 claims carry evidence |
 | DEV pack | 5 documents · 16 claims · 16 evidence · 4 links · 0 seeded reviews |
 | Pinned findings, replay 31/12/2025 | 4 (3 `SUPPORTED`/`NO`, 1 `UNVERIFIED`/`NEEDS_REVIEW`); 0 `YES` |
 | Findings, replay 01/09/2024 | 1 (`F-R4-B001`) |
 | Findings, replay 15/01/2023 | 0 |
-| Service tests / synthetic evaluation | all pass / 30 of 30 hand-built synthetic cases (not accuracy on real data) |
-| Product QA | 29 checks on dev and built output; `applicationErrors: []` |
-| Unit / graph / rule tests | 67 / 11 / 6 |
+| Service tests / evaluation | all pass / 41 of 41 hand-built cases (synthetic + real-document MTR family; not accuracy on real data) |
+| Product QA | 37 checks on dev and built output; `applicationErrors: []` |
+| Unit / graph / rule tests | 81 / 11 / 6 |
 
 ## What this demo is not
 
 - Not a certified gold benchmark or a market-wide validation; the DEV pack is one issuer, one bond, five documents, 16 claims.
 - G6 (and the G1/G6 pair) is a precision/unit mismatch flagged for human review, **not** a proven misstatement. G5 records a missing publication date; it is not a finding against the issuer.
 - No greenwashing, fraud, breach or compliance conclusion; no investment, legal or financial advice. No `YES` alert is asserted in the DEV pilot.
-- The demo does not show AI extraction or report generation (paid SCNet calls); Product QA covers both separately. The live graph service is local-only, not hosted on the public deployment.
+- The demo does not show AI extraction, report generation or the passage helper's live `/api/explain` call (paid SCNet calls); Product QA covers extraction, report drafting, the glossary, the off-topic gate, one scoped model answer and explicit no-key degradation separately. The graph engine runs both locally (:8787) and hosted (verigreen-analysis.vercel.app); the recording uses the local instance.
 - Not OCR, not live/scheduled ingestion, not server-side multi-user storage. State lives in the demo browser’s IndexedDB.

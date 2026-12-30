@@ -459,7 +459,40 @@ Timeline|Dòng thời gian|時間線
 Claims in this finding|Các phát biểu trong phát hiện này|此發現中的陳述
 Findings source:|Nguồn phát hiện:|發現來源：
 live graph service|dịch vụ đồ thị trực tiếp|即時圖譜服務
-model not recorded|chưa ghi nhận mô hình|未記錄模型`;
+model not recorded|chưa ghi nhận mô hình|未記錄模型
+Explain selection|Giải thích đoạn đã chọn|解釋已選取段落
+Passage helper|Trợ lý đoạn văn|段落輔助工具
+What does this mean?|Đoạn này có nghĩa là gì?|這段文字是什麼意思？
+Explain the terms|Giải thích các thuật ngữ|解釋相關術語
+Why does it matter?|Vì sao điều này quan trọng?|為何重要？
+Not sent to the model|Không gửi tới mô hình|沒有發送給模型
+Static glossary definition · 0 model calls|Định nghĩa thuật ngữ tĩnh · 0 lượt gọi mô hình|靜態詞彙定義 · 0 次模型呼叫
+Glossary only — live AI explanation is not configured on this server.|Chỉ có thuật ngữ — máy chủ này chưa cấu hình phần giải thích AI trực tiếp.|僅提供詞彙解釋——此伺服器未設定即時 AI 解釋。
+No glossary term matched this passage. Live AI explanation is not configured on this server.|Không có thuật ngữ nào khớp với đoạn này. Máy chủ này chưa cấu hình phần giải thích AI trực tiếp.|此段落沒有符合的詞彙。此伺服器未設定即時 AI 解釋。
+Glossary only|Chỉ có thuật ngữ|僅詞彙解釋
+The explanation service could not be reached. Nothing in the workspace was changed.|Không thể kết nối dịch vụ giải thích. Không có gì trong không gian làm việc bị thay đổi.|無法連接解釋服務。工作區內沒有任何變更。
+Grounded only in the selected passage · Does not change any claim, review or finding status.|Chỉ dựa trên đoạn văn đã chọn · Không thay đổi trạng thái phát biểu, rà soát hay phát hiện nào.|僅根據已選取段落 · 不會更改任何陳述、覆核或發現的狀態。
+Model declined: outside the selected passage|Mô hình từ chối: nằm ngoài đoạn văn đã chọn|模型拒絕：超出已選取段落
+Reply discarded by the output check|Câu trả lời bị loại bởi kiểm tra đầu ra|回覆未通過輸出檢查而被捨棄
+Checking helper availability.|Đang kiểm tra khả dụng của trợ lý.|正在檢查輔助工具是否可用。
+Glossary + scoped AI|Thuật ngữ + AI trong phạm vi|詞彙＋範圍受限的 AI
+Close passage helper|Đóng trợ lý đoạn văn|關閉段落輔助工具
+Selected passage|Đoạn văn đã chọn|已選取段落
+Green-bond glossary|Thuật ngữ trái phiếu xanh|綠色債券詞彙
+Why it matters:|Vì sao quan trọng:|為何重要：
+No glossary term matched this passage.|Không có thuật ngữ nào khớp với đoạn này.|此段落沒有符合的詞彙。
+Browse green-bond glossary|Xem toàn bộ thuật ngữ trái phiếu xanh|瀏覽綠色債券詞彙
+Select a passage in the PDF text or a claim/evidence quote, then ask what it means.|Chọn một đoạn trong văn bản PDF hoặc trích dẫn của phát biểu/bằng chứng, rồi hỏi nội dung đó có nghĩa gì.|在 PDF 文字或陳述／證據引文中選取一段，然後詢問其意思。
+Checking scope and requesting one bounded explanation.|Đang kiểm tra phạm vi và yêu cầu một giải thích có giới hạn.|正在檢查範圍並要求一則有界解釋。
+Glossary explanation|Giải thích bằng thuật ngữ|詞彙解釋
+Scoped AI explanation|Giải thích AI trong phạm vi|範圍受限的 AI 解釋
+Cached — no new model call|Đã lưu đệm — không gọi mô hình mới|已快取——沒有新的模型呼叫
+Ask the model for a scoped explanation|Hỏi mô hình giải thích trong phạm vi|請模型提供範圍受限的解釋
+Question about the selected passage|Câu hỏi về đoạn văn đã chọn|關於已選取段落的問題
+Ask about only this passage…|Chỉ hỏi về đoạn văn này…|只詢問此段落……
+Explain|Giải thích|解釋
+Explanations are a reading aid only. They never change claim, review or finding statuses.|Giải thích chỉ là hỗ trợ đọc hiểu. Không bao giờ thay đổi trạng thái phát biểu, rà soát hay phát hiện.|解釋僅供閱讀輔助，絕不會更改陳述、覆核或發現的狀態。
+Open PDF reader|Mở trình đọc PDF|開啟 PDF 閱讀器`;
 
 const messages = new Map(rows.split("\n").map((row) => {
   const [en, vi, zh] = row.split("|");

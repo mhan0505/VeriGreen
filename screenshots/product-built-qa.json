@@ -27,10 +27,18 @@
     "PDF.js extracts a real uploaded PDF and persists both page text and original PDF bytes across reload",
     "Duplicate PDF copies and malformed uploads are rejected without replacing stored sources",
     "First-run prompt appears in EN/VI/ZH-HK; the language choice persists across reload",
+    "Step 6 retargets the guide to the PDF reader link, which opens the same cited PDF page as Open PDF",
+    "Passage helper answers a selected passage from the static glossary with zero model calls",
+    "Off-topic helper questions are refused in the browser before any model request",
+    "Scoped AI explanation returns one bounded model answer for the selected passage",
+    "Passage helper never adds claims or review decisions to the workspace",
     "Findings reason and next action localize correctly in EN, VI and ZH-HK",
     "Interactive guide walks all six steps, locks Next until the highlighted control is used, and finishes",
+    "Helper also explains a selected evidence quote with its document and page context",
     "Quick guide reopens the tour from step 1 and can be skipped",
-    "Interactive guide stays inside a 390 px viewport without covering its control"
+    "Interactive guide stays inside a 390 px viewport without covering its control",
+    "Without a model key the helper stays on the glossary and states that live AI is not configured",
+    "Passage helper stays inside a 390 px viewport without horizontal overflow"
   ],
   "applicationErrors": [],
   "expectedProviderErrors": [
@@ -56,6 +64,10 @@
     }
   ],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"

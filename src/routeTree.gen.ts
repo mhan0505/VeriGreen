@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiAgentPlanRouteImport } from './routes/api/agent-plan'
+import { Route as ApiExplainRouteImport } from './routes/api/explain'
 import { Route as ApiExtractRouteImport } from './routes/api/extract'
 import { Route as ApiReportRouteImport } from './routes/api/report'
 
@@ -22,6 +23,11 @@ const IndexRoute = IndexRouteImport.update({
 const ApiAgentPlanRoute = ApiAgentPlanRouteImport.update({
   id: '/api/agent-plan',
   path: '/api/agent-plan',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiExplainRoute = ApiExplainRouteImport.update({
+  id: '/api/explain',
+  path: '/api/explain',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiExtractRoute = ApiExtractRouteImport.update({
@@ -38,12 +44,14 @@ const ApiReportRoute = ApiReportRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/agent-plan': typeof ApiAgentPlanRoute
+  '/api/explain': typeof ApiExplainRoute
   '/api/extract': typeof ApiExtractRoute
   '/api/report': typeof ApiReportRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/agent-plan': typeof ApiAgentPlanRoute
+  '/api/explain': typeof ApiExplainRoute
   '/api/extract': typeof ApiExtractRoute
   '/api/report': typeof ApiReportRoute
 }
@@ -51,20 +59,29 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/agent-plan': typeof ApiAgentPlanRoute
+  '/api/explain': typeof ApiExplainRoute
   '/api/extract': typeof ApiExtractRoute
   '/api/report': typeof ApiReportRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/agent-plan' | '/api/extract' | '/api/report'
+  fullPaths:
+    '/' | '/api/agent-plan' | '/api/explain' | '/api/extract' | '/api/report'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/agent-plan' | '/api/extract' | '/api/report'
-  id: '__root__' | '/' | '/api/agent-plan' | '/api/extract' | '/api/report'
+  to: '/' | '/api/agent-plan' | '/api/explain' | '/api/extract' | '/api/report'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/agent-plan'
+    | '/api/explain'
+    | '/api/extract'
+    | '/api/report'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiAgentPlanRoute: typeof ApiAgentPlanRoute
+  ApiExplainRoute: typeof ApiExplainRoute
   ApiExtractRoute: typeof ApiExtractRoute
   ApiReportRoute: typeof ApiReportRoute
 }
@@ -83,6 +100,13 @@ declare module '@tanstack/react-router' {
       path: '/api/agent-plan'
       fullPath: '/api/agent-plan'
       preLoaderRoute: typeof ApiAgentPlanRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/explain': {
+      id: '/api/explain'
+      path: '/api/explain'
+      fullPath: '/api/explain'
+      preLoaderRoute: typeof ApiExplainRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/extract': {
@@ -105,6 +129,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiAgentPlanRoute: ApiAgentPlanRoute,
+  ApiExplainRoute: ApiExplainRoute,
   ApiExtractRoute: ApiExtractRoute,
   ApiReportRoute: ApiReportRoute,
 }

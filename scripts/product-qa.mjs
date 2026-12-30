@@ -644,19 +644,170 @@ try {
   assert.equal(await nextButton().isEnabled(), true);
   await nextButton().click();
 
+  const notify = async (targetPage, selector, length) => {
+    await targetPage.evaluate(
+      ({ selector, length }) => {
+        const block = document.querySelector(selector);
+        if (!block) throw new Error(`Missing selection block: ${selector}`);
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        let node = walker.nextNode();
+        while (node && !(node.textContent ?? "").trim()) node = walker.nextNode();
+        if (!node) throw new Error("No text node to select");
+        const text = node.textContent ?? "";
+        const start = text.search(/\S/);
+        const range = document.createRange();
+        range.setStart(node, Math.max(0, start));
+        range.setEnd(node, Math.min(text.length, Math.max(0, start) + length));
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        block.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true }));
+      },
+      { selector, length },
+    );
+    await targetPage.waitForTimeout(150);
+  };
+
   await assertAnchored(6, "bottom");
   assert.equal(await finishButton().isEnabled(), false, "Finish must be locked before an evidence record is opened");
   await guide.locator('[data-tour="first-evidence"]').first().click();
   await guide.waitForTimeout(700);
   assert.equal(await finishButton().isEnabled(), true);
+  // Step 6 promotes the highlight to the PDF reader link once the evidence
+  // card unmounts, so the reviewer can compare the original page layout.
+  await guide.waitForFunction(
+    () =>
+      document
+        .querySelector('[role="dialog"][data-tour-step="6"]')
+        ?.getAttribute("data-tour-anchor") === "first-evidence-reader",
+    undefined,
+    { timeout: 5000 },
+  );
+  assert.equal(await guideDialog.getAttribute("data-tour-target"), "first-evidence");
+  const readerLink = guide.getByRole("link", { name: /Open PDF reader/ });
+  await readerLink.waitFor();
+  const openPdfLink = guide.getByRole("link", { name: "Open PDF", exact: true });
+  const readerHref = await readerLink.getAttribute("href");
+  const openHref = await openPdfLink.getAttribute("href");
+  const readerPage = await guide.getByLabel("PDF page", { exact: true }).inputValue();
+  assert.ok(readerHref?.endsWith(`#page=${readerPage}`), "reader link must open the cited PDF page");
+  assert.equal(readerHref, openHref, "reader link must use the same link logic as Open PDF");
+  assert.match(readerHref ?? "", /^\/pilot\/D003_AAHK_Report_2024_25\.pdf#page=6$/);
+  await guide.waitForTimeout(500);
+  const retargetDialog = await boxOf(guideDialog);
+  const retargetLink = await boxOf(readerLink);
+  assert.equal(boxesOverlap(retargetDialog, retargetLink), false, "guide must not cover the PDF reader link");
+  assert.ok(
+    retargetDialog.y >= retargetLink.y + retargetLink.height + 6 ||
+      retargetDialog.y + retargetDialog.height <= retargetLink.y - 6,
+    "guide quote box must stay anchored to the PDF reader link",
+  );
+  assert.ok(retargetDialog.x >= 0 && retargetDialog.x + retargetDialog.width <= 1281);
+  assert.ok(retargetDialog.y >= 0 && retargetDialog.y + retargetDialog.height <= 801);
+  await guide.screenshot({ path: join(output, `${prefix}-tour-reader.png`) });
+  checks.push(
+    "Step 6 retargets the guide to the PDF reader link, which opens the same cited PDF page as Open PDF",
+  );
   await finishButton().click();
   await guideDialog.waitFor({ state: "hidden" });
+
+  // Passage helper on the reader page: select text, read the glossary answer,
+  // see off-topic questions refused locally, then ask one scoped AI question.
+  let explainPosts = 0;
+  guide.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/api/explain")) {
+      explainPosts += 1;
+    }
+  });
+  assert.equal(await guide.locator(".document-page").isVisible(), true);
+  await notify(guide, ".document-page", 260);
+  const helperCorner = guide.locator('[data-passage-helper][data-helper-ready="true"]');
+  await helperCorner.waitFor();
+  assert.equal(await helperCorner.getAttribute("aria-label"), "Explain selection");
+  await helperCorner.click();
+  const helperPanel = guide.locator("aside[data-passage-helper]");
+  await helperPanel.waitFor();
+  await helperPanel.getByText(/Glossary \+ scoped AI|Glossary only/).first().waitFor();
+  const helperConfigured = (await helperPanel.innerText()).includes("Glossary + scoped AI");
+  const selectedPreview = await guide.locator("[data-helper-selection]").innerText();
+  assert.ok(selectedPreview.length >= 8);
+  assert.match(selectedPreview, /Green Bond|allocated|proceeds/i);
+  assert.match(await helperPanel.innerText(), /Sustainable Finance Transactions Annual Report 2024\/25 · p\.6/);
+  assert.ok(
+    (await guide.locator("[data-glossary-entry]").count()) >= 1,
+    "Expected at least one glossary entry for the selected passage",
+  );
+  await guide.screenshot({ path: join(output, `${prefix}-helper-reader.png`) });
+
+  const postsBeforeGlossary = explainPosts;
+  await helperPanel.locator("[data-helper-chip]").first().click();
+  const helperAnswer = guide.locator("[data-helper-answer]");
+  await helperAnswer.waitFor();
+  assert.equal(await helperAnswer.getAttribute("data-helper-source"), "glossary");
+  assert.equal(await helperAnswer.getAttribute("data-helper-in-scope"), "true");
+  assert.equal(explainPosts, postsBeforeGlossary, "glossary answer must not call the model route");
+  assert.match(await guide.locator("[data-helper-answer-text]").innerText(), /Green bond|Use of proceeds|Allocated/i);
+  checks.push("Passage helper answers a selected passage from the static glossary with zero model calls");
+
+  await helperPanel.locator("[data-helper-question]").fill("What is the capital of France?");
+  await helperPanel.getByRole("button", { name: "Explain", exact: true }).click();
+  await guide.waitForFunction(
+    () => document.querySelector("[data-helper-answer]")?.getAttribute("data-helper-source") === "gate",
+  );
+  assert.equal(await helperAnswer.getAttribute("data-helper-in-scope"), "false");
+  assert.equal(explainPosts, postsBeforeGlossary, "off-topic question must not reach /api/explain");
+  assert.match(await guide.locator("[data-helper-answer-text]").innerText(), /not sent to the model/i);
+  checks.push("Off-topic helper questions are refused in the browser before any model request");
+
+  await helperPanel.locator("[data-helper-question]").fill("What does allocated mean here?");
+  await helperPanel.getByRole("button", { name: "Explain", exact: true }).click();
+  if (helperConfigured) {
+    await guide.waitForFunction(
+      () => {
+        const answer = document.querySelector("[data-helper-answer]");
+        const busy = document.querySelector('aside[data-passage-helper] [role="status"]');
+        return Boolean(answer) && !busy;
+      },
+      undefined,
+      { timeout: 45000 },
+    );
+    const source = await helperAnswer.getAttribute("data-helper-source");
+    if (source === "model") {
+      assert.equal(await helperAnswer.getAttribute("data-helper-in-scope"), "true");
+      assert.equal(explainPosts, postsBeforeGlossary + 1, "expected exactly one scoped model request");
+      assert.match(await helperAnswer.innerText(), /Scoped AI explanation/);
+      const answerText = await guide.locator("[data-helper-answer-text]").innerText();
+      assert.ok(answerText.length > 20);
+      assert.doesNotMatch(answerText, /https?:\/\//);
+      checks.push("Scoped AI explanation returns one bounded model answer for the selected passage");
+    } else if (source === "error") {
+      expectedProviderErrors.push({ url: "/api/explain", error: "model unavailable during QA" });
+      assert.match(await helperAnswer.innerText(), /explanation service/i);
+      checks.push("Passage helper reports an unavailable model explicitly and leaves the workspace unchanged");
+    } else {
+      assert.match(await helperAnswer.innerText(), /Glossary only|Glossary explanation/);
+      checks.push("Passage helper degrades explicitly to the glossary when live AI is unavailable");
+    }
+  } else {
+    await guide.waitForTimeout(300);
+    assert.equal(explainPosts, postsBeforeGlossary);
+    assert.match(
+      await helperAnswer.innerText(),
+      /Glossary only — live AI explanation is not configured on this server\./,
+    );
+    checks.push("Passage helper degrades explicitly when live AI is not configured");
+  }
+  await guide.getByRole("button", { name: "Close passage helper", exact: true }).click();
+
   // Step 6 opens the cited source page in the reader; return to the workspace tabs first.
   const backToLibrary = guide.getByRole("button", { name: "Back to library", exact: true });
   if (await backToLibrary.isVisible().catch(() => false)) {
     await backToLibrary.click();
     await guide.waitForTimeout(400);
   }
+  await guide.getByRole("tab", { name: "Evidence 16", exact: true }).waitFor();
+  await guide.getByRole("tab", { name: "Review queue 16", exact: true }).waitFor();
+  checks.push("Passage helper never adds claims or review decisions to the workspace");
   await guide.getByRole("tab", { name: /Findings/ }).click();
   // English locale must not fall back to the rule engine's Vietnamese wording;
   // VI and ZH-HK switch the same reason text.
@@ -673,6 +824,25 @@ try {
   checks.push(
     "Interactive guide walks all six steps, locks Next until the highlighted control is used, and finishes",
   );
+
+  // The same helper explains a selected evidence quote with its page context.
+  await guide.getByRole("tab", { name: /Evidence/ }).click();
+  await notify(guide, "blockquote[data-explainable]", 80);
+  await guide.locator('[data-passage-helper][data-helper-ready="true"]').click();
+  const quotePanel = guide.locator("aside[data-passage-helper]");
+  await quotePanel.waitFor();
+  assert.equal(
+    await guide.locator("[data-helper-selection]").innerText(),
+    "This issuance was fully allocated as of 31 March 2025.",
+  );
+  assert.match(await quotePanel.innerText(), /Sustainable Finance Transactions Annual Report 2024\/25 · p\.6/);
+  assert.ok(
+    (await guide.locator("[data-glossary-entry]").count()) >= 2,
+    "Expected glossary entries for the evidence quote",
+  );
+  await guide.screenshot({ path: join(output, `${prefix}-helper-quote.png`) });
+  await guide.getByRole("button", { name: "Close passage helper", exact: true }).click();
+  checks.push("Helper also explains a selected evidence quote with its document and page context");
 
   await guide.getByRole("button", { name: "Quick guide", exact: true }).click();
   await guideDialog.waitFor();
@@ -699,6 +869,67 @@ try {
   await guideDialog.getByRole("button", { name: "Skip guide", exact: true }).last().click();
   checks.push("Interactive guide stays inside a 390 px viewport without covering its control");
   await guideContext.close();
+
+  // Public-demo simulation: /api/explain reports configured:false. The helper
+  // must show the glossary and say live AI is not configured, never fake a call.
+  const noKeyContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const noKey = await noKeyContext.newPage();
+  observe(noKey);
+  let noKeyPosts = 0;
+  await noKey.route("**/api/explain", async (route) => {
+    if (route.request().method() === "POST") {
+      noKeyPosts += 1;
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: "NOT_CONFIGURED",
+          message: "Live AI explanation is not configured on this server.",
+        }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ configured: false, model: "", promptVersion: "explain-v1" }),
+    });
+  });
+  await noKey.goto(baseUrl);
+  await noKey.getByRole("button", { name: "No, go to workspace", exact: true }).click();
+  await noKey.getByRole("button", { name: "Load DEV sample (AAHK 2023)", exact: true }).first().click();
+  await noKey.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
+  await noKey.getByRole("button", { name: "Read document", exact: true }).nth(4).click();
+  await noKey.getByLabel("PDF page", { exact: true }).selectOption("6");
+  await notify(noKey, ".document-page", 300);
+  await noKey.locator('[data-passage-helper][data-helper-ready="true"]').click();
+  const noKeyPanel = noKey.locator("aside[data-passage-helper]");
+  await noKeyPanel.waitFor();
+  await noKeyPanel.getByText("Glossary only", { exact: true }).first().waitFor();
+  assert.equal(await noKeyPanel.getByText("Glossary + scoped AI", { exact: true }).count(), 0);
+  await noKeyPanel.locator("[data-helper-chip]").first().click();
+  const noKeyAnswer = noKey.locator("[data-helper-answer]");
+  await noKeyAnswer.waitFor();
+  assert.equal(await noKeyAnswer.getAttribute("data-helper-source"), "glossary");
+  assert.match(await noKeyAnswer.innerText(), /Static glossary definition · 0 model calls/);
+  await noKeyPanel.locator("[data-helper-question]").fill("What does allocated mean here?");
+  await noKeyPanel.getByRole("button", { name: "Explain", exact: true }).click();
+  await noKey.waitForTimeout(300);
+  assert.equal(noKeyPosts, 0, "No-key mode must not POST to /api/explain");
+  assert.match(
+    await noKey.locator("[data-helper-answer]").innerText(),
+    /Glossary only — live AI explanation is not configured on this server\./,
+  );
+  checks.push("Without a model key the helper stays on the glossary and states that live AI is not configured");
+  await noKey.setViewportSize({ width: 390, height: 844 });
+  await noKey.waitForTimeout(300);
+  const helperBox = await boxOf(noKeyPanel);
+  assert.ok(helperBox.x >= 0 && helperBox.x + helperBox.width <= 390, "helper panel fits mobile width");
+  assert.ok(helperBox.y >= 0 && helperBox.y + helperBox.height <= 844, "helper panel fits mobile height");
+  await noOverflow(noKey);
+  await noKey.screenshot({ path: join(output, `${prefix}-helper-nokey-mobile.png`) });
+  checks.push("Passage helper stays inside a 390 px viewport without horizontal overflow");
+  await noKeyContext.close();
 
   assert.deepEqual(applicationErrors, [], "Unexpected application console or runtime errors");
   const verdict = { ok: true, baseUrl, checks, applicationErrors, expectedProviderErrors, platformErrors };
