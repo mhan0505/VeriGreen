@@ -1,12 +1,19 @@
-# VeriGreen — 3-minute demo (script v2, engine 1.2.2)
+# VeriGreen — 3-minute demo (script v3, engine 1.2.2)
 
 **Live demo:** https://baseproduct.vercel.app/ · **Source:** https://github.com/mhan0505/VeriGreen · **Hosted engine:** https://verigreen-analysis.vercel.app
 
-This script describes the **current** product (engine 1.2.2, `R1–R4 + G1–G9`). The 2:55 video previously recorded on 31 December 2026 shows the older UI (engine 1.2.0, raw-enum badges) and must be replaced with a new recording that follows this script. Running the same flow by hand works at the live demo; the recording can use the hosted engine (`VITE_ANALYSIS_URL=https://verigreen-analysis.vercel.app`) so no local Python service is needed. “DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark.
+This script describes the **current** product (engine 1.2.2, `R1–R4 + G1–G9`) and matches the automated recorder `record-demo-en.mjs` (dry-run: 12 verified milestones, 0 page errors, 0 unexpected console errors). The stored `VeriGreen_demo.webm` (2:55, recorded 31 December 2026 on engine 1.2.0) shows the older UI — raw-enum badges, a G6 alert that engine 1.2.2 no longer raises, and a review that overwrote the machine signal — and **must be replaced** by running:
+
+```sh
+# dev server on :8080 and the graph service on :8787 must be healthy
+node submission/demo/record-demo-en.mjs
+```
+
+“DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark.
 
 ## 0:00–0:17 — First run and three languages
 
-A fresh browser starts with an empty workspace and asks **“First time using VeriGreen?”**. The header language selector switches **English → Tiếng Việt → 繁體中文（香港）**; the prompt, workspace and guide follow, and the choice is remembered on this device. Status badges and alert chips are plain-language (e.g. `Supported`, `Needs human review`, `No alert`) with the machine code shown small and in the tooltip; source quotes and issuer names stay verbatim.
+A fresh browser starts with an empty workspace and asks **“First time using VeriGreen?”**. The header language selector switches **English → Tiếng Việt → 繁體中文（香港）**; the prompt, workspace and guide follow, and the choice is remembered on this device. Status badges are plain-language (e.g. `Supported`, `Needs human review`, `No alert`) with the raw machine enum shown small beside the label. Every finding card opens with a **Machine proposal** badge: the rule engine’s status is a proposal, not a human decision.
 
 ## 0:17–0:33 — Add a real bond and import its real report
 
@@ -34,7 +41,7 @@ Claims 1 and 2 share one verbatim quote on p.10; claims 3 and 4 are the narrativ
 
 ## 0:58–1:13 — Live graph analysis
 
-Back to library → **Findings** → clear the replay date → **Run analysis** (first run asks for consent: **Allow graph analysis**; only workspace text is sent, PDF bytes and reviews stay local).
+Back to library → **Findings** → clear the replay date → **Run analysis** (first run asks for consent: **I understand — allow graph analysis**; only workspace text is sent, PDF bytes and reviews stay local).
 
 The **Engine status** panel states its sources explicitly:
 
@@ -47,30 +54,29 @@ Provenance line: `verigreen-graph 1.2.2 · generic rules: active · 11 nodes / 2
 
 ## 1:13–1:55 — Live findings on the MTR workspace
 
-On this workspace **G9, G1, G5 and G6** fire (engine 1.2.2 adds the informational period-change rule G9):
+On this workspace **three** findings fire (engine 1.2.2): **G1, G5 and G9**. They are ordered for triage — items that need human review first (G1, then G5, in engine order), then supported or no-alert findings (G9). A note above the list says the order is by machine proposal and that a human decision never changes it.
 
-- **G9 — `SUPPORTED` / `NO` · period-over-period change (informational).** `rule_g9_period_change`: railway-operation GHG `903,722,000 → 881,474,236 kgCO2e`, absolute delta **−22,247,764** and **−2.46%**. This is an informational change indicator, not an alert.
-- **G6 — `CONTRADICTED` / `YES` · same period, two precisions.** p.2 `HKD29.1 billion` vs p.3 `HKD 29,075,744,705`. A rounding/precision mismatch **flagged for human review, not a misstatement call**. Audit trail shows rule, graph edge, request ID, provider, graph size, PDF SHA-256, quote SHA-256 and decision history; **Open cited page** opens p.3 and highlights `29,075,744,705`.
-- **G5 — `UNVERIFIED` / `NEEDS_REVIEW` · unknown publication date (engine 1.2.2).** A missing publication date can no longer be reported as `SUPPORTED`; the source report prints no date, so the claim is excluded from historical replay and flagged for human review.
-- **G1 — `UNVERIFIED` / `NEEDS_REVIEW` · unit change.** The same 2024 metric is reported in `HKD billion` and in `HKD`; the graph flags the unit change before comparing values.
+- **G1 — `UNVERIFIED` / `NEEDS_REVIEW` · unit change.** The same 2024 metric is reported once in `HKD billion` (p.2) and once in `HKD` (p.3). The graph flags the unit change before comparing values. Its audit trail shows the rule G1 and graph edge, request ID, provider `verigreen-graph 1.2.2`, graph size 11 nodes / 20 edges, PDF SHA-256, quote SHA-256 and “No human decision yet”; the p.3 quote opens PDF page 3 and highlights `29,075,744,705`.
+- **G5 — `UNVERIFIED` / `NEEDS_REVIEW` · unknown publication date.** The source report prints no publication date, so its four claims are excluded from historical replay; the p.10 quote opens PDF page 10 and highlights `881,474,236`.
+- **G9 — `SUPPORTED` / `NO` · period-over-period change (informational).** `rule_g9_period_change`: railway-operation GHG `903,722,000 → 881,474,236 kgCO2e`, absolute delta **−22,247,764** and **−2.46%**. A change indicator, not an alert.
 
-The raw machine status remains visible beside the plain-language label (tooltip: “Machine signal: …”), so the reviewer never loses the exact rule output.
+**G6 does not fire — on purpose.** `HKD29.1 billion` and `HKD 29,075,744,705` agree within displayed rounding: the engine converts supported units and keeps the displayed precision, so it cannot call the pair a contradiction. No `YES` alert is raised anywhere in this workspace. Unknown or incompatible units are never treated as contradictions either.
 
 ## 1:55–2:11 — Human review and localisation
 
-On G6, select claim **C004**, decision **SUPPORTED**, and record:
+On **G1**, select decision **SUPPORTED** and record:
 
 > HKD29.1 billion on p.2 is a rounded narrative figure; the table total HKD 29,075,744,705 on p.3 is the precise amount. Rounding difference flagged for human review, not a misstatement.
 
-The notice says **“Human review recorded. Earlier decisions remain in the history.”**; the badge shows **Resolved: Supported** with “· Human decision”; the story shows **Handled by: SUPPORTED**; the graph finding stays `CONTRADICTED`. Review decisions are append-only and never enter the analysis request.
+The notice says **“Human review recorded. Earlier decisions remain in the history.”** The card now shows a separate **Human decision: Supported `SUPPORTED`** badge beside the machine badges; the story shows **Handled by: SUPPORTED** with the reason; a muted line keeps the **Original automated result: `UNVERIFIED · NEEDS_REVIEW`** struck through. The machine proposal (`UNVERIFIED` / `NEEDS_REVIEW`) is never overwritten, the card does not reorder, and the machine badge keeps its raw enum. Review decisions are append-only and never enter the analysis request.
 
 Switch the interface to Tiếng Việt and 繁體中文（香港）: finding reasons, next actions, status labels and alert chips translate; claim text and PDF quotes stay verbatim.
 
 ## 2:11–2:36 — Pinned DEV replay 4 / 1 / 0
 
-Clear the workspace (or a fresh browser), **Load DEV sample (AAHK 2023)**: 5 documents, 16 claims, 16 evidence, 16 pending reviews, 4 links. The sidebar **Audit log** shows the import (`workspace.import · pack=DEV documents=5 claims=16`) and can export `verigreen-audit-log.json`. For pinned replay (`requestId` starts `run-dev-replay-`) the service skips generic rules and returns the approved fixtures:
+Clear the workspace (or a fresh browser), **Load DEV sample (AAHK 2023)**: 5 documents, 16 claims, 16 evidence, 16 pending reviews, 4 links. For pinned replay (`requestId` starts `run-dev-replay-`) the approved fixtures are returned and the generic rules are not applied:
 
-- **31 Dec 2025** → `F-R1-B001` (status wording update, `SUPPORTED`/`NO`), `F-R2-B001` (T2 Concourse HK$6,051m → HK$6,177m, +126m / +2.1%, `SUPPORTED`/`NO`), `F-R3-B001` (energy unchanged; emissions 17,500 → 17,100 tCO₂e/year, −2.3%, `SUPPORTED`/`NO`), `F-R4-B001` (no 51/49 split at 31 Mar 2025 → `UNVERIFIED`/`NEEDS_REVIEW`). **Zero `YES` alerts**; badge chips read `No alert` (×3) and `Needs human review` (×1).
+- **31 Dec 2025** → `F-R1-B001` (status wording update, `SUPPORTED`/`NO`), `F-R2-B001` (T2 Concourse HK$6,051m → HK$6,177m, +126m / +2.1%, `SUPPORTED`/`NO`), `F-R3-B001` (energy unchanged; emissions 17,500 → 17,100 tCO₂e/year, −2.3%, `SUPPORTED`/`NO`), `F-R4-B001` (no 51/49 split at 31 Mar 2025 → `UNVERIFIED`/`NEEDS_REVIEW`). **Zero `YES` alerts**; triage order puts R4 first, then R1, R2, R3. **Check graph connection** shows the service is up while the findings source stays **approved replay file**.
 - **01 Sep 2024** → only `F-R4-B001`.
 - **15 Jan 2023** → explicit empty findings state.
 
@@ -82,29 +88,29 @@ If time allows, show one of the new capabilities briefly:
 - **OCR this page** appears only on a page with no selectable text; it runs Tesseract on this device, shows a preview with confidence, and requires **Use this OCR text / Discard** before anything is saved.
 - **Audit log** in the sidebar lists reviewer actions (ids and counts only) and exports JSON.
 
-Closing: four live findings on one real report, zero invented verdicts; pinned replay 4 / 1 / 0 with zero YES alerts; 119 unit tests, 41-case hand-built evaluation plus a 9-check real-document benchmark on the MTR report (single report, not a cross-issuer accuracy claim).
+Closing card: three live findings on one real report (G9 period change, G1 unit change, G5 unknown publication date), zero invented verdicts; G6 suppressed by rounding; pinned replay 4 / 1 / 0 with zero YES alerts; 125 product tests, 39–43 browser QA checks, 41 hand-built evaluation cases plus a 9-check real-document benchmark on the MTR report (single report, not a cross-issuer accuracy claim).
 
-## Verified counts (31 Dec 2026)
+## Verified counts (1 January 2027)
 
 | Item | Value |
 | --- | ---: |
-| Hosted engine version | `verigreen-graph 1.2.2` (R1–R4, G1–G9) |
+| Graph engine version | `verigreen-graph 1.2.2` (R1–R4, G1–G9); hosted `/health` 1.2.2 |
 | MTR report pages imported | 15 |
 | MTR claims captured | 4 (2 on p.10, 1 on p.2, 1 on p.3) |
-| Live findings on MTR workspace | G9 (informational), G1, G5, G6 (`verigreen-graph 1.2.2`) |
+| Live findings on MTR workspace | G1 `UNVERIFIED`/`NEEDS_REVIEW`, G5 `UNVERIFIED`/`NEEDS_REVIEW`, G9 `SUPPORTED`/`NO`; **no G6, no `YES`** |
 | DEV pack | 5 documents · 16 claims · 16 evidence · 4 links · 0 seeded reviews |
 | Pinned findings, replay 31/12/2025 | 4 (3 `SUPPORTED`/`NO`, 1 `UNVERIFIED`/`NEEDS_REVIEW`); 0 `YES` |
 | Findings, replay 01/09/2024 / 15/01/2023 | 1 (`F-R4-B001`) / 0 |
 | Service tests / hand-built evaluation | all pass / 41 of 41 cases |
 | Real-document benchmark (`run_real_benchmark.py`) | 9 of 9 checks on the one MTR 2024 report (single report, placeholder bond id `B-MTR-BENCH`) |
-| Product unit tests | 119/119 (`npm run test:product`) |
-| Product QA script | `scripts/product-qa.mjs` updated to the new UI; the report-generation step needs a working SCNet key/quota |
+| Product unit tests | 125/125 (`npm run test:product`) |
+| Product QA script | `scripts/product-qa.mjs`, 39 checks passing on dev `:8080` and built preview `:8081` with the graph service up (39–43 with key-dependent branches); the report-generation step needs a working SCNet key/quota |
 | OCR / schedule / tenant / server guards | covered by unit tests (ocr 2, schedule 5, tenant 5, audit 4, server-guard suite) and manual QA |
 
 ## What this demo is not
 
 - Not a certified gold benchmark or a market-wide validation; the DEV pack is one issuer, one bond, five documents, 16 claims. The real-document benchmark is one report (issuer-level portfolio figures, placeholder bond id).
-- G6 is a precision/rounding mismatch flagged for human review, **not** a proven misstatement. G5 records a missing publication date; G9 is informational.
-- No greenwashing, fraud, breach or compliance conclusion; no investment, legal or financial advice. No `YES` alert is asserted in the DEV pilot.
+- G6 is not raised on the MTR rounding pair: `HKD29.1 billion` and `HKD 29,075,744,705` agree within displayed rounding, so the engine does not call it a contradiction. G5 records a missing publication date; G9 is informational. Nothing here is a conclusion of misstatement.
+- No greenwashing, fraud, breach or compliance conclusion; no investment, legal or financial advice. No `YES` alert is asserted in the DEV pilot or in the MTR workspace.
 - Not OCR-by-default (OCR is opt-in, client-side, requires confirmation, and downloads `eng.traineddata` from a CDN unless `VITE_OCR_LANG_PATH` is set), not live/scheduled ingestion (the reminder is local only), not server-side multi-user storage (tenant scoping is client-side and feature-flagged; auth is off by default). State lives in the demo browser’s IndexedDB.
-- The old 31 Dec recording (engine 1.2.0 G1–G8, raw-enum badges, 37 QA checks) is superseded and should not be submitted as current evidence.
+- The old 31 Dec recording (engine 1.2.0 G1–G8, a G6 `CONTRADICTED`/`YES` alert on the rounding pair, raw-enum badges, a review that overwrote the machine signal, 37 QA checks) is superseded and must not be submitted as current evidence.
