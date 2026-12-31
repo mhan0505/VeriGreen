@@ -16,6 +16,14 @@ import {
   type ScheduleCadence,
   type ScheduleState,
 } from "@/lib/product/schedule";
+import {
+  appendAuditEntry,
+  auditExport,
+  loadAuditLog,
+  saveAuditLog,
+  type AuditAction,
+  type AuditEntry,
+} from "@/lib/product/audit";
 import { findingReview, findingScope, findingState, validateAnalysisResult } from "@/lib/product/analysis";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
@@ -689,6 +697,7 @@ export function ProductDesk() {
   const [agentLastRun, setAgentLastRun] = useState("");
   const [agentPlannerReady, setAgentPlannerReady] = useState<boolean | null>(null);
   const [schedule, setSchedule] = useState<ScheduleState>(() => loadSchedule());
+  const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => loadAuditLog());
   const [graphEngine, setGraphEngine] = useState<"unknown" | "connected" | "unavailable">("unknown");
 
   useEffect(() => {
@@ -994,6 +1003,15 @@ export function ProductDesk() {
     if (invalidateAnalysis && analysis) setAnalysisStale(true);
   }
 
+  /** Append an audit entry (ids and counts only, never page text). */
+  function recordAudit(action: AuditAction, detail: string) {
+    setAuditLog((current) => {
+      const next = appendAuditEntry(current, { action, detail });
+      saveAuditLog(next);
+      return next;
+    });
+  }
+
   async function perform<T>(label: string, action: () => Promise<T>): Promise<T | undefined> {
     setBusy(label);
     setError("");
@@ -1067,6 +1085,7 @@ export function ProductDesk() {
       };
       await commit(next);
       setOcrPreview(null);
+      recordAudit("document.ocr", `doc=${preview.documentId} page=${preview.page} confidence=${preview.confidence}`);
       setNotice(
         preview.needsReview
           ? t("OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims.")
@@ -1262,6 +1281,7 @@ export function ProductDesk() {
           setAnalysis({ result, source });
           setGraphEngine(source === "http" ? "connected" : "unavailable");
           setAnalysisStale(false);
+          recordAudit("analysis.run", `request=${result.requestId} findings=${result.findings.length} source=${source}`);
           // Persist the result locally with a canonical workspace hash so a
           // reload restores the last analysis instead of dropping it.
           try {
@@ -2054,6 +2074,7 @@ export function ProductDesk() {
       engineVersion: analysis?.result.engine?.version ?? null,
     };
     await appendReport(record);
+    recordAudit("report.generate", `findings=${selected.length} model=${model}`);
     setReportOutput({
       markdown,
       model,
@@ -2156,11 +2177,12 @@ export function ProductDesk() {
           { ...workspace, documents: [...workspace.documents, document] },
           { documentId: document.id, file },
         );
+        recordAudit("document.import", `doc=${document.id} pages=${document.pages.length} textPages=${document.pages.filter((page) => page.text.trim()).length}`);
         openDocument(document.id);
         setNotice(
           result.pages.some((page) => page.text.trim())
-            ? "PDF saved with page text. Capture evidence to create a claim."
-            : "PDF saved. No selectable text found; this document needs OCR before claims can be captured.",
+            ? t("PDF saved with page text. Capture evidence to create a claim.")
+            : t("PDF saved. No selectable text found; this document needs OCR before claims can be captured."),
         );
       } else if (dialog === "claim" && currentDoc && currentPage) {
         const evidence = {
@@ -2193,6 +2215,7 @@ export function ProductDesk() {
           claims: [...workspace.claims, claim],
           evidence: [...workspace.evidence, evidence],
         });
+        recordAudit("claim.capture", `claim=${claim.id} doc=${claim.documentId} page=${evidence.page}`);
         setNotice(t("Evidence-backed claim saved. Human review pending."));
       } else if (dialog === "metadata" && currentDoc) {
         const publicationDate = field(data, "publicationDate") || null;
@@ -2259,6 +2282,7 @@ export function ProductDesk() {
         reviewedAt: new Date().toISOString(),
       };
       await commit({ ...workspace, reviews: [...workspace.reviews, review] }, undefined, false);
+      recordAudit("review.record", `claim=${claim.id} decision=${review.decision}${review.findingId ? ` finding=${review.findingId}` : ""}`);
       form.reset();
       setNotice(t("Human review recorded. Earlier decisions remain in the history."));
     });
@@ -2408,6 +2432,7 @@ export function ProductDesk() {
                       JSON.stringify(workspace, null, 2),
                       "application/json",
                     );
+                    recordAudit("workspace.export", `documents=${workspace.documents.length} claims=${workspace.claims.length} reviews=${workspace.reviews.length}`);
                     setNotice(
                       t("Evidence pack exported with page text and review history. Original uploaded PDF bytes remain on this device."),
                     );
@@ -2441,6 +2466,31 @@ export function ProductDesk() {
                 {t("Export analysis input")}
               </Button>
             </div>
+            {auditLog.length > 0 && (
+              <details className="mt-5 border-t border-line pt-4 text-xs" data-audit-log>
+                <summary className="cursor-pointer text-muted">
+                  {t("Audit log")} · {auditLog.length}
+                </summary>
+                <ul className="mt-2 flex max-h-60 flex-col gap-2 overflow-y-auto">
+                  {auditLog.slice(-25).reverse().map((entry) => (
+                    <li key={entry.id} className="flex flex-col gap-0.5">
+                      <span className="font-mono text-[11px] text-fg">{entry.action}</span>
+                      <span className="break-words text-muted">{entry.detail}</span>
+                      <span className="text-[11px] text-muted">{new Date(entry.at).toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    className="min-h-9 border border-line px-2 text-xs"
+                    onClick={() => download("verigreen-audit-log.json", auditExport(auditLog, "json"), "application/json")}
+                  >
+                    {t("Export audit log")}
+                  </Button>
+                </div>
+              </details>
+            )}
           </div>
         </aside>
 

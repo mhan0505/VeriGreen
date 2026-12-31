@@ -251,6 +251,8 @@ OCR could not run in this browser.|Không thể chạy OCR trong trình duyệt 
 Saving OCR text…|Đang lưu văn bản OCR…|正在儲存 OCR 文字…
 OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims.|Đã lưu văn bản OCR với cờ rà soát (độ tin cậy thấp). Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字已以覆核旗標儲存（低信心度）。擷取陳述前請對照 PDF。
 OCR text saved. Check it against the PDF before capturing claims.|Đã lưu văn bản OCR. Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字已儲存。擷取陳述前請對照 PDF。
+PDF saved with page text. Capture evidence to create a claim.|Đã lưu PDF kèm văn bản theo trang. Hãy ghi nhận bằng chứng để tạo phát biểu.|PDF 已儲存並含頁面文字。請擷取證據以建立陳述。
+PDF saved. No selectable text found; this document needs OCR before claims can be captured.|Đã lưu PDF. Không tìm thấy văn bản có thể chọn; tài liệu này cần OCR trước khi ghi nhận phát biểu.|PDF 已儲存。找不到可選取文字；此文件須先進行 OCR 才能擷取陳述。
 Review pending|Chờ rà soát|待覆核
 Batch stopped:|Đã dừng lô:|批次已停止：
 Accepted claims from finished pages were saved.|Các phát biểu đã chấp nhận từ những trang hoàn tất đã được lưu.|已完成頁面所接受的陳述已儲存。
@@ -265,6 +267,8 @@ Reminders are off.|Đang tắt nhắc.|提醒已關閉。
 Run one cycle to start the reminder clock.|Chạy một chu kỳ để bắt đầu đếm nhắc.|執行一次循環以開始計算提醒。
 This is a local reminder, not a background job: nothing is sent anywhere until you press Run monitoring cycle.|Đây là nhắc cục bộ, không phải tác vụ chạy nền: không có gì được gửi đi cho đến khi bạn nhấn Chạy chu kỳ giám sát.|這只是本機提醒，並非背景工作：按下執行監察循環前不會傳送任何內容。
 Sign in to open and save your workspace. Sign-in is enabled for this deployment, so a signed-out browser cannot read or change review records.|Hãy đăng nhập để mở và lưu không gian làm việc. Bản triển khai này đã bật đăng nhập, nên trình duyệt chưa đăng nhập không thể đọc hay thay đổi hồ sơ rà soát.|請登入以開啟並儲存工作區。此部署已啟用登入，未登入的瀏覽器無法讀取或更改覆核紀錄。
+Audit log|Nhật ký kiểm toán|稽核日誌
+Export audit log|Xuất nhật ký kiểm toán|匯出稽核日誌
 no figure|không có số liệu|無數值
 Generating report…|Đang tạo báo cáo…|正在產生報告…
 unknown model|chưa rõ mô hình|模型不明
