@@ -68,9 +68,19 @@ function explainableBlock(node: Node | null): HTMLElement | null {
  * explanation only when a key is configured. It never writes to the
  * workspace, so claim, review and finding statuses are untouched.
  */
-export function PassageHelper({ locale }: { locale: Locale }) {
+export function PassageHelper({
+  locale,
+  onDocumentAction,
+  documentActionLabel,
+}: {
+  locale: Locale;
+  /** Opens a document so its text becomes selectable (closes the panel first). */
+  onDocumentAction?: () => void;
+  documentActionLabel?: string;
+}) {
   const t = (text: string) => translate(locale, text);
   const [open, setOpen] = useState(false);
+  const [selectionVersion, setSelectionVersion] = useState(0);
   const openRef = useRef(false);
   const [selection, setSelection] = useState<HelperSelection | null>(null);
   const [server, setServer] = useState<ServerInfo | null>(null);
@@ -159,7 +169,17 @@ export function PassageHelper({ locale }: { locale: Locale }) {
       document.removeEventListener("keyup", schedule);
       document.removeEventListener("touchend", schedule);
     };
+  }, [selectionVersion]);
+
+  // A navigation away from the reader leaves a selection that is no longer on
+  // screen, so drop it rather than offering to explain invisible text.
+  useEffect(() => {
+    const clear = () => setSelectionVersion((value) => value + 1);
+    window.addEventListener("verigreen:document-opened", clear);
+    return () => window.removeEventListener("verigreen:document-opened", clear);
   }, []);
+
+  useEffect(() => setSelection(null), [selectionVersion]);
 
   const selectionKey = selection
     ? `${selection.kind}|${selection.title}|${selection.page ?? ""}|${selection.text}`
@@ -355,7 +375,7 @@ export function PassageHelper({ locale }: { locale: Locale }) {
         onClick={() => setOpen(true)}
         className={`fixed bottom-4 right-4 z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-2xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
           selection
-            ? "animate-bounce border-accent bg-accent text-accent-fg hover:opacity-90 motion-reduce:animate-none"
+            ? "border-accent bg-accent text-accent-fg ring-2 ring-accent/40 ring-offset-2 ring-offset-bg hover:opacity-90"
             : "border-line bg-surface text-fg hover:bg-surface-2"
         }`}
       >
@@ -473,6 +493,20 @@ export function PassageHelper({ locale }: { locale: Locale }) {
               <li>2 · {t("Drag over a sentence to select it.")}</li>
               <li>3 · {t("The corner button turns amber: click “Explain selection”.")}</li>
             </ol>
+            {onDocumentAction && (
+              <Button
+                variant="ghost"
+                data-helper-open-document
+                className="h-auto min-h-9 border border-line px-2.5 py-1.5 text-xs"
+                onClick={() => {
+                  setOpen(false);
+                  onDocumentAction();
+                }}
+              >
+                <BookOpen size={13} />
+                {documentActionLabel ?? t("Open a source document")}
+              </Button>
+            )}
           </div>
         )}
 

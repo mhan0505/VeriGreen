@@ -477,6 +477,7 @@ Reply discarded by the output check|Câu trả lời bị loại bởi kiểm tr
 Checking helper availability.|Đang kiểm tra khả dụng của trợ lý.|正在檢查輔助工具是否可用。
 Glossary + scoped AI|Thuật ngữ + AI trong phạm vi|詞彙＋範圍受限的 AI
 Close passage helper|Đóng trợ lý đoạn văn|關閉段落輔助工具
+Open a source document|Mở một tài liệu nguồn|開啟原始文件
 Selected passage|Đoạn văn đã chọn|已選取段落
 Green-bond glossary|Thuật ngữ trái phiếu xanh|綠色債券詞彙
 Why it matters:|Vì sao quan trọng:|為何重要：

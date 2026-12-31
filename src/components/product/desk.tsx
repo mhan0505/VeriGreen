@@ -1809,6 +1809,7 @@ export function ProductDesk() {
     setPageNumber(page);
     setSelection("");
     setView("documents");
+    window.dispatchEvent(new Event("verigreen:document-opened"));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -2028,7 +2029,22 @@ export function ProductDesk() {
           onStepChange={changeGuideStep}
         />
       )}
-      {guide !== "steps" && <PassageHelper locale={locale} />}
+      {guide !== "steps" && (
+        <PassageHelper
+          locale={locale}
+          onDocumentAction={
+            docId
+              ? () => openDocument(docId, pageNumber)
+              : documents.length
+                ? () => {
+                    const first = documents[0];
+                    const evidence = workspace.evidence.find((item) => item.documentId === first.id);
+                    openDocument(first.id, evidence?.page ?? 1);
+                  }
+                : undefined
+          }
+        />
+      )}
 
       <div className="product-layout mx-auto max-w-screen-2xl">
         <aside className="product-sidebar border-b border-line p-5 lg:border-b-0 lg:border-r lg:p-6">
