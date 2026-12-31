@@ -417,6 +417,8 @@ export type AnalysisRecord = {
   source: string;
   /** SHA-256 of the canonical workspace snapshot the analysis was run on. */
   inputHash: string;
+  /** Null is document review; old records may only encode a pinned date in requestId. */
+  asOfDate?: string | null;
   /** SHA-256 of the human review-decisions snapshot at run time (newer records). */
   reviewHash?: string;
   requestId: string;

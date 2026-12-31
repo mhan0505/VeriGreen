@@ -1,21 +1,23 @@
-# VeriGreen — 3-minute demo (script v3, engine 1.2.2)
+# VeriGreen — demo walkthrough (2:47, engine 1.2.2)
 
 **Live demo:** https://baseproduct.vercel.app/ · **Source:** https://github.com/mhan0505/VeriGreen · **Hosted engine:** https://verigreen-analysis.vercel.app
 
-This script describes the **current** product (engine 1.2.2, `R1–R4 + G1–G9`) and matches the automated recorder `record-demo-en.mjs` (dry-run: 12 verified milestones, 0 page errors, 0 unexpected console errors). The stored `VeriGreen_demo.webm` (2:55, recorded 31 December 2026 on engine 1.2.0) shows the older UI — raw-enum badges, a G6 alert that engine 1.2.2 no longer raises, and a review that overwrote the machine signal — and **must be replaced** by running:
+The English-captioned screen recording (1 January 2027) runs for **167.32 seconds** at 1280 × 720. It covers a live MTR analysis and three pinned AAHK replays. The recorder checked 12 milestones and reported zero page errors, unexpected console errors or hydration warnings. Timings below are approximate.
+
+For the team workspace only: the recorder and source PDF live outside the public repository. Use a staging copy because recording replaces the video and stills. Set `DEMO_URL` to the running product URL to use a built preview.
 
 ```sh
-# dev server on :8080 and the graph service on :8787 must be healthy
+# Default: product on :8080 and graph service on :8787
 node submission/demo/record-demo-en.mjs
 ```
 
 “DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark.
 
-## 0:00–0:17 — First run and three languages
+## 0:00–0:12 — First run and three languages
 
 A fresh browser starts with an empty workspace and asks **“First time using VeriGreen?”**. The header language selector switches **English → Tiếng Việt → 繁體中文（香港）**; the prompt, workspace and guide follow, and the choice is remembered on this device. Status badges are plain-language (e.g. `Supported`, `Needs human review`, `No alert`) with the raw machine enum shown small beside the label. Every finding card opens with a **Machine proposal** badge: the rule engine’s status is a proposal, not a human decision.
 
-## 0:17–0:33 — Add a real bond and import its real report
+## 0:12–0:30 — Add a real bond and import its real report
 
 **No, go to workspace** → **Add bond**:
 
@@ -26,7 +28,7 @@ A fresh browser starts with an empty workspace and asks **“First time using Ve
 
 Then **Import PDF**: `MTR_Sustainable_Finance_Rpt_2024.pdf` (15 pages, 2024, `COMBINED_REPORT`, publisher MTR Corporation Limited). Publication date is left empty (UNKNOWN) because the report prints none. PDF.js parses the real PDF in the browser; 15 pages are stored with text, original bytes and SHA-256.
 
-## 0:33–0:58 — Four claims with exact page evidence
+## 0:30–0:54 — Four claims with exact page evidence
 
 Open the reader and capture four claims — each stores the verbatim quote, PDF page, bond, scope, basis, period and value:
 
@@ -39,7 +41,7 @@ Open the reader and capture four claims — each stores the verbatim quote, PDF 
 
 Claims 1 and 2 share one verbatim quote on p.10; claims 3 and 4 are the narrative rounding vs the table total for the same metric, period and scope. The GHG figure is issuer-level railway-operation emissions, not a bond-specific impact claim. Capture never marks a claim verified; all four stay pending human review.
 
-## 0:58–1:13 — Live graph analysis
+## 0:54–1:08 — Live graph analysis
 
 Back to library → **Findings** → clear the replay date → **Run analysis** (first run asks for consent: **I understand — allow graph analysis**; only workspace text is sent, PDF bytes and reviews stay local).
 
@@ -52,7 +54,7 @@ The **Engine status** panel states its sources explicitly:
 
 Provenance line: `verigreen-graph 1.2.2 · generic rules: active · 11 nodes / 20 edges`. Each finding says **Findings source: live graph service**.
 
-## 1:13–1:55 — Live findings on the MTR workspace
+## 1:08–1:47 — Live findings on the MTR workspace
 
 On this workspace **three** findings fire (engine 1.2.2): **G1, G5 and G9**. They are ordered for triage — items that need human review first (G1, then G5, in engine order), then supported or no-alert findings (G9). A note above the list says the order is by machine proposal and that a human decision never changes it.
 
@@ -62,17 +64,17 @@ On this workspace **three** findings fire (engine 1.2.2): **G1, G5 and G9**. The
 
 **G6 does not fire — on purpose.** `HKD29.1 billion` and `HKD 29,075,744,705` agree within displayed rounding: the engine converts supported units and keeps the displayed precision, so it cannot call the pair a contradiction. No `YES` alert is raised anywhere in this workspace. Unknown or incompatible units are never treated as contradictions either.
 
-## 1:55–2:11 — Human review and localisation
+## 1:47–2:03 — Human review and localisation
 
 On **G1**, select decision **SUPPORTED** and record:
 
 > HKD29.1 billion on p.2 is a rounded narrative figure; the table total HKD 29,075,744,705 on p.3 is the precise amount. Rounding difference flagged for human review, not a misstatement.
 
-The notice says **“Human review recorded. Earlier decisions remain in the history.”** The card now shows a separate **Human decision: Supported `SUPPORTED`** badge beside the machine badges; the story shows **Handled by: SUPPORTED** with the reason; a muted line keeps the **Original automated result: `UNVERIFIED · NEEDS_REVIEW`** struck through. The machine proposal (`UNVERIFIED` / `NEEDS_REVIEW`) is never overwritten, the card does not reorder, and the machine badge keeps its raw enum. Review decisions are append-only and never enter the analysis request.
+The G1 card keeps the machine proposal (`UNVERIFIED` / `NEEDS_REVIEW`) and displays a separate **Human decision: Supported**. Human review history is append-only and excluded from graph requests. After a review the previous analysis is marked stale. Run it again before including findings in a report.
 
 Switch the interface to Tiếng Việt and 繁體中文（香港）: finding reasons, next actions, status labels and alert chips translate; claim text and PDF quotes stay verbatim.
 
-## 2:11–2:36 — Pinned DEV replay 4 / 1 / 0
+## 2:03–2:37 — Pinned DEV replay 4 / 1 / 0
 
 Clear the workspace (or a fresh browser), **Load DEV sample (AAHK 2023)**: 5 documents, 16 claims, 16 evidence, 16 pending reviews, 4 links. For pinned replay (`requestId` starts `run-dev-replay-`) the approved fixtures are returned and the generic rules are not applied:
 
@@ -80,15 +82,17 @@ Clear the workspace (or a fresh browser), **Load DEV sample (AAHK 2023)**: 5 doc
 - **01 Sep 2024** → only `F-R4-B001`.
 - **15 Jan 2023** → explicit empty findings state.
 
-## 2:36–2:55 — Optional add-ons to show (if time allows) and closing
+## 2:37–2:47 — Closing card
 
-If time allows, show one of the new capabilities briefly:
+**Three live findings. The reviewer decides.** The card summarises G1, G5 and G9, explains why G6 was suppressed and shows the 4 / 1 / 0 replay. The closing figures are 138 product tests, 39 browser checks and 41 hand-built evaluation cases. Cross-issuer accuracy remains unmeasured.
 
-- **Agent panel → Review reminder**: choose `Weekly`; a local reminder appears (“This is a local reminder, not a background job”) — no network call, nothing runs until you press Run monitoring cycle.
-- **OCR this page** appears only on a page with no selectable text; it runs Tesseract on this device, shows a preview with confidence, and requires **Use this OCR text / Discard** before anything is saved.
+## Other controls available in the product (outside the main recording)
+
+- **Review reminder** defaults to manual use. Optional auto-run requires an open tab, a due cadence, sources with claims and graph consent. Each cycle may use model quota. Failure pauses retries; only a completed graph comparison advances the last-run time.
+- **OCR this page** runs in the browser on pages without selectable text. Check the preview and candidate table rows against the PDF. Confidence scores are heuristic; confirm or discard the text.
 - **Audit log** in the sidebar lists reviewer actions (ids and counts only) and exports JSON.
 
-Closing card: three live findings on one real report (G9 period change, G1 unit change, G5 unknown publication date), zero invented verdicts; G6 suppressed by rounding; pinned replay 4 / 1 / 0 with zero YES alerts; 125 product tests, 39–43 browser QA checks, 41 hand-built evaluation cases plus a 9-check real-document benchmark on the MTR report (single report, not a cross-issuer accuracy claim).
+The separate 16-second companion clip shows a scoped helper answer and an agent cycle on a synthetic Helios Solar example. It is separate from the MTR/AAHK recording.
 
 ## Verified counts (1 January 2027)
 
@@ -104,13 +108,12 @@ Closing card: three live findings on one real report (G9 period change, G1 unit 
 | Service tests / hand-built evaluation | all pass / 41 of 41 cases |
 | Real-document benchmark (`run_real_benchmark.py`) | 9 of 9 checks on the one MTR 2024 report (single report, placeholder bond id `B-MTR-BENCH`) |
 | Product unit tests | 138/138 (`npm run test:product`) |
-| Product QA script | `scripts/product-qa.mjs`, 39 checks passing on dev `:8080` and built preview `:8081` with the graph service up (39–43 with key-dependent branches); the report-generation step needs a working SCNet key/quota |
-| OCR / schedule / tenant / server guards | covered by unit tests (ocr 2, schedule 5, tenant 5, audit 4, server-guard suite) and manual QA |
+| Product QA | 39 checks on dev and 39 on the built preview, including configured model calls. See the two `screenshots/product-*-qa.json` files. |
+| Other coverage | Unit tests cover the OCR table heuristic, schedules, local tenant scoping, audit and route guards. Browser QA includes consent refusal and a simulated failed auto-run. |
 
 ## What this demo is not
 
 - Not a certified gold benchmark or a market-wide validation; the DEV pack is one issuer, one bond, five documents, 16 claims. The real-document benchmark is one report (issuer-level portfolio figures, placeholder bond id).
 - G6 is not raised on the MTR rounding pair: `HKD29.1 billion` and `HKD 29,075,744,705` agree within displayed rounding, so the engine does not call it a contradiction. G5 records a missing publication date; G9 is informational. Nothing here is a conclusion of misstatement.
 - No greenwashing, fraud, breach or compliance conclusion; no investment, legal or financial advice. No `YES` alert is asserted in the DEV pilot or in the MTR workspace.
-- Not OCR-by-default (OCR is opt-in, client-side, requires confirmation, and downloads `eng.traineddata` from a CDN unless `VITE_OCR_LANG_PATH` is set), not live/scheduled ingestion (the reminder is local only), not server-side multi-user storage (tenant scoping is client-side and feature-flagged; auth is off by default). State lives in the demo browser’s IndexedDB.
-- The old 31 Dec recording (engine 1.2.0 G1–G8, a G6 `CONTRADICTED`/`YES` alert on the rounding pair, raw-enum badges, a review that overwrote the machine signal, 37 QA checks) is superseded and must not be submitted as current evidence.
+- OCR is optional and downloads English language data from a CDN unless `VITE_OCR_LANG_PATH` is set. The workspace is browser-local. Optional tenant namespacing does not provide server-side storage or synchronisation. An open tab can recheck existing records; there is no closed-tab scheduler or live feed.

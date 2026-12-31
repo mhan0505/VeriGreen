@@ -29,8 +29,8 @@ secret is stored in this mirror.
 
 ## Optional live benchmark
 
-`evaluation/run_real_benchmark.py` re-checks 9 quotes from the MTR Sustainable
-Finance Report 2024 against the real PDF. The PDF is not redistributed here;
+`evaluation/run_real_benchmark.py` runs nine checks on the MTR Sustainable
+Finance Report 2024, including quote matching, unit conversion and the period delta. The PDF is not redistributed here;
 the committed `real_benchmark_report.{json,md}` record the last run in the
 full team workspace. To rerun it there, use the path expected by the script:
 `FinGraph_GreenBond_Data/02_Ban_nop_MinhAnh/greenbond/GreenBond_MinhAnh/C02_MTR/MTR_Sustainable_Finance_Rpt_2024.pdf`.

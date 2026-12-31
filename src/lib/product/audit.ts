@@ -72,9 +72,9 @@ export function appendAuditEntry(
   return next.length > MAX_ENTRIES ? next.slice(next.length - MAX_ENTRIES) : next;
 }
 
-export function loadAuditLog(): AuditEntry[] {
+export function loadAuditLog(prefix = ""): AuditEntry[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(prefix + STORAGE_KEY);
     if (!raw) return [];
     return parseAuditLog(JSON.parse(raw));
   } catch {
@@ -82,9 +82,9 @@ export function loadAuditLog(): AuditEntry[] {
   }
 }
 
-export function saveAuditLog(log: AuditEntry[]): void {
+export function saveAuditLog(log: AuditEntry[], prefix = ""): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(log.slice(-MAX_ENTRIES)));
+    localStorage.setItem(prefix + STORAGE_KEY, JSON.stringify(log.slice(-MAX_ENTRIES)));
   } catch {
     /* Storage unavailable: the session log still lives in memory. */
   }

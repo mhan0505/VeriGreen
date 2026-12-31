@@ -221,7 +221,25 @@ function download(name: string, content: string, type: string) {
 const LocaleContext = createContext<Locale>("en");
 const languageKey = "verigreen.language";
 const guideKey = "verigreen.guide-seen";
-const graphConsentKey = "verigreen.graph-consent.v1";
+async function restoredSnapshot(record: AnalysisRecord, workspace: Workspace) {
+  const date = record.asOfDate === undefined
+    ? /^run-dev-replay-(\d{4}-\d{2}-\d{2})$/.exec(record.requestId)?.[1]
+    : record.asOfDate;
+  // Reconstruct the same date-filtered, cited-pages-only input the graph saw.
+  // A legacy live result with no recoverable cutoff cannot be treated as current.
+  const request = createAnalysisRequest(workspace, date ?? null);
+  const result = validateAnalysisResult(record.result, request.workspace);
+  if (result.requestId !== record.requestId) throw new Error("Mismatched snapshot");
+  const [inputHash, reviewHash] = await Promise.all([
+    sha256Hex(stableJson(request.workspace)), sha256Hex(stableJson(workspace.reviews)),
+  ]);
+  return {
+    date: date ?? "",
+    analysis: { result, source: record.source, recordId: record.resultId, inputHash: record.inputHash },
+    stale: date === undefined || record.inputHash !== inputHash ||
+      (record.reviewHash !== undefined && record.reviewHash !== reviewHash),
+  };
+}
 
 function ruleOfFinding(findingId: string): string {
   return /^F-([RG]\d+)-/.exec(findingId)?.[1] ?? "";
@@ -700,7 +718,8 @@ export function ProductDesk() {
   const [analysis, setAnalysis] = useState<{ result: AnalysisResult; source: string; recordId?: string; inputHash?: string } | null>(null);
   const [analysisStale, setAnalysisStale] = useState(false);
   const [graphConsent, setGraphConsent] = useState<boolean | null>(null);
-  const [consentDialog, setConsentDialog] = useState(false);
+  const graphConsentKey = tenant.storagePrefix + "verigreen.graph-consent.v1";
+  const [consentDialog, setConsentDialog] = useState<"agent" | "analysis" | null>(null);
   const [storedAnalyses, setStoredAnalyses] = useState<AnalysisRecord[]>([]);
   const [returnView, setReturnView] = useState<View | null>(null);
   const [asOfDate, setAsOfDate] = useState("2025-12-31");
@@ -714,7 +733,8 @@ export function ProductDesk() {
     configuredAt: "",
     autoRun: false,
   }));
-  const autoRunRef = useRef(false);
+  const cycleActive = useRef(false);
+  const [runningCycle, setRunningCycle] = useState(false);
   // Load the audit log and schedule after mount: reading localStorage during
   // render would differ between the server HTML and the first client render.
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
@@ -725,15 +745,17 @@ export function ProductDesk() {
       const savedLanguage = localStorage.getItem(languageKey);
       if (savedLanguage === "en" || savedLanguage === "vi" || savedLanguage === "zh") setLocale(savedLanguage);
       const savedConsent = localStorage.getItem(graphConsentKey);
-      if (savedConsent === "allowed") setGraphConsent(true);
-      else if (savedConsent === "declined") setGraphConsent(false);
+      setGraphConsent(savedConsent === "allowed" ? true : savedConsent === "declined" ? false : null);
       if (localStorage.getItem(guideKey) !== "1") setGuide("ask");
     } catch {
+      setGraphConsent(null);
       setGuide("ask");
     }
-    setSchedule(loadSchedule());
-    setAuditLog(loadAuditLog());
-  }, []);
+    const savedSchedule = loadSchedule(tenant.storagePrefix);
+    setSchedule(savedSchedule);
+    setAgentLastRun(savedSchedule.lastRunAt ?? "");
+    setAuditLog(loadAuditLog(tenant.storagePrefix));
+  }, [graphConsentKey, tenant.storagePrefix]);
 
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-HK" : locale;
@@ -773,6 +795,12 @@ export function ProductDesk() {
   useEffect(() => {
     let active = true;
     configureStorageTenant(tenant);
+    setStorageReady(false);
+    setAnalysis(null);
+    setStoredAnalyses([]);
+    setWorkspace(emptyWorkspace);
+    setAgentSteps([]);
+    setConsentDialog(null);
     if (tenant.anonymous) {
       // Sign-in is enabled but nobody is signed in: do not read a previous
       // user's records and do not pretend the workspace is empty.
@@ -784,47 +812,22 @@ export function ProductDesk() {
       return () => { active = false; };
     }
     loadWorkspace()
-      .then((saved) => {
+      .then(async (saved) => {
         if (!active) return;
         if (saved) {
           setWorkspace(saved);
-          void listAnalyses(5)
-            .then((records) => {
-              if (!active) return;
-              setStoredAnalyses(records);
-              const latestRecord = records[0];
-              if (!latestRecord) return;
-              try {
-                const restored = validateAnalysisResult(latestRecord.result, saved);
-                setAnalysis({
-                  result: restored,
-                  source: latestRecord.source,
-                  recordId: latestRecord.resultId,
-                  inputHash: latestRecord.inputHash,
-                });
-                setGraphEngine(latestRecord.source === "http" ? "connected" : "unavailable");
-                setAnalysisStale(false);
-                void Promise.all([
-                  sha256Hex(stableJson(saved)),
-                  sha256Hex(stableJson(saved.reviews)),
-                ])
-                  .then(([currentHash, currentReviewHash]) => {
-                    if (!active) return;
-                    // Review decisions are stored separately from the analysis
-                    // input; if either snapshot moved, the saved result is stale.
-                    if (
-                      currentHash !== latestRecord.inputHash ||
-                      (latestRecord.reviewHash !== undefined &&
-                        currentReviewHash !== latestRecord.reviewHash)
-                    )
-                      setAnalysisStale(true);
-                  })
-                  .catch(() => {});
-              } catch {
-                // A different workspace or malformed local record must not block the manual flow.
-              }
-            })
-            .catch(() => {});
+          const records = await listAnalyses(5).catch(() => []);
+          if (!active) return;
+          setStoredAnalyses(records);
+          if (records[0]) {
+            const snapshot = await restoredSnapshot(records[0], saved).catch(() => null);
+            if (!active) return;
+            if (snapshot) {
+              setAsOfDate(snapshot.date);
+              setAnalysis(snapshot.analysis);
+              setAnalysisStale(snapshot.stale);
+            }
+          }
         }
         setStorageReady(true);
       })
@@ -1023,7 +1026,6 @@ export function ProductDesk() {
   async function commit(
     next: Workspace,
     pdf?: { documentId: string; file: Blob },
-    invalidateAnalysis = true,
   ) {
     if (!storageReady)
       throw new Error(t("Local storage is unavailable. Reload before editing to protect existing data."));
@@ -1033,14 +1035,14 @@ export function ProductDesk() {
     // Keep the previous result visible but mark it stale: the workspace no
     // longer matches the snapshot the analysis ran against. The user can
     // re-run or clear it; nothing is silently presented as current.
-    if (invalidateAnalysis && analysis) setAnalysisStale(true);
+    if (analysis) setAnalysisStale(true);
   }
 
   /** Append an audit entry (ids and counts only, never page text). */
   function recordAudit(action: AuditAction, detail: string) {
     setAuditLog((current) => {
       const next = appendAuditEntry(current, { action, detail });
-      saveAuditLog(next);
+      saveAuditLog(next, tenant.storagePrefix);
       return next;
     });
   }
@@ -1267,7 +1269,7 @@ export function ProductDesk() {
       // Sending workspace text to a graph service is opt-in. The approved DEV
       // replay file stays local and never leaves the browser.
       if (graphConsent !== true && !consentOverride) {
-        setConsentDialog(true);
+        setConsentDialog("analysis");
         throw new Error(t("Graph analysis needs your permission before any workspace text is sent. Nothing was sent."));
       }
       const request = createAnalysisRequest(workspace, asOfDate || null);
@@ -1316,11 +1318,12 @@ export function ProductDesk() {
             throw new Error(t("AnalysisResult.requestId does not match the current request."));
           const source = provider.name;
           setAnalysis({ result, source });
-          setGraphEngine(source === "http" ? "connected" : "unavailable");
+          if (source === "http") setGraphEngine("connected");
           setAnalysisStale(false);
           recordAudit("analysis.run", `request=${result.requestId} findings=${result.findings.length} source=${source}`);
           // Persist the result locally with a canonical workspace hash so a
           // reload restores the last analysis instead of dropping it.
+          let savedId: string | null = null;
           try {
             const [inputHash, reviewHash] = await Promise.all([
               sha256Hex(stableJson(request.workspace)),
@@ -1333,9 +1336,11 @@ export function ProductDesk() {
               source,
               inputHash,
               reviewHash,
+              asOfDate: request.asOfDate,
               requestId: result.requestId,
               result,
             });
+            savedId = resultId;
             setAnalysis({ result, source, recordId: resultId, inputHash });
             setStoredAnalyses(await listAnalyses(5));
           } catch {
@@ -1346,6 +1351,8 @@ export function ProductDesk() {
             `${t("Analysis loaded from")} ${t(source === "http" ? "graph service" : "approved file")}.`,
           );
           return {
+            savedId,
+            engineVersion: result.engine?.version ?? null,
             findings: result.findings.length,
             needsReview: result.findings.filter((finding) => finding.alertDecision === "NEEDS_REVIEW").length,
             requestId: result.requestId,
@@ -1376,7 +1383,8 @@ export function ProductDesk() {
     }
   }
 
-  async function runAgentCycle() {
+  async function runAgentCycle(consentOverride = false, automatic = false) {
+    if (cycleActive.current || busy || !storageReady) return;
     if (!workspace.documents.length) {
       setAgentSteps([{ label: t("No source is loaded. Add your bond and import a PDF before starting a monitoring cycle."), state: "waiting" }]);
       setError(t("The agent needs at least one source document. DEV sample is optional."));
@@ -1390,11 +1398,36 @@ export function ProductDesk() {
       setNotice(t("No claims are available yet. The agent will not infer findings from document text alone."));
       return;
     }
+    if (!graphConsent && !consentOverride) {
+      setConsentDialog("agent");
+      return;
+    }
+    cycleActive.current = true;
+    setRunningCycle(true);
+    setError("");
     setView("agent");
-    setAgentLastRun(new Date().toISOString());
-    const completedSchedule = markCycleCompleted(schedule, Date.now());
-    setSchedule(completedSchedule);
-    saveSchedule(completedSchedule);
+    let succeeded = false;
+    try {
+      succeeded = Boolean(await executeCycle(consentOverride));
+    } finally {
+      cycleActive.current = false;
+      setRunningCycle(false);
+      if (succeeded) {
+        const next = markCycleCompleted(schedule);
+        setAgentLastRun(next.lastRunAt!);
+        setSchedule(next);
+        saveSchedule(next, tenant.storagePrefix);
+      } else if (automatic || schedule.autoRun) {
+        // Leave the cycle due, but never repeat a failed paid request every minute.
+        const paused = setAutoRun(schedule, false);
+        setSchedule(paused);
+        saveSchedule(paused, tenant.storagePrefix);
+        setNotice(t("Auto-run paused after a failed cycle. Check the error and retry manually."));
+      }
+    }
+  }
+
+  async function executeCycle(consentOverride: boolean) {
     setAgentSteps([{ label: t("Agent is planning this cycle with the configured model."), state: "active" }]);
     let planResponse: Response;
     try {
@@ -1433,7 +1466,7 @@ export function ProductDesk() {
     const completed: { label: string; state: "done" | "active" | "waiting" | "error" }[] = [
       { label: `${t("Agent plan")} · ${planPayload.summary ?? ""}`, state: "done" },
     ];
-    let analysisSummary: { findings: number; needsReview: number; requestId: string; source: string } | null = null;
+    let analysisSummary: Awaited<ReturnType<typeof runAnalysis>> = null;
     const recordedSteps: AgentCycleRecord["steps"] = [];
     for (const step of planPayload.steps) {
       if (step.tool === "source_inventory") {
@@ -1446,7 +1479,7 @@ export function ProductDesk() {
       } else if (step.tool === "temporal_compare") {
         completed.push({ label: t("Temporal graph comparison is running for the selected replay date."), state: "active" });
         setAgentSteps([...completed]);
-        const result = await runAnalysis(true);
+        const result = await runAnalysis(true, consentOverride);
         if (result === null) {
           completed[completed.length - 1] = { label: t("Graph analysis is unavailable. Keep the source checks; no finding was created."), state: "error" };
           recordedSteps.push({ tool: step.tool, reason: step.reason, state: "error" });
@@ -1472,7 +1505,6 @@ export function ProductDesk() {
     // Keep the cycle in the local workspace. The model only planned; the
     // deterministic graph produced the findings and no review was decided here.
     try {
-      const latest = await listAnalyses(1);
       await appendAgentCycle({
         cycleId: newId("cycle"),
         at: new Date().toISOString(),
@@ -1481,32 +1513,30 @@ export function ProductDesk() {
         plannerModel: planPayload.model ?? null,
         summary: planPayload.summary ?? "",
         steps: recordedSteps,
-        analysisResultId: latest[0]?.resultId ?? null,
-        analysisRequestId: analysisSummary?.requestId ?? latest[0]?.requestId ?? null,
-        source: analysisSummary?.source ?? latest[0]?.source ?? null,
-        engineVersion: latest[0]?.result.engine?.version ?? null,
+        analysisResultId: analysisSummary?.savedId ?? null,
+        analysisRequestId: analysisSummary?.requestId ?? null,
+        source: analysisSummary?.source ?? null,
+        engineVersion: analysisSummary?.engineVersion ?? null,
         findingCount: analysisSummary?.findings ?? 0,
         needsHumanReview: (analysisSummary?.needsReview ?? 0) > 0,
       });
     } catch {
       // A storage quota error must not turn a completed planner cycle into a crash.
     }
+    return analysisSummary !== null && !recordedSteps.some((step) => step.state === "error");
   }
 
   useEffect(() => {
-    if (!ready || !storageReady || !schedule.autoRun) return;
+    if (!ready || !storageReady || !schedule.autoRun || busy || runningCycle || consentDialog || dialog) return;
     const tick = () => {
       const due = shouldAutoRun(schedule, {
-        active: autoRunRef.current,
+        active: cycleActive.current,
         hasSources: workspace.documents.length > 0 && workspace.claims.length > 0,
         graphConsent: graphConsent === true,
       });
       if (!due) return;
-      autoRunRef.current = true;
       setNotice(t("Scheduled review cycle due — starting one bounded cycle."));
-      void runAgentCycle().finally(() => {
-        autoRunRef.current = false;
-      });
+      void runAgentCycle(false, true);
     };
     tick();
     const timer = window.setInterval(tick, 60_000);
@@ -1514,7 +1544,7 @@ export function ProductDesk() {
     // runAgentCycle closes over current workspace/goal; re-arm when those or
     // the schedule change. The timer only exists while this tab is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, storageReady, schedule, graphConsent, workspace.documents.length, workspace.claims.length, agentGoal, asOfDate]);
+  }, [ready, storageReady, schedule, graphConsent, workspace, agentGoal, asOfDate, busy, runningCycle, consentDialog, dialog]);
 
   function openExtraction() {
     if (!currentDoc || !currentPage) return;
@@ -2031,6 +2061,12 @@ export function ProductDesk() {
     }
   }
 
+  // A multi-claim comparison needs all its cited claims in the report scope.
+  const reportFindings = analysisStale ? [] : analysis?.result.findings.filter((finding) =>
+    finding.claimIds.length > 0 && finding.claimIds.every((id) =>
+      reportSelection.includes(id) && claims.some((claim) => claim.id === id)),
+  ) ?? [];
+
   async function generateReport() {
     if (!storageReady)
       throw new Error(t("Local storage is unavailable. Reload before generating a report."));
@@ -2079,13 +2115,13 @@ export function ProductDesk() {
       title: reportTitle.trim() || "Green bond disclosure review",
       asOfDate: reportAsOf || null,
       findings,
-      ...(analysis
+      ...(analysis && !analysisStale && reportFindings.length > 0
         ? {
             analysis: {
               requestId: analysis.result.requestId,
               source: analysis.source,
               ...(analysis.result.engine ? { engine: analysis.result.engine } : {}),
-              findings: analysis.result.findings.map((finding, index) => {
+              findings: reportFindings.map((finding, index) => {
                 const state = findingState(workspace, finding);
                 return {
                   findingId: finding.id,
@@ -2144,9 +2180,9 @@ export function ProductDesk() {
       markdown,
       tokens,
       estimatedCostUsd: estimateCostUsd(tokens),
-      findingIds: analysis?.result.findings.map((finding) => finding.id) ?? [],
-      analysisRequestId: analysis?.result.requestId ?? null,
-      engineVersion: analysis?.result.engine?.version ?? null,
+      findingIds: reportFindings.map((finding) => finding.id),
+      analysisRequestId: request.analysis?.requestId ?? null,
+      engineVersion: request.analysis?.engine?.version ?? null,
     };
     await appendReport(record);
     recordAudit("report.generate", `findings=${selected.length} model=${model}`);
@@ -2357,14 +2393,14 @@ export function ProductDesk() {
         reason: field(data, "reason"),
         reviewedAt: new Date().toISOString(),
       };
-      await commit({ ...workspace, reviews: [...workspace.reviews, review] }, undefined, false);
+      await commit({ ...workspace, reviews: [...workspace.reviews, review] });
       recordAudit("review.record", `claim=${claim.id} decision=${review.decision}${review.findingId ? ` finding=${review.findingId}` : ""}`);
       form.reset();
       setNotice(t("Human review recorded. Earlier decisions remain in the history."));
     });
   }
 
-  const disabled = !ready || !!busy || !storageReady;
+  const disabled = !ready || !!busy || runningCycle || !storageReady;
   return (
     <LocaleContext.Provider value={locale}>
     <div className="min-h-screen bg-bg text-fg">
@@ -3000,7 +3036,7 @@ export function ProductDesk() {
                   </div>
                   <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
                     <Field label={t("Monitoring objective")} hint={t("This objective is sent with workspace counts to the configured planning model. Source discovery is not connected in this prototype.")}>
-                      <Textarea data-tour="agent-objective" value={agentGoal} maxLength={500} onChange={(event) => setAgentGoal(event.target.value)} />
+                      <Textarea data-tour="agent-objective" disabled={runningCycle} value={agentGoal} maxLength={500} onChange={(event) => setAgentGoal(event.target.value)} />
                     </Field>
                     <div className="flex flex-wrap gap-2">
                        {workspace.documents.length === 0 && <Button variant="primary" data-tour="source-start" disabled={disabled} onClick={startOwnDocuments}><FilePlus2 size={15} />{t("Add my bond and source")}</Button>}
@@ -3016,10 +3052,11 @@ export function ProductDesk() {
                         <select
                           className={inputClass}
                           value={schedule.cadence}
+                          disabled={disabled}
                           onChange={(event) => {
                             const next = setCadence(schedule, event.target.value as ScheduleCadence, Date.now());
                             setSchedule(next);
-                            saveSchedule(next);
+                            saveSchedule(next, tenant.storagePrefix);
                           }}
                         >
                           <option value="off">{t("Off")}</option>
@@ -3051,10 +3088,11 @@ export function ProductDesk() {
                         <input
                           type="checkbox"
                           checked={schedule.autoRun}
+                          disabled={disabled}
                           onChange={(event) => {
                             const next = setAutoRun(schedule, event.target.checked);
                             setSchedule(next);
-                            saveSchedule(next);
+                            saveSchedule(next, tenant.storagePrefix);
                           }}
                         />
                         {t("Run due review cycles automatically while this tab is open")}
@@ -3113,6 +3151,7 @@ export function ProductDesk() {
                     >
                       <Input
                         data-tour="asof-date"
+                        disabled={disabled}
                         type="date"
                         value={asOfDate}
                         onChange={(event) => {
@@ -3144,11 +3183,11 @@ export function ProductDesk() {
                   <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
                     <Badge tone="warning">{t("Stale")}</Badge>
                     <p className="mr-auto">{t("Workspace changed since this analysis — re-run to refresh, or clear it.")}</p>
-                    <Button onClick={() => void runAnalysis()}>{t("Re-run analysis")}</Button>
+                    <Button disabled={disabled} onClick={() => void runAnalysis()}>{t("Re-run analysis")}</Button>
                     <Button variant="ghost" onClick={() => { setAnalysis(null); setAnalysisStale(false); }}>{t("Clear result")}</Button>
                   </div>
                 )}
-                {analysis && storedAnalyses.length > 0 && (
+                {storedAnalyses.length > 0 && (
                   <details className="mb-4 rounded-xl border border-line bg-surface/40 px-4 py-3 text-sm">
                     <summary className="cursor-pointer text-muted">{t("Saved analysis history")} · {storedAnalyses.length}</summary>
                     <ul className="mt-3 flex flex-col gap-2">
@@ -3158,26 +3197,14 @@ export function ProductDesk() {
                           <Button
                            
                             variant="ghost"
-                            onClick={() => {
-                              if (record.resultId === analysis.recordId) return;
-                              try {
-                                const restored = validateAnalysisResult(record.result, workspace);
-                                setAnalysis({ result: restored, source: record.source, recordId: record.resultId, inputHash: record.inputHash });
-                                void Promise.all([
-                                  sha256Hex(stableJson(workspace)),
-                                  sha256Hex(stableJson(workspace.reviews)),
-                                ])
-                                  .then(([h, reviewHash]) =>
-                                    setAnalysisStale(
-                                      h !== record.inputHash ||
-                                        (record.reviewHash !== undefined && reviewHash !== record.reviewHash),
-                                    ),
-                                  )
-                                  .catch(() => {});
-                              } catch {
-                                setError(t("This saved analysis does not match the current workspace and cannot be restored."));
-                              }
-                            }}
+                            disabled={disabled || record.resultId === analysis?.recordId}
+                            onClick={() => void perform(t("Load"), async () => {
+                              const snapshot = await restoredSnapshot(record, workspace).catch(() => null);
+                              if (!snapshot) throw new Error(t("This saved analysis does not match the current workspace and cannot be restored."));
+                              setAnalysis(snapshot.analysis);
+                              setAnalysisStale(snapshot.stale);
+                              setAsOfDate(snapshot.date);
+                            })}
                           >
                             {t("Load")}
                           </Button>
@@ -3187,7 +3214,7 @@ export function ProductDesk() {
                             onClick={() => {
                               void deleteAnalysisRecord(record.resultId).then(() => {
                                 setStoredAnalyses((rows) => rows.filter((row) => row.resultId !== record.resultId));
-                                if (analysis.recordId === record.resultId) {
+                                if (analysis?.recordId === record.resultId) {
                                   setAnalysis(null);
                                   setAnalysisStale(false);
                                 }
@@ -3404,7 +3431,7 @@ export function ProductDesk() {
                     onClick={() =>
                       download(
                         "sentinel-disclosure-review.md",
-                        renderReport({ ...workspace, claims }, reconciliation, analysis),
+                        renderReport({ ...workspace, claims }, reconciliation, analysisStale ? null : analysis),
                         "text/markdown",
                       )
                     }
@@ -3488,10 +3515,12 @@ export function ProductDesk() {
                     <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
                       {t("The model writes only from the selected claims, their source quotes and — when present — the automated graph findings shown above. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A finding without human review stays pending and is never turned into a verification conclusion.")}
                     </p>
-                    {analysis && (
+                    {analysis && analysisStale && <p role="status" className="mt-3 text-sm text-muted">{t("Stale findings are excluded. Re-run analysis to include them.")}</p>}
+                    {analysis && !analysisStale && (
                       <p className="mt-3 text-xs text-muted">
-                        {t("Attached analysis:")} {" "}{analysis.result.findings.length} {" "}{t("findings")} ·{" "}
-                        {analysis.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length}{" "}
+                        {t("Only findings with all cited claims selected are included.")} {" "}
+                        {t("Attached analysis:")} {" "}{reportFindings.length} {" "}{t("findings")} ·{" "}
+                        {reportFindings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length}{" "}
                         {t("pending human review")} ·{" "}{analysis.result.engine?.version ?? "—"} ·{" "}
                         {analysis.source === "http" ? t("live graph service") : t("approved replay file")}
                       </p>
@@ -4172,10 +4201,10 @@ export function ProductDesk() {
       </Modal>
 
       <Modal
-        open={consentDialog}
+        open={consentDialog !== null}
         closeLabel={t("Close dialog")}
         onOpenChange={(open) => {
-          if (!open) setConsentDialog(false);
+          if (!open) setConsentDialog(null);
         }}
         title={t("Allow graph analysis?")}
         description={t("Graph analysis sends only the claim text, evidence quotes, cited page text and metadata described below to the configured graph service. Nothing is sent until you allow it.")}
@@ -4193,10 +4222,9 @@ export function ProductDesk() {
               onClick={() => {
                 setGraphConsent(true);
                 try { localStorage.setItem(graphConsentKey, "allowed"); } catch { /* session consent still applies */ }
-                setConsentDialog(false);
-                // Keep the agent view: the guided cycle continues on this tab,
-                // and the findings remain reachable through the tour's next step.
-                void runAnalysis(true, true);
+                setConsentDialog(null);
+                if (consentDialog === "agent") void runAgentCycle(true);
+                else void runAnalysis(false, true);
               }}
             >
               {t("I understand — allow graph analysis")}
@@ -4205,7 +4233,7 @@ export function ProductDesk() {
               onClick={() => {
                 setGraphConsent(false);
                 try { localStorage.setItem(graphConsentKey, "declined"); } catch { /* session consent still applies */ }
-                setConsentDialog(false);
+                setConsentDialog(null);
               }}
             >
               {t("Not now — keep manual workflow")}

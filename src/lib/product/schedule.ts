@@ -117,9 +117,9 @@ export function setCadence(schedule: ScheduleState, cadence: ScheduleCadence, no
   };
 }
 
-export function loadSchedule(): ScheduleState {
+export function loadSchedule(prefix = ""): ScheduleState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(prefix + STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SCHEDULE };
     return parseSchedule(JSON.parse(raw));
   } catch {
@@ -127,9 +127,9 @@ export function loadSchedule(): ScheduleState {
   }
 }
 
-export function saveSchedule(schedule: ScheduleState): void {
+export function saveSchedule(schedule: ScheduleState, prefix = ""): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(parseSchedule(schedule)));
+    localStorage.setItem(prefix + STORAGE_KEY, JSON.stringify(parseSchedule(schedule)));
   } catch {
     /* Storage unavailable: the schedule simply does not persist. */
   }

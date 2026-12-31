@@ -7,12 +7,11 @@
       "status": 200,
       "title": "VeriGreen",
       "hasCanvas": false,
-      "bodyTextLen": 832,
-      "bodyTextHash": "a8aa4daf2327e2fa64f92eb7fe80c56ed92b6cd03e4e120854fa3b80bb890715",
+      "bodyTextLen": 1328,
+      "bodyTextHash": "6b22d8587a04c9d05778f3d5bb8ad598c5f5ee9fc0a708df71f2243fbcd2ecaa",
       "bodyTextPrefix": "VeriGreen Green bond disclosure workspace Language English Tiếng",
       "horizontalOverflow": false,
       "consoleErrors": [
-        "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin",
         "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin",
         "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
       ],
@@ -25,8 +24,8 @@
       "status": 200,
       "title": "VeriGreen",
       "hasCanvas": false,
-      "bodyTextLen": 697,
-      "bodyTextHash": "afb32458be052c7d4f89d1325197c11262a47191925aebacdd48b9a0de4d4441",
+      "bodyTextLen": 1193,
+      "bodyTextHash": "52b153db7dac5568573d87b18fbf65976b384ad561175203b02c80d18ea97fee",
       "bodyTextPrefix": "VeriGreen Green bond disclosure workspace Language English Tiếng",
       "horizontalOverflow": false,
       "consoleErrors": [

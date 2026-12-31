@@ -7,7 +7,7 @@
     "DEV loader opens D005 at the source page with its 2023 wording",
     "Pinned DEV replay loads four approved findings; R4 is UNVERIFIED/NEEDS_REVIEW and no alert is YES",
     "A finding opens its cited claim in the source PDF at the evidence page",
-    "Replay 2024-09-01 returns only F-R4-B001 against the 2024-03-31 allocation claim",
+    "2024-09-01 returns R4 only; reload and history restore the correct dates and findings without false stale warnings",
     "Replay 2023-01-15 returns an explicit empty findings result",
     "A date without a pinned fixture never reuses the pinned result: the live graph service answers, or the explicit empty state shows",
     "D004 page 6 and D005 page 6 render their own cited allocation statements",
@@ -16,7 +16,7 @@
     "Document–bond applicability is a source-backed proposal, pending confirmation",
     "Report retains exact PDF page, unknown publication date and pending review status",
     "Human review history and captured claim survive a full reload",
-    "Finding review updates badges, conclusion and queue, keeps automated audit and isolates other rules on the same claim",
+    "Review isolates rules on the same claim, preserves machine badges and marks old snapshots stale for reports after reload",
     "Record-pack restore returns the workspace and pinned PDF page after clearing IndexedDB",
     "Evidence export includes history; analysis exports exclude human decisions and gate replay by publication date",
     "Library, source reader and claim dialog fit a 390px mobile viewport",
@@ -35,7 +35,7 @@
     "Scoped AI explanation returns one bounded model answer for the selected passage",
     "Passage helper never adds claims or review decisions to the workspace",
     "Findings reason and next action localize correctly in EN, VI and ZH-HK",
-    "Interactive guide walks all six steps, locks Next until the highlighted control is used, and finishes",
+    "Six-step guide gates Next; declined consent sends no plan, acceptance completes one cycle; a simulated invalid scheduled plan pauses auto-run without advancing the due date",
     "Helper also explains a selected evidence quote with its document and page context",
     "Quick guide reopens the tour from step 1 and can be skipped",
     "Interactive guide stays inside a 390 px viewport without covering its control",
@@ -45,6 +45,18 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"

@@ -1,0 +1,17 @@
+.grok/
+.git/
+.vercel/
+.tanstack/
+.env*
+**/.env*
+**/__pycache__/
+**/*.pyc
+*.log
+node_modules/
+attachments/
+artifacts/
+screenshots/
+docs/
+engine/
+proposal/
+demo/

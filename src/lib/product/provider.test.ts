@@ -5,7 +5,7 @@ import { fileProvider, httpProvider } from "./provider.ts";
 import { validateWorkspace } from "./workspace.ts";
 import { createAnalysisRequest } from "./workspace.ts";
 
-const packUrl = new URL("../../../../FinGraph_GreenBond_Data/05_Product_Bridge/workspace_dev.json", import.meta.url);
+const packUrl = new URL("../../../engine/05_Product_Bridge/workspace_dev.json", import.meta.url);
 const workspace = validateWorkspace(JSON.parse(readFileSync(packUrl, "utf8")));
 const request = { ...createAnalysisRequest(workspace, "2025-12-31"), requestId: "run-test-provider" };
 const result = {

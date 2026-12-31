@@ -312,7 +312,7 @@ test("AAHK DEV pack has the pinned document and claim counts at each replay date
   const pack = validateWorkspace(
     JSON.parse(
       readFileSync(
-        new URL("../../../../FinGraph_GreenBond_Data/05_Product_Bridge/workspace_dev.json", import.meta.url),
+        new URL("../../../engine/05_Product_Bridge/workspace_dev.json", import.meta.url),
         "utf8",
       ),
     ),

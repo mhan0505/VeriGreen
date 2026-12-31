@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseRecordPack } from "./import.ts";
 
-const packUrl = new URL("../../../../FinGraph_GreenBond_Data/05_Product_Bridge/workspace_dev.json", import.meta.url);
+const packUrl = new URL("../../../engine/05_Product_Bridge/workspace_dev.json", import.meta.url);
 const pack = JSON.parse(readFileSync(packUrl, "utf8"));
 
 test("valid JSON record pack parses and validates", () => {

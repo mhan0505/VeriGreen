@@ -173,7 +173,17 @@ try {
   assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 1);
   assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
   assert.match(await page.locator("main").innerText(), /updated through 2024-03-31/);
-  checks.push("Replay 2024-09-01 returns only F-R4-B001 against the 2024-03-31 allocation claim");
+  await page.getByText(/Saved analysis history · 2/).waitFor();
+  await page.reload();
+  await page.getByRole("tab", { name: "Findings 1", exact: true }).click();
+  assert.equal(await replayDate.inputValue(), "2024-09-01");
+  assert.equal(await page.getByText("Stale", { exact: true }).count(), 0);
+  await page.getByText(/Saved analysis history · 2/).click();
+  await page.getByRole("button", { name: "Load", exact: true }).last().click();
+  await page.getByRole("tab", { name: "Findings 4", exact: true }).waitFor();
+  assert.equal(await replayDate.inputValue(), "2025-12-31");
+  assert.equal(await page.getByText("Stale", { exact: true }).count(), 0);
+  checks.push("2024-09-01 returns R4 only; reload and history restore the correct dates and findings without false stale warnings");
 
   await replayDate.fill("2023-01-15");
   await runAnalysis(page);
@@ -373,8 +383,33 @@ try {
   assert.equal(await secondFinding.getByText("YES", { exact: true }).count(), 1);
   await record(secondFinding);
   await reviewPage.getByRole("tab", { name: "Review queue 0", exact: true }).waitFor();
+  await reviewPage.reload();
+  await reviewPage.getByRole("tab", { name: "Findings 2", exact: true }).click();
+  await reviewPage.getByText("Stale", { exact: true }).waitFor();
+  await reviewPage.getByRole("tab", { name: /^Report/ }).click();
+  await reviewPage.getByText(/Stale findings are excluded/).waitFor();
+  await reviewPage.getByRole("tab", { name: "Findings 2", exact: true }).click();
   await reviewPage.screenshot({ path: join(output, `${prefix}-resolved-findings.png`), fullPage: true });
-  checks.push("Finding review updates badges, conclusion and queue, keeps automated audit and isolates other rules on the same claim");
+  checks.push("Review isolates rules on the same claim, preserves machine badges and marks old snapshots stale for reports after reload");
+  // An invalid plan must leave the previous completion timestamp intact and pause retries.
+  let scheduledPosts = 0;
+  await reviewPage.route("**/api/agent-plan", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    scheduledPosts++;
+    await route.fulfill({ json: { steps: [], error: "QA: invalid plan" } });
+  });
+  const scheduleKey = "verigreen.monitoring-schedule.v1";
+  const previousRun = "2025-01-01T00:00:00.000Z";
+  await reviewPage.evaluate(([key, lastRunAt]) => localStorage.setItem(key, JSON.stringify({
+    cadence: "daily", lastRunAt, configuredAt: lastRunAt, autoRun: true,
+  })), [scheduleKey, previousRun]);
+  await reviewPage.reload();
+  await reviewPage.getByText(/Auto-run paused after a failed cycle/).waitFor();
+  await reviewPage.locator('[data-schedule-state="due"]').waitFor();
+  const paused = await reviewPage.evaluate((key) => JSON.parse(localStorage.getItem(key)), scheduleKey);
+  assert.equal(paused.lastRunAt, previousRun);
+  assert.equal(paused.autoRun, false);
+  assert.equal(scheduledPosts, 1);
   await reviewContext.close();
 
   const records = JSON.parse(
@@ -748,11 +783,19 @@ try {
 
   await assertAnchored(4, "bottom");
   assert.equal(await nextButton().isEnabled(), false, "Next must be locked before the agent cycle is started");
+  let plans = 0;
+  guide.on("request", (req) => { if (req.method() === "POST" && req.url().endsWith("/api/agent-plan")) plans++; });
+  await guide.locator('[data-tour="run-agent-cycle"]').click();
+  await guide.getByRole("button", { name: /Not now.*keep manual workflow/ }).click();
+  assert.equal(plans, 0);
+  assert.equal(await guide.evaluate((key) => localStorage.getItem(key), scheduleKey), null);
   await guide.locator('[data-tour="run-agent-cycle"]').click();
   // The guided cycle runs graph comparison, which asks for graph consent on a
   // fresh profile before the plan is shown. Allow it, then re-focus the tour.
   await allowGraphConsent(guide, 8000);
   await guide.getByText(/Agent plan ·/).waitFor({ timeout: 30000 });
+  await guide.waitForFunction((key) => Boolean(JSON.parse(localStorage.getItem(key))?.lastRunAt), scheduleKey);
+  assert.equal(plans, 1);
   await guide.waitForTimeout(700);
   // After consent, the analysis usually opens the Findings tab. When the
   // guided cycle started with a consent prompt, go back to Agent and re-measure
@@ -956,7 +999,7 @@ try {
   await guide.screenshot({ path: join(output, `${prefix}-agent-findings.png`) });
   checks.push("Findings reason and next action localize correctly in EN, VI and ZH-HK");
   checks.push(
-    "Interactive guide walks all six steps, locks Next until the highlighted control is used, and finishes",
+    "Six-step guide gates Next; declined consent sends no plan, acceptance completes one cycle; a simulated invalid scheduled plan pauses auto-run without advancing the due date",
   );
 
   // The same helper explains a selected evidence quote with its page context.

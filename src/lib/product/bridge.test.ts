@@ -14,7 +14,7 @@ import {
  * rebuilt by build_bridge.py; this test only guards the product contract.
  */
 const packUrl = new URL(
-  "../../../../FinGraph_GreenBond_Data/05_Product_Bridge/workspace_dev.json",
+  "../../../engine/05_Product_Bridge/workspace_dev.json",
   import.meta.url,
 );
 
@@ -77,7 +77,7 @@ test("DEV bridge keeps framework applicability and certification uncertainty unr
 
 function loadPilotJson(name: string): unknown {
   return JSON.parse(
-    readFileSync(new URL(`../../../../baseproduct/public/pilot/${name}`, import.meta.url), "utf8"),
+    readFileSync(new URL(`../../../public/pilot/${name}`, import.meta.url), "utf8"),
   );
 }
 

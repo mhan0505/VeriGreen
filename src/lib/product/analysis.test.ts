@@ -5,7 +5,7 @@ import { validateAnalysisResult, findingState, findingScope, findingTriageRank, 
 import type { AnalysisFinding } from "./contracts.ts";
 import { validateWorkspace } from "./workspace.ts";
 
-const packUrl = new URL("../../../../FinGraph_GreenBond_Data/05_Product_Bridge/workspace_dev.json", import.meta.url);
+const packUrl = new URL("../../../engine/05_Product_Bridge/workspace_dev.json", import.meta.url);
 const workspace = validateWorkspace(JSON.parse(readFileSync(packUrl, "utf8")));
 const valid = {
   contractVersion: "sentinel-analysis-v1",
