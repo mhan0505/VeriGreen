@@ -1,0 +1,42 @@
+{
+  "url": "https://baseproduct.vercel.app/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "VeriGreen",
+      "hasCanvas": false,
+      "bodyTextLen": 1466,
+      "bodyTextHash": "d30f7f893e994f8b00e775ce5b310837f8e0fe479b657caa5a2960cd4db237f2",
+      "bodyTextPrefix": "VeriGreen Green finance & ESG monitoring Language English Tiếng ",
+      "horizontalOverflow": false,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+      ],
+      "pageErrors": [],
+      "screenshot": "D:\\Hongkong AI agents\\baseproduct\\screenshots\\app-builder-production.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "VeriGreen",
+      "hasCanvas": false,
+      "bodyTextLen": 1215,
+      "bodyTextHash": "28a20ed101f446e1090b679b2784de74c36a7cb22def3cc7247619c149178b93",
+      "bodyTextPrefix": "VeriGreen Green finance & ESG monitoring Language English Tiếng ",
+      "horizontalOverflow": false,
+      "consoleErrors": [
+        "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+      ],
+      "pageErrors": [],
+      "screenshot": "D:\\Hongkong AI agents\\baseproduct\\screenshots\\app-builder-production-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "D:\\Hongkong AI agents\\baseproduct\\screenshots\\app-builder-production.json",
+  "divergesFromBaseline": false,
+  "baselineReasons": []
+}

@@ -142,7 +142,10 @@ try {
   await review.locator('button[type=submit]').click();
   await page.locator('[data-monitor-reviewed]').waitFor();
   await page.reload();
+  await page.locator('[data-tour=load-dev]:enabled').first().waitFor();
   await page.locator('[data-monitor-open]').click();
+  await page.locator('[data-monitoring-hub]').waitFor();
+  await page.locator('[data-monitor-row=esg]').waitFor();
   await page.locator('[data-monitor-reviewed]').waitFor();
   const reviewCase = JSON.parse(await exported(page,page.locator('[data-monitor-handoff]')));
   assert.equal(reviewCase.review.note,'Recheck the reporting period');
