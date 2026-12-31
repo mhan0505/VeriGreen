@@ -55,6 +55,20 @@ async function exported(page, button) {
   const file = await download;
   return readFileSync(await file.path(), "utf8");
 }
+/**
+ * Click "Run analysis". The first run in a fresh browser profile shows the
+ * graph-consent dialog; allow it once so the rest of the flow can continue.
+ */
+async function runAnalysis(page) {
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  const allow = page.getByRole("button", { name: "I understand — allow graph analysis", exact: true });
+  try {
+    await allow.waitFor({ state: "visible", timeout: 1500 });
+    await allow.click();
+  } catch {
+    /* No consent dialog: consent was remembered from an earlier run. */
+  }
+}
 
 try {
   const context = await browser.newContext({
@@ -106,15 +120,19 @@ try {
   checks.push("DEV loader opens D005 at the source page with its 2023 wording");
   await page.getByRole("button", { name: "Back to library", exact: true }).click();
   await page.getByRole("tab", { name: "Findings 0", exact: true }).click();
-  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await runAnalysis(page);
   for (const findingId of ["F-R1-B001", "F-R2-B001", "F-R3-B001", "F-R4-B001"]) {
     await page.getByRole("heading", { name: findingId, exact: true }).waitFor({ timeout: 12000 });
   }
   assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 4);
+  // Status badges show a localized label plus the raw machine enum; alert
+  // badges show plain-language labels ("No alert" / "Needs human review").
   assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 3);
   assert.equal(await page.getByText("UNVERIFIED", { exact: true }).count(), 1);
   assert.equal(await page.getByText("NEEDS_REVIEW", { exact: true }).count(), 1);
   assert.equal(await page.getByText("YES", { exact: true }).count(), 0);
+  assert.equal(await page.getByText(/^No alert/).count(), 3);
+  assert.equal(await page.getByText(/^Needs human review/).count(), 1);
   const localFindings = await page.locator("main").innerText();
   assert.match(localFindings, /up \+126 \(\+2\.1%\)/);
   assert.match(localFindings, /17,500 → 17,100 tCO2e\/year \(-400, -2\.3%\)/);
@@ -129,13 +147,15 @@ try {
   await page.getByLabel("PDF page", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("PDF page", { exact: true }).inputValue(), "10");
   assert.match(await page.locator(".document-page").innerText(), /6,177 million/);
-  await page.getByRole("button", { name: "Back to library", exact: true }).click();
+  // The reader opened from a finding remembers where it came from and shows
+  // "Back to previous view"; a plain library open shows "Back to library".
+  await page.getByRole("button", { name: /Back to (library|previous view)/, exact: false }).click();
   await page.getByRole("tab", { name: "Findings 4", exact: true }).click();
   checks.push("A finding opens its cited claim in the source PDF at the evidence page");
 
   const replayDate = page.getByLabel("Replay as-of date (optional)");
   await replayDate.fill("2024-09-01");
-  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await runAnalysis(page);
   await page.getByRole("heading", { name: "F-R4-B001", exact: true }).waitFor({ timeout: 12000 });
   assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 1);
   assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
@@ -143,13 +163,13 @@ try {
   checks.push("Replay 2024-09-01 returns only F-R4-B001 against the 2024-03-31 allocation claim");
 
   await replayDate.fill("2023-01-15");
-  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await runAnalysis(page);
   await page.getByText("No findings in this analysis result.").waitFor({ timeout: 12000 });
   assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 0);
   checks.push("Replay 2023-01-15 returns an explicit empty findings result");
 
   await replayDate.fill("2025-01-01");
-  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await runAnalysis(page);
   await page.getByText(/No analysis result yet/).first().waitFor({ timeout: 12000 });
   assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
   checks.push("A replay date without a pinned fixture leaves findings empty without a default status");
@@ -301,7 +321,7 @@ try {
   });
   await reviewPage.getByRole("tab", { name: "Evidence 1", exact: true }).waitFor();
   await reviewPage.getByRole("tab", { name: "Findings 0", exact: true }).click();
-  await reviewPage.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await runAnalysis(reviewPage);
   const firstFinding = reviewPage.getByRole("heading", { name: fakeFindings[0].id, exact: true }).locator("../..");
   await reviewPage.getByRole("heading", { name: fakeFindings[0].id, exact: true }).waitFor();
   assert.match(await firstFinding.innerText(), /Portfolio scope/);
@@ -309,7 +329,7 @@ try {
     await card.locator("select[name=decision]").selectOption("SUPPORTED");
     await card.locator("textarea[name=reason]").fill("QA: source reviewed; alert dismissed with evidence.");
     await card.getByRole("button", { name: "Record human review", exact: true }).click();
-    await card.getByText("Resolved: SUPPORTED", { exact: true }).waitFor();
+    await card.getByText("Resolved: Supported", { exact: false }).first().waitFor();
   };
   await record(firstFinding);
   await reviewPage.getByRole("tab", { name: "Review queue 1", exact: true }).waitFor();
@@ -497,7 +517,7 @@ try {
     );
 
     await extract.getByRole("tab", { name: /^Report/ }).click();
-    await extract.getByRole("heading", { name: "Generate report from selected findings" }).waitFor();
+    await extract.getByRole("heading", { name: "Generate report from selected claims and analysis findings" }).waitFor();
     const selectedLabel = await extract.locator("[data-report-selection-count]").innerText();
     assert.match(selectedLabel, /Findings · [1-9]\d* of \d+ selected/);
     await extract.getByRole("button", { name: "Generate report", exact: true }).click();
@@ -528,7 +548,10 @@ try {
   }
   await extractContext.close();
 
-  const uploadContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const uploadContext = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    acceptDownloads: true,
+  });
   const upload = await uploadContext.newPage();
   observe(upload);
   await upload.goto(baseUrl);
@@ -553,6 +576,23 @@ try {
   );
   checks.push(
     "PDF.js extracts a real uploaded PDF and persists both page text and original PDF bytes across reload",
+  );
+  // The local audit log records the document import with ids/counts only.
+  const auditPanel = upload.locator("[data-audit-log]");
+  await auditPanel.waitFor();
+  await auditPanel.locator("summary").click();
+  const auditText = await auditPanel.innerText();
+  assert.match(auditText, /document\.import/);
+  assert.match(auditText, /doc=doc-/);
+  const auditDownload = await exported(
+    upload,
+    auditPanel.getByRole("button", { name: "Export audit log", exact: true }),
+  );
+  const auditJson = JSON.parse(auditDownload);
+  assert.equal(auditJson.schema, "verigreen-audit-v1");
+  assert.ok(auditJson.entries.some((entry) => entry.action === "document.import"));
+  checks.push(
+    "Audit log records the document import and exports as verigreen-audit-v1 JSON",
   );
   await upload.getByRole("button", { name: "Import PDF", exact: true }).click();
   await upload.locator("input[name=pdf]").setInputFiles(sourceFile);

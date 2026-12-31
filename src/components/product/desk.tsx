@@ -696,8 +696,14 @@ export function ProductDesk() {
   const [agentSteps, setAgentSteps] = useState<{ label: string; state: "done" | "active" | "waiting" | "error" }[]>([]);
   const [agentLastRun, setAgentLastRun] = useState("");
   const [agentPlannerReady, setAgentPlannerReady] = useState<boolean | null>(null);
-  const [schedule, setSchedule] = useState<ScheduleState>(() => loadSchedule());
-  const [auditLog, setAuditLog] = useState<AuditEntry[]>(() => loadAuditLog());
+  const [schedule, setSchedule] = useState<ScheduleState>(() => ({
+    cadence: "off",
+    lastRunAt: null,
+    configuredAt: "",
+  }));
+  // Load the audit log and schedule after mount: reading localStorage during
+  // render would differ between the server HTML and the first client render.
+  const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [graphEngine, setGraphEngine] = useState<"unknown" | "connected" | "unavailable">("unknown");
 
   useEffect(() => {
@@ -711,6 +717,8 @@ export function ProductDesk() {
     } catch {
       setGuide("ask");
     }
+    setSchedule(loadSchedule());
+    setAuditLog(loadAuditLog());
   }, []);
 
   useEffect(() => {
@@ -1120,6 +1128,7 @@ export function ProductDesk() {
         bonds: [...workspace.bonds, ...pilot.bonds],
         documents: [...workspace.documents, ...pilot.documents],
       });
+      recordAudit("workspace.import", `pack=pilot documents=${pilot.documents.length}`);
       setNotice(
         t("Three pinned AAHK PDFs added. Publication dates and bond applicability await review."),
       );
@@ -1167,6 +1176,7 @@ export function ProductDesk() {
         setWorkspace(pack);
         setAnalysis(null);
         setBondId(pack.bonds[0]?.id ?? "all");
+        recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
         setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
         return;
       }
@@ -1192,6 +1202,7 @@ export function ProductDesk() {
         reviews: [...workspace.reviews, ...pack.reviews],
       });
       setBondId(pack.bonds[0]?.id ?? "all");
+      recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
       setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
     });
   }
@@ -2115,6 +2126,7 @@ export function ProductDesk() {
 
   function returnToPreviousView() {
     setView(returnView ?? "documents");
+    if (returnView !== "documents") setDocId(null);
     setReturnView(null);
   }
 
@@ -2570,7 +2582,7 @@ export function ProductDesk() {
                  {t("Your own source path: add bond → import PDF → capture or extract claims → run monitoring cycle")}
                </p>
             </Panel>
-          ) : currentDoc && currentPage ? (
+          ) : view === "documents" && currentDoc && currentPage ? (
             <>
               <Button
                 variant="ghost"
@@ -3105,6 +3117,7 @@ export function ProductDesk() {
                             >
                               {review && effectiveAlert === "NO" ? `${t("Resolved")}: ` : ""}
                               {t(statusLabel(effectiveStatus))}
+                              <span className="ml-1 font-mono text-[10px] opacity-60">{finding.status}</span>
                               {review && <span className="ml-1 opacity-70">· {t("Human decision")}</span>}
                             </Badge>
                             <Badge
@@ -3119,6 +3132,7 @@ export function ProductDesk() {
                                     ? "Needs human review"
                                     : "No alert",
                               )}
+                              <span className="ml-1 font-mono text-[10px] opacity-60">{finding.alertDecision}</span>
                             </Badge>
                           </div>
                           {review && <p className="mt-2 text-xs text-muted">{t("Original automated result")}: <s>{finding.status} · {finding.alertDecision}</s> · {review.reason}</p>}
