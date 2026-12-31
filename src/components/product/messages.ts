@@ -254,6 +254,16 @@ OCR text saved. Check it against the PDF before capturing claims.|Đã lưu văn
 Review pending|Chờ rà soát|待覆核
 Batch stopped:|Đã dừng lô:|批次已停止：
 Accepted claims from finished pages were saved.|Các phát biểu đã chấp nhận từ những trang hoàn tất đã được lưu.|已完成頁面所接受的陳述已儲存。
+Review reminder|Nhắc rà soát|覆核提醒
+Off|Tắt|關閉
+Daily|Hằng ngày|每日
+Weekly|Hằng tuần|每週
+Monthly|Hằng tháng|每月
+Review cycle due|Đến kỳ rà soát|到覆核週期
+Next reminder|Nhắc tiếp theo|下次提醒
+Reminders are off.|Đang tắt nhắc.|提醒已關閉。
+Run one cycle to start the reminder clock.|Chạy một chu kỳ để bắt đầu đếm nhắc.|執行一次循環以開始計算提醒。
+This is a local reminder, not a background job: nothing is sent anywhere until you press Run monitoring cycle.|Đây là nhắc cục bộ, không phải tác vụ chạy nền: không có gì được gửi đi cho đến khi bạn nhấn Chạy chu kỳ giám sát.|這只是本機提醒，並非背景工作：按下執行監察循環前不會傳送任何內容。
 no figure|không có số liệu|無數值
 Generating report…|Đang tạo báo cáo…|正在產生報告…
 unknown model|chưa rõ mô hình|模型不明

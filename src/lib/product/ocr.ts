@@ -69,7 +69,12 @@ export async function ocrPdfPage(
 
   onProgress?.("Running OCR on this device…");
   const { createWorker } = await import("tesseract.js");
+  // tesseract.js fetches eng.traineddata (≈4 MB) from its CDN unless a
+  // self-hosted langPath is configured; the page image itself never leaves
+  // the device. Set VITE_OCR_LANG_PATH to serve the traineddata locally.
+  const langPath = (import.meta.env.VITE_OCR_LANG_PATH as string | undefined)?.trim() || undefined;
   const worker = await createWorker("eng", 1, {
+    ...(langPath ? { langPath } : {}),
     logger: (message: { status?: string; progress?: number }) => {
       if (message.status === "recognizing text" && typeof message.progress === "number")
         onProgress?.(`Running OCR on this device… ${Math.round(message.progress * 100)}%`);

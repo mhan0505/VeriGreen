@@ -4,6 +4,15 @@ import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { pdfReaderHref } from "@/lib/product/links";
 import { ocrConfidenceBand, ocrNeedsReview, ocrPdfPage } from "@/lib/product/ocr";
+import {
+  loadSchedule,
+  markCycleCompleted,
+  saveSchedule,
+  scheduleStatus,
+  setCadence,
+  type ScheduleCadence,
+  type ScheduleState,
+} from "@/lib/product/schedule";
 import { findingReview, findingScope, findingState, validateAnalysisResult } from "@/lib/product/analysis";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
@@ -668,6 +677,7 @@ export function ProductDesk() {
   const [agentSteps, setAgentSteps] = useState<{ label: string; state: "done" | "active" | "waiting" | "error" }[]>([]);
   const [agentLastRun, setAgentLastRun] = useState("");
   const [agentPlannerReady, setAgentPlannerReady] = useState<boolean | null>(null);
+  const [schedule, setSchedule] = useState<ScheduleState>(() => loadSchedule());
   const [graphEngine, setGraphEngine] = useState<"unknown" | "connected" | "unavailable">("unknown");
 
   useEffect(() => {
@@ -1295,6 +1305,9 @@ export function ProductDesk() {
     }
     setView("agent");
     setAgentLastRun(new Date().toISOString());
+    const completedSchedule = markCycleCompleted(schedule, Date.now());
+    setSchedule(completedSchedule);
+    saveSchedule(completedSchedule);
     setAgentSteps([{ label: t("Agent is planning this cycle with the configured model."), state: "active" }]);
     let planResponse: Response;
     try {
@@ -2812,6 +2825,47 @@ export function ProductDesk() {
                     </div>
                   </div>
                   <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? t("Agent planner is connected. Each cycle makes one bounded model request.") : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")}</p>
+                  <div className="mt-5 border-t border-line pt-4" data-monitor-schedule>
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                      <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+                        {t("Review reminder")}
+                        <select
+                          className={inputClass}
+                          value={schedule.cadence}
+                          onChange={(event) => {
+                            const next = setCadence(schedule, event.target.value as ScheduleCadence, Date.now());
+                            setSchedule(next);
+                            saveSchedule(next);
+                          }}
+                        >
+                          <option value="off">{t("Off")}</option>
+                          <option value="daily">{t("Daily")}</option>
+                          <option value="weekly">{t("Weekly")}</option>
+                          <option value="monthly">{t("Monthly")}</option>
+                        </select>
+                      </label>
+                      {(() => {
+                        const status = scheduleStatus(schedule);
+                        return (
+                          <p className="text-xs text-muted" role="status" data-schedule-state={status.state}>
+                            {status.state === "due" && (
+                              <Badge tone="warning">{t("Review cycle due")}</Badge>
+                            )}
+                            {status.state === "scheduled" && status.nextAt !== null && (
+                              <>
+                                {t("Next reminder")}: {new Date(status.nextAt).toLocaleString()}
+                              </>
+                            )}
+                            {status.state === "off" && t("Reminders are off.")}
+                            {status.state === "unknown" && t("Run one cycle to start the reminder clock.")}
+                          </p>
+                        );
+                      })()}
+                    </div>
+                    <p className="mt-2 text-xs text-muted">
+                      {t("This is a local reminder, not a background job: nothing is sent anywhere until you press Run monitoring cycle.")}
+                    </p>
+                  </div>
                   {!workspace.documents.length && <p className="mt-2 text-sm text-muted">{t("No DEV package is required. Add your bond and import a PDF to begin; the agent will not create a finding until source-backed claims exist.")}</p>}
                   {!!workspace.documents.length && !workspace.claims.length && (
                     <Panel className="mt-4 border-line bg-surface-2">
