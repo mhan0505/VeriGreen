@@ -74,11 +74,21 @@ export const Route = createFileRoute("/api/agent-plan")({
         const checked = planSchema.safeParse(raw);
         if (!checked.success) return json({ error: "The agent plan did not match the available tools. No review cycle was started." }, 502);
         const uniqueSteps = checked.data.steps.filter((step, index, all) => all.findIndex((candidate) => candidate.tool === step.tool) === index);
+        // Keep the cycle contract deterministic even if the planner omits a tool:
+        // temporal comparison is required when claims exist, and never runs on a
+        // workspace with no source-backed claims.
+        const ordered = uniqueSteps.filter((step) => step.tool !== "human_handoff" && (step.tool !== "temporal_compare" || input.inventory.claims > 0));
+        if (input.inventory.claims > 0 && !ordered.some((step) => step.tool === "temporal_compare")) {
+          ordered.push({
+            tool: "temporal_compare" as const,
+            reason: "Claims exist in this workspace, so the validated graph comparison runs before human review.",
+          });
+        }
         const handoff = uniqueSteps.find((step) => step.tool === "human_handoff") ?? {
           tool: "human_handoff" as const,
           reason: "Present any uncertain result for human review; do not decide it automatically.",
         };
-        return json({ ...checked.data, steps: [...uniqueSteps.filter((step) => step.tool !== "human_handoff"), handoff], model });
+        return json({ ...checked.data, steps: [...ordered, handoff], model });
       },
     },
   },
