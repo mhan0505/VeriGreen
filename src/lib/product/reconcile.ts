@@ -24,15 +24,15 @@ export type ReconciliationIssue = {
 };
 
 const CURRENCY_ALIASES: { codes: string[]; pattern: RegExp }[] = [
-  { codes: ["USD"], pattern: /US\$|\bUSD\b/i },
-  { codes: ["HKD"], pattern: /HK\$|\bHKD\b/i },
-  { codes: ["CNY", "RMB"], pattern: /\bCNY\b|\bRMB\b/i },
-  { codes: ["EUR"], pattern: /€|\bEUR\b/i },
-  { codes: ["GBP"], pattern: /£|\bGBP\b/i },
-  { codes: ["JPY"], pattern: /¥|\bJPY\b/i },
-  { codes: ["SGD"], pattern: /S\$|\bSGD\b/i },
-  { codes: ["AUD"], pattern: /A\$|\bAUD\b/i },
-  { codes: ["CHF"], pattern: /\bCHF\b/i },
+  { codes: ["USD"], pattern: /US\$|\bUSD(?=\d|\b)/i },
+  { codes: ["HKD"], pattern: /HK\$|\bHKD(?=\d|\b)/i },
+  { codes: ["CNY", "RMB"], pattern: /\b(?:CNY|RMB)(?=\d|\b)/i },
+  { codes: ["EUR"], pattern: /€|\bEUR(?=\d|\b)/i },
+  { codes: ["GBP"], pattern: /£|\bGBP(?=\d|\b)/i },
+  { codes: ["JPY"], pattern: /¥|\b(?:JPY|JP¥)(?=\d|\b)/i },
+  { codes: ["SGD"], pattern: /S\$|\bSGD(?=\d|\b)/i },
+  { codes: ["AUD"], pattern: /A\$|\bAUD(?=\d|\b)/i },
+  { codes: ["CHF"], pattern: /\bCHF(?=\d|\b)/i },
 ];
 
 function currenciesIn(text: string): string[] {
@@ -57,6 +57,68 @@ function unitTokens(unit: string): string[] {
 
 const norm = (text: string) => normalizeQuote(text).toLowerCase();
 
+/** Mirrors the server's _parse_num: signed decimal, thousands groups or exponent. */
+function parseNumeric(raw: string): number | null {
+  const text = normalizeQuote(raw).replace(/\s+/g, "");
+  if (!/^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d{1,2})?$/.test(text)) return null;
+  const value = Number(text.replace(/,/g, ""));
+  return Number.isFinite(value) && Math.abs(value) < 1e100 ? value : null;
+}
+
+/** Scale implied by a unit string: "billion", "bn", "million", "m", "thousand", "k". */
+function scaleOf(unit: string): number {
+  const text = norm(unit);
+  if (/\b(?:billion|bn)\b/.test(text)) return 1e9;
+  if (/\b(?:million|mn|mm)\b/.test(text)) return 1e6;
+  if (/\b(?:thousand|k)\b/.test(text)) return 1e3;
+  return 1;
+}
+
+/**
+ * Value literals as whole numbers, never a digit run inside a larger number
+ * ("100" must not match "29,100" or "100,000"). A trailing sentence full stop
+ * is allowed.
+ */
+function numericLiterals(text: string): { value: number; raw: string }[] {
+  const out: { value: number; raw: string }[] = [];
+  const pattern = /(?<![\d.,])[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!(?:\d|\.\d|,\d))/g;
+  for (const match of text.matchAll(pattern)) {
+    const value = parseNumeric(match[0]);
+    if (value !== null) out.push({ value, raw: match[0] });
+  }
+  return out;
+}
+
+/** True when `valueRaw` (a numeric or qualitative value) appears in `text` as a whole token. */
+export function valueAppearsIn(valueRaw: string, text: string): boolean {
+  const claimed = parseNumeric(valueRaw);
+  const haystack = norm(text);
+  if (claimed !== null) return numericLiterals(haystack).some((literal) => literal.value === claimed);
+  const needle = norm(valueRaw);
+  return Boolean(needle) && haystack.includes(needle);
+}
+
+function valueFound(valueRaw: string, unit: string, quoteText: string, pageText: string) {
+  const claimed = parseNumeric(valueRaw);
+  if (claimed !== null) {
+    const scale = scaleOf(unit);
+    const targets = scale === 1 ? [claimed] : [claimed, claimed * scale];
+    const hit = (text: string) => {
+      const literals = numericLiterals(text);
+      return literals.some((literal) => targets.some((target) => Math.abs(literal.value - target) <= Math.abs(target) * 1e-12));
+    };
+    return { inQuote: hit(quoteText), onPage: hit(pageText), numeric: true };
+  }
+  const needle = norm(valueRaw);
+  return { inQuote: quoteText.includes(needle), onPage: pageText.includes(needle), numeric: false };
+}
+
+function containsUnitToken(text: string, token: string): boolean {
+  if (token.length <= 2)
+    return new RegExp(`(?<![a-z0-9])${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`).test(text);
+  return text.includes(token);
+}
+
 export function reconcileClaim(
   claim: Claim,
   quotes: string[],
@@ -75,14 +137,15 @@ export function reconcileClaim(
     });
   }
 
-  const hasNumericValue = /\d/.test(claim.valueRaw);
+  const claimNumeric = parseNumeric(claim.valueRaw);
+  const hasNumericValue = claimNumeric !== null;
   if (!hasNumericValue) return issues;
 
   if (claim.valueRaw.trim()) {
-    const value = norm(claim.valueRaw);
-    if (!quoteText.includes(value)) {
+    const found = valueFound(claim.valueRaw, claim.unit, quoteText, pageText);
+    if (!found.inQuote) {
       issues.push(
-        pageText.includes(value)
+        found.onPage
           ? {
               code: "VALUE_NOT_IN_QUOTE",
               field: "valueRaw",
@@ -125,7 +188,9 @@ export function reconcileClaim(
     const tokens = unitTokens(unit);
     const missing = tokens.filter((token) => {
       const pattern = tokenPattern(token);
-      return pattern ? !(pattern.test(quoteText) || pattern.test(pageText)) : !quoteText.includes(token) && !pageText.includes(token);
+      return pattern
+        ? !(pattern.test(quoteText) || pattern.test(pageText))
+        : !containsUnitToken(quoteText, token) && !containsUnitToken(pageText, token);
     });
     if (tokens.length && missing.length === tokens.length) {
       issues.push({

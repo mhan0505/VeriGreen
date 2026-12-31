@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { DEFAULT_EXTRACTION_MODEL } from "@/lib/product/pipeline";
 import { json, scnetConfig } from "@/lib/product/scnet.server";
+import { checkGlobalBudget, guardRequest, rateLimitResponse } from "@/lib/product/server-guard";
 
 const requestSchema = z.object({
   objective: z.string().trim().min(8).max(500),
@@ -34,6 +35,12 @@ export const Route = createFileRoute("/api/agent-plan")({
         } catch {
           return json({ error: "The agent planning request was not valid." }, 400);
         }
+        const decision = guardRequest(request, "agent-plan");
+        if (!decision.allowed)
+          return rateLimitResponse(decision, "Too many agent planning requests. Wait a few minutes and try again.");
+        const budget = checkGlobalBudget(Date.now());
+        if (!budget.allowed)
+          return rateLimitResponse(budget, "The daily model call budget for this deployment is exhausted. Try again tomorrow.");
 
         const tools = [
           "source_inventory: inspect counts and metadata already in the workspace",

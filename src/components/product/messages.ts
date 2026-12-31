@@ -699,6 +699,18 @@ const dynamicNextTemplates: DynamicTemplate[] = [
     vi: "Soát cam kết trong framework và số thực tế trong báo cáo; ghi nhận lý do chênh lệch hoặc nâng mức cảnh báo.",
     zh: "核對框架承諾與申報實際數字；記錄差異原因或提升警報層級。",
   },
+  {
+    pattern: /^Metric "(.+?)" \(bond (.+?)\) thay đổi từ (.+?) \((.+?)\) sang (.+?) \((.+?)\): (.+?) \((.+?)%\)\. Đây là thông tin thay đổi theo kỳ, không phải mâu thuẫn\.$/,
+    en: 'Metric "{1}" (bond {2}) changed from {3} ({4}) to {5} ({6}): {7} ({8}%). This is a period-over-period change, not a contradiction.',
+    vi: 'Metric "{1}" (bond {2}) thay đổi từ {3} ({4}) sang {5} ({6}): {7} ({8}%). Đây là thông tin thay đổi theo kỳ, không phải mâu thuẫn.',
+    zh: '指標「{1}」（債券 {2}）由 {3}（{4}）變為 {5}（{6}）：{7}（{8}%）。此為期間變動資訊，並非矛盾。',
+  },
+  {
+    pattern: /^Ghi nhận thay đổi theo kỳ khi viết báo cáo; không đổi finding này thành cảnh báo mâu thuẫn\.$/,
+    en: "Note the period change in the report; do not turn this finding into a contradiction alert.",
+    vi: "Ghi nhận thay đổi theo kỳ khi viết báo cáo; không đổi finding này thành cảnh báo mâu thuẫn.",
+    zh: "在報告中記錄期間變動；不要把此發現當作矛盾警報。",
+  },
 ];
 
 function translateDynamic(locale: Locale, text: string): string | null {

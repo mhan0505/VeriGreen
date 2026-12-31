@@ -86,6 +86,48 @@ test("qualitative claims without digits do not produce numeric reconciliation no
   assert.deepEqual(issues, []);
 });
 
+test("a value that is only a substring of a larger number does not count as present", () => {
+  // "100" must not be satisfied by the digits inside "29,100": it is absent
+  // from both the quote and the page, so it is reported as not on the page
+  // (not silently accepted as a match).
+  const q = "In 2023 the issuer allocated US$29,100 million to the project.";
+  const issues = reconcileClaim(claim({ valueRaw: "100", reportingPeriod: "2023" }), [q], [q]);
+  assert.ok(issues.some((issue) => issue.code === "VALUE_NOT_ON_PAGE"));
+  assert.ok(!issues.some((issue) => issue.code === "VALUE_NOT_IN_QUOTE"));
+});
+
+test("comma formatting does not decide presence", () => {
+  const q = "In 2024 the issuer allocated US$7,850 million to the project.";
+  assert.deepEqual(reconcileClaim(claim({ valueRaw: "7850" }), [q], [q]), []);
+  assert.deepEqual(reconcileClaim(claim({ valueRaw: "7,850" }), [q], [q]), []);
+});
+
+test("a rounded or partial decimal is not accepted as the quoted value", () => {
+  const issues = reconcileClaim(claim({ valueRaw: "500.5" }), [quote], [page]);
+  assert.ok(issues.some((issue) => issue.code === "VALUE_NOT_ON_PAGE"));
+});
+
+test("glued currency unit HKD29.1 counts as the unit", () => {
+  const q = "In 2024 the project allocated HKD29.1 billion to the works.";
+  const issues = reconcileClaim(
+    claim({ valueRaw: "29.1", unit: "HKD billion", reportingPeriod: "2024" }),
+    [q],
+    [q],
+  );
+  assert.deepEqual(issues, []);
+});
+
+test("a claim in billions matches the same figure written out in full", () => {
+  const q = "In 2024 the project spent HK$29,100,000,000 on the works.";
+  const issues = reconcileClaim(
+    claim({ valueRaw: "29.1", unit: "HKD billion", reportingPeriod: "2024" }),
+    [q],
+    [q],
+  );
+  assert.ok(!issues.some((issue) => issue.code === "VALUE_NOT_ON_PAGE"));
+  assert.ok(!issues.some((issue) => issue.code === "VALUE_NOT_IN_QUOTE"));
+});
+
 test("workspaceReconciliation maps issues per claim using its own evidence and page", () => {
   const workspace: Workspace = emptyWorkspace();
   workspace.issuers.push({ id: "issuer", legalName: "Synthetic issuer" });

@@ -6,8 +6,7 @@ export function fileProvider(url: string): AnalysisProvider {
     name: "file",
     async analyze(request, signal) {
       const response = await fetch(url, { signal });
-      if (!response.ok)
-        throw new Error(`Không đọc được kết quả phân tích (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(`The approved analysis replay file could not be read (HTTP ${response.status}).`);
       return validateAnalysisResult(await response.json(), request.workspace);
     },
   };
@@ -23,7 +22,7 @@ export function httpProvider(base: string): AnalysisProvider {
         body: JSON.stringify(request),
         signal,
       });
-      if (!response.ok) throw new Error(`Graph trả HTTP ${response.status}.`);
+      if (!response.ok) throw new Error(`The graph service returned HTTP ${response.status}.`);
       return validateAnalysisResult(await response.json(), request.workspace);
     },
   };

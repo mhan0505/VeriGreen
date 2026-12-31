@@ -7,6 +7,7 @@ import {
   validateReportOutput,
 } from "@/lib/product/report";
 import { json, scnetConfig } from "@/lib/product/scnet.server";
+import { checkGlobalBudget, guardRequest, rateLimitResponse } from "@/lib/product/server-guard";
 
 /**
  * Server-only report generation. The model writes Markdown from the supplied
@@ -36,6 +37,12 @@ export const Route = createFileRoute("/api/report")({
         if (!parsed.findings.length) {
           return json({ error: "Select at least one finding to generate a report." }, 422);
         }
+        const decision = guardRequest(request, "report");
+        if (!decision.allowed)
+          return rateLimitResponse(decision, "Too many report requests. Wait a few minutes and try again.");
+        const budget = checkGlobalBudget(Date.now());
+        if (!budget.allowed)
+          return rateLimitResponse(budget, "The daily model call budget for this deployment is exhausted. Try again tomorrow.");
 
         const model = config.model;
         const startedAt = Date.now();
@@ -88,13 +95,12 @@ export const Route = createFileRoute("/api/report")({
           model?: string;
         } | null;
         const markdown = (payload?.choices?.[0]?.message?.content ?? "").trim();
-        const check = validateReportOutput(markdown, parsed.findings);
+        const check = validateReportOutput(markdown, parsed.findings, parsed.analysis);
         if (!check.ok) {
           return json(
             {
               error: `The generated report was rejected: ${check.problem}`,
               model: payload?.model ?? model,
-              raw: markdown.slice(0, 4000),
             },
             502,
           );

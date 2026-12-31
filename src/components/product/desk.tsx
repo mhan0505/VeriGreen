@@ -1,9 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+﻿import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { pdfReaderHref } from "@/lib/product/links";
-import { findingReview, findingScope, findingState } from "@/lib/product/analysis";
+import { findingReview, findingScope, findingState, validateAnalysisResult } from "@/lib/product/analysis";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
@@ -73,6 +73,12 @@ import {
   putCachedExtraction,
   appendReport,
   listReports,
+  appendAnalysis,
+  listAnalyses,
+  appendAgentCycle,
+  deleteAnalysisRecord,
+  type AnalysisRecord,
+  type AgentCycleRecord,
   type ExtractionRun,
   type CachedExtraction,
   type ReportRecord,
@@ -190,6 +196,7 @@ function download(name: string, content: string, type: string) {
 const LocaleContext = createContext<Locale>("en");
 const languageKey = "verigreen.language";
 const guideKey = "verigreen.guide-seen";
+const graphConsentKey = "verigreen.graph-consent.v1";
 
 function ruleOfFinding(findingId: string): string {
   return /^F-([RG]\d+)-/.exec(findingId)?.[1] ?? "";
@@ -629,7 +636,12 @@ export function ProductDesk() {
     estimatedCostUsd: number;
   } | null>(null);
   const [reportHistory, setReportHistory] = useState<ReportRecord[]>([]);
-  const [analysis, setAnalysis] = useState<{ result: AnalysisResult; source: string } | null>(null);
+  const [analysis, setAnalysis] = useState<{ result: AnalysisResult; source: string; recordId?: string; inputHash?: string } | null>(null);
+  const [analysisStale, setAnalysisStale] = useState(false);
+  const [graphConsent, setGraphConsent] = useState<boolean | null>(null);
+  const [consentDialog, setConsentDialog] = useState(false);
+  const [storedAnalyses, setStoredAnalyses] = useState<AnalysisRecord[]>([]);
+  const [returnView, setReturnView] = useState<View | null>(null);
   const [asOfDate, setAsOfDate] = useState("2025-12-31");
   const [agentGoal, setAgentGoal] = useState("Monitor this workspace for material allocation, impact and reporting changes.");
   const [agentSteps, setAgentSteps] = useState<{ label: string; state: "done" | "active" | "waiting" | "error" }[]>([]);
@@ -639,8 +651,11 @@ export function ProductDesk() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(languageKey);
-      if (saved === "en" || saved === "vi" || saved === "zh") setLocale(saved);
+      const savedLanguage = localStorage.getItem(languageKey);
+      if (savedLanguage === "en" || savedLanguage === "vi" || savedLanguage === "zh") setLocale(savedLanguage);
+      const savedConsent = localStorage.getItem(graphConsentKey);
+      if (savedConsent === "allowed") setGraphConsent(true);
+      else if (savedConsent === "declined") setGraphConsent(false);
       if (localStorage.getItem(guideKey) !== "1") setGuide("ask");
     } catch {
       setGuide("ask");
@@ -687,7 +702,35 @@ export function ProductDesk() {
     loadWorkspace()
       .then((saved) => {
         if (!active) return;
-        if (saved) setWorkspace(saved);
+        if (saved) {
+          setWorkspace(saved);
+          void listAnalyses(5)
+            .then((records) => {
+              if (!active) return;
+              setStoredAnalyses(records);
+              const latestRecord = records[0];
+              if (!latestRecord) return;
+              try {
+                const restored = validateAnalysisResult(latestRecord.result, saved);
+                setAnalysis({
+                  result: restored,
+                  source: latestRecord.source,
+                  recordId: latestRecord.resultId,
+                  inputHash: latestRecord.inputHash,
+                });
+                setGraphEngine(latestRecord.source === "http" ? "connected" : "unavailable");
+                setAnalysisStale(false);
+                void sha256Hex(stableJson(saved))
+                  .then((currentHash) => {
+                    if (active && currentHash !== latestRecord.inputHash) setAnalysisStale(true);
+                  })
+                  .catch(() => {});
+              } catch {
+                // A different workspace or malformed local record must not block the manual flow.
+              }
+            })
+            .catch(() => {});
+        }
         setStorageReady(true);
       })
       .catch((reason) => {
@@ -890,7 +933,10 @@ export function ProductDesk() {
     const checked = validateWorkspace(next);
     await saveWorkspace(checked, pdf);
     setWorkspace(checked);
-    if (invalidateAnalysis) setAnalysis(null);
+    // Keep the previous result visible but mark it stale: the workspace no
+    // longer matches the snapshot the analysis ran against. The user can
+    // re-run or clear it; nothing is silently presented as current.
+    if (invalidateAnalysis && analysis) setAnalysisStale(true);
   }
 
   async function perform<T>(label: string, action: () => Promise<T>): Promise<T | undefined> {
@@ -1037,8 +1083,14 @@ export function ProductDesk() {
     setDialog(workspace.bonds.length ? "upload" : "bond");
   }
 
-  async function runAnalysis(keepAgentView = false) {
+  async function runAnalysis(keepAgentView = false, consentOverride = false) {
     const completedResult = await perform(t("Running graph analysis…"), async () => {
+      // Sending workspace text to a graph service is opt-in. The approved DEV
+      // replay file stays local and never leaves the browser.
+      if (graphConsent !== true && !consentOverride) {
+        setConsentDialog(true);
+        throw new Error(t("Graph analysis needs your permission before any workspace text is sent. Nothing was sent."));
+      }
       const request = createAnalysisRequest(workspace, asOfDate || null);
       const base = import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787";
       const replayFile =
@@ -1048,7 +1100,9 @@ export function ProductDesk() {
       let isPinnedDevReplay = false;
       if (["2025-12-31", "2024-09-01", "2023-01-15"].includes(request.asOfDate ?? "")) {
         try {
-          const pinnedResponse = await fetch("/pilot/workspace.dev.json");
+          const pinnedResponse = await fetch("/pilot/workspace.dev.json", {
+            signal: AbortSignal.timeout(3000),
+          });
           if (pinnedResponse.ok) {
             const pinnedWorkspace = validateWorkspace(await pinnedResponse.json());
             const pinnedRequest = createAnalysisRequest(pinnedWorkspace, request.asOfDate);
@@ -1059,14 +1113,20 @@ export function ProductDesk() {
         }
       }
       if (isPinnedDevReplay) request.requestId = `run-dev-replay-${request.asOfDate}`;
-      const providers = [
-        httpProvider(base),
-        ...(isPinnedDevReplay ? [fileProvider(replayFile)] : []),
-      ];
+      // The approved DEV replay is pinned and local; otherwise only the
+      // consented graph service is contacted. The local replay file is tried
+      // first for the pinned DEV fixtures so the demo never depends on a cold
+      // serverless start; user data never falls back to a replay file.
+      const providers = isPinnedDevReplay
+        ? [fileProvider(replayFile), httpProvider(base)]
+        : [httpProvider(base)];
       let lastError: unknown;
       for (const provider of providers) {
         const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 3000);
+        // Hosted serverless cold starts can exceed a few seconds; allow up to
+        // 20s for the live graph, keeping 3s only for the local replay read.
+        const timeoutMs = provider.name === "http" ? 20_000 : 3_000;
+        const timer = window.setTimeout(() => controller.abort(), timeoutMs);
         try {
           const providerRequest =
             provider.name === "file" && isPinnedDevReplay
@@ -1075,11 +1135,31 @@ export function ProductDesk() {
           const result = await provider.analyze(providerRequest, controller.signal);
           if (result.requestId !== providerRequest.requestId)
             throw new Error(t("AnalysisResult.requestId does not match the current request."));
-          setAnalysis({ result, source: provider.name });
-          setGraphEngine(provider.name === "http" ? "connected" : "unavailable");
+          const source = provider.name;
+          setAnalysis({ result, source });
+          setGraphEngine(source === "http" ? "connected" : "unavailable");
+          setAnalysisStale(false);
+          // Persist the result locally with a canonical workspace hash so a
+          // reload restores the last analysis instead of dropping it.
+          try {
+            const inputHash = await sha256Hex(stableJson(request.workspace));
+            const resultId = newId("analysis");
+            await appendAnalysis({
+              resultId,
+              at: new Date().toISOString(),
+              source,
+              inputHash,
+              requestId: result.requestId,
+              result,
+            });
+            setAnalysis({ result, source, recordId: resultId, inputHash });
+            setStoredAnalyses(await listAnalyses(5));
+          } catch {
+            // Local persistence failure must not hide a valid in-memory result.
+          }
           if (!keepAgentView) setView("findings");
           setNotice(
-            `${t("Analysis loaded from")} ${t(provider.name === "http" ? "graph service" : "approved file")}.`,
+            `${t("Analysis loaded from")} ${t(source === "http" ? "graph service" : "approved file")}.`,
           );
           return {
             findings: result.findings.length,
@@ -1091,7 +1171,6 @@ export function ProductDesk() {
           window.clearTimeout(timer);
         }
       }
-      setAnalysis(null);
       throw new Error(
         `${t("No analysis result yet: the graph is not ready. The manual workflow still works.")} ${messageOf(lastError)}`,
       );
@@ -1101,15 +1180,13 @@ export function ProductDesk() {
 
   async function checkGraphConnection() {
     const base = import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787";
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3000);
     try {
-      const response = await fetch(`${base.replace(/\/$/, "")}/health`, { signal: controller.signal });
+      const response = await fetch(`${base.replace(/\/$/, "")}/health`, {
+        signal: AbortSignal.timeout(3000),
+      });
       setGraphEngine(response.ok ? "connected" : "unavailable");
     } catch {
       setGraphEngine("unavailable");
-    } finally {
-      window.clearTimeout(timer);
     }
   }
 
@@ -1140,9 +1217,12 @@ export function ProductDesk() {
           inventory: { documents: workspace.documents.length, claims: workspace.claims.length, evidence: workspace.evidence.length },
           replayDate: asOfDate || null,
         }),
+        signal: AbortSignal.timeout(35_000),
       });
-    } catch {
+    } catch (reason) {
+      const timedOut = reason instanceof Error && (reason.name === "TimeoutError" || reason.name === "AbortError");
       setAgentSteps([{ label: t("Agent planning is unavailable. No review cycle was started."), state: "error" }]);
+      setError(timedOut ? "Agent planning timed out. No review cycle was started." : "Agent planning is unavailable.");
       return;
     }
     const planPayload = await planResponse.json().catch(() => ({})) as {
@@ -1158,37 +1238,63 @@ export function ProductDesk() {
     }
 
     const completed: { label: string; state: "done" | "active" | "waiting" | "error" }[] = [
-      { label: `${t("Agent plan")} · ${planPayload.summary}`, state: "done" },
+      { label: `${t("Agent plan")} · ${planPayload.summary ?? ""}`, state: "done" },
     ];
     let analysisSummary: { findings: number; needsReview: number } | null = null;
+    const recordedSteps: AgentCycleRecord["steps"] = [];
     for (const step of planPayload.steps) {
       if (step.tool === "source_inventory") {
         completed.push({ label: `${t("Source inventory checked:")} ${workspace.documents.length} ${t("documents")}, ${workspace.claims.length} ${t("claims")}, ${workspace.evidence.length} ${t("evidence records")}. ${step.reason}`, state: "done" });
+        recordedSteps.push({ tool: step.tool, reason: step.reason, state: "done" });
       } else if (step.tool === "evidence_check") {
         const issueCount = [...reconciliation.values()].reduce((sum, issues) => sum + issues.filter((issue) => issue.severity === "REVIEW").length, 0);
         completed.push({ label: `${t("Evidence checks complete:")} ${workspace.evidence.length} ${t("evidence records")}; ${issueCount} ${t("items need source review")}. ${step.reason}`, state: "done" });
+        recordedSteps.push({ tool: step.tool, reason: step.reason, state: "done" });
       } else if (step.tool === "temporal_compare") {
         completed.push({ label: t("Temporal graph comparison is running for the selected replay date."), state: "active" });
         setAgentSteps([...completed]);
         const result = await runAnalysis(true);
         if (result === null) {
           completed[completed.length - 1] = { label: t("Graph analysis is unavailable. Keep the source checks; no finding was created."), state: "error" };
+          recordedSteps.push({ tool: step.tool, reason: step.reason, state: "error" });
           setAgentSteps([...completed]);
-          return;
+          break;
         }
         analysisSummary = result;
         completed[completed.length - 1] = { label: `${t("Graph comparison returned")} ${result.findings} ${t("findings")}. ${step.reason}`, state: "done" };
+        recordedSteps.push({ tool: step.tool, reason: step.reason, state: "done" });
       } else if (step.tool === "human_handoff") {
         const needsReview = analysisSummary?.needsReview ?? 0;
         completed.push({ label: `${t("Human handoff prepared:")} ${needsReview} ${t("findings need human review")}. ${step.reason}`, state: needsReview ? "waiting" : "done" });
+        recordedSteps.push({ tool: step.tool, reason: step.reason, state: needsReview ? "waiting" : "done" });
       }
       setAgentSteps([...completed]);
     }
     if (!planPayload.steps.some((step) => step.tool === "human_handoff")) {
       completed.push({ label: t("No review decision was made automatically. Open the review queue to resolve any flagged item."), state: "waiting" });
+      recordedSteps.push({ tool: "human_handoff", reason: "Not emitted by planner; review remains manual.", state: "waiting" });
     }
     setAgentSteps(completed);
     setView("agent");
+    // Keep the cycle in the local workspace. The model only planned; the
+    // deterministic graph produced the findings and no review was decided here.
+    try {
+      const latest = await listAnalyses(1);
+      await appendAgentCycle({
+        cycleId: newId("cycle"),
+        at: new Date().toISOString(),
+        goal: agentGoal,
+        replayDate: asOfDate || null,
+        plannerModel: planPayload.model ?? null,
+        summary: planPayload.summary ?? "",
+        steps: recordedSteps,
+        analysisResultId: latest[0]?.resultId ?? null,
+        engineVersion: latest[0]?.result.engine?.version ?? null,
+        findingCount: analysisSummary?.findings ?? 0,
+      });
+    } catch {
+      // A storage quota error must not turn a completed planner cycle into a crash.
+    }
   }
 
   function openExtraction() {
@@ -1750,11 +1856,38 @@ export function ProductDesk() {
       title: reportTitle.trim() || "Green bond disclosure review",
       asOfDate: reportAsOf || null,
       findings,
+      ...(analysis
+        ? {
+            analysis: {
+              requestId: analysis.result.requestId,
+              source: analysis.source,
+              ...(analysis.result.engine ? { engine: analysis.result.engine } : {}),
+              findings: analysis.result.findings.map((finding, index) => {
+                const state = findingState(workspace, finding);
+                return {
+                  findingId: finding.id,
+                  rule: /^F-([RG]+\d+)-/.exec(finding.id)?.[1] ?? `F${index + 1}`,
+                  claimIds: finding.claimIds,
+                  evidenceIds: finding.evidenceIds,
+                  status: finding.status,
+                  alertDecision: finding.alertDecision,
+                  reason: finding.reason,
+                  nextAction: finding.nextAction,
+                  effectiveStatus: state.status,
+                  effectiveAlertDecision: state.alertDecision,
+                  reviewDecision: state.review?.decision ?? null,
+                  reviewReason: state.review?.reason ?? null,
+                };
+              }),
+            },
+          }
+        : {}),
     };
     const response = await fetch("/api/report", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(request),
+      signal: AbortSignal.timeout(125_000),
     });
     const result = (await response.json().catch(() => ({}))) as {
       error?: string;
@@ -1766,7 +1899,7 @@ export function ProductDesk() {
     };
     if (!response.ok) throw new Error(result.error || t("The report could not be generated."));
     const markdown = String(result.markdown ?? "");
-    const check = validateReportOutput(markdown, findings);
+    const check = validateReportOutput(markdown, findings, request.analysis);
     if (!check.ok) throw new Error(`${t("The generated report was rejected:")} ${check.problem}`);
     const model = result.model ?? "unknown";
     const promptVersion = result.promptVersion ?? REPORT_PROMPT_VERSION;
@@ -1788,6 +1921,9 @@ export function ProductDesk() {
       markdown,
       tokens,
       estimatedCostUsd: estimateCostUsd(tokens),
+      findingIds: analysis?.result.findings.map((finding) => finding.id) ?? [],
+      analysisRequestId: analysis?.result.requestId ?? null,
+      engineVersion: analysis?.result.engine?.version ?? null,
     };
     await appendReport(record);
     setReportOutput({
@@ -1808,6 +1944,7 @@ export function ProductDesk() {
 
   function switchView(value: View) {
     setView(value);
+    if (value !== "documents") setReturnView(null);
     if (value === "report") {
       setReportSelection(claims.map((claim) => claim.id));
       listReports(15)
@@ -1817,11 +1954,19 @@ export function ProductDesk() {
   }
 
   function openDocument(documentId: string, page = 1) {
+    // Remember which tab the reader came from so "Back" returns to Findings
+    // (with its filters/state intact) instead of always landing on Documents.
+    if (view !== "documents") setReturnView(view);
     setDocId(documentId);
     setPageNumber(page);
     setSelection("");
     setView("documents");
     window.dispatchEvent(new Event("verigreen:document-opened"));
+  }
+
+  function returnToPreviousView() {
+    setView(returnView ?? "documents");
+    setReturnView(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -2242,9 +2387,16 @@ export function ProductDesk() {
             </Panel>
           ) : currentDoc && currentPage ? (
             <>
-              <Button variant="ghost" className="mb-4 pl-0" onClick={() => setDocId(null)}>
+              <Button
+                variant="ghost"
+                className="mb-4 pl-0"
+                onClick={() => {
+                  if (returnView) returnToPreviousView();
+                  else setDocId(null);
+                }}
+              >
                 <ArrowLeft size={16} />
-                {t("Back to library")}
+                {returnView ? t("Back to previous view") : t("Back to library")}
               </Button>
               <Panel>
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -2585,6 +2737,57 @@ export function ProductDesk() {
                   workspace={workspace}
                   onCheck={() => void checkGraphConnection()}
                 />
+                {analysis && analysisStale && (
+                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
+                    <Badge tone="warning">{t("Stale")}</Badge>
+                    <p className="mr-auto">{t("Workspace changed since this analysis — re-run to refresh, or clear it.")}</p>
+                    <Button onClick={() => void runAnalysis()}>{t("Re-run analysis")}</Button>
+                    <Button variant="ghost" onClick={() => { setAnalysis(null); setAnalysisStale(false); }}>{t("Clear result")}</Button>
+                  </div>
+                )}
+                {analysis && storedAnalyses.length > 0 && (
+                  <details className="mb-4 rounded-xl border border-line bg-surface/40 px-4 py-3 text-sm">
+                    <summary className="cursor-pointer text-muted">{t("Saved analysis history")} · {storedAnalyses.length}</summary>
+                    <ul className="mt-3 flex flex-col gap-2">
+                      {storedAnalyses.map((record) => (
+                        <li key={record.resultId} className="flex flex-wrap items-center gap-2">
+                          <span className="mr-auto text-xs text-muted">{new Date(record.at).toLocaleString()} · {record.source === "http" ? t("live graph service") : t("approved replay file")} · {record.result.engine?.version ?? "—"}</span>
+                          <Button
+                           
+                            variant="ghost"
+                            onClick={() => {
+                              if (record.resultId === analysis.recordId) return;
+                              try {
+                                const restored = validateAnalysisResult(record.result, workspace);
+                                setAnalysis({ result: restored, source: record.source, recordId: record.resultId, inputHash: record.inputHash });
+                                void sha256Hex(stableJson(workspace)).then((h) => setAnalysisStale(h !== record.inputHash)).catch(() => {});
+                              } catch {
+                                setError(t("This saved analysis does not match the current workspace and cannot be restored."));
+                              }
+                            }}
+                          >
+                            {t("Load")}
+                          </Button>
+                          <Button
+                           
+                            variant="ghost"
+                            onClick={() => {
+                              void deleteAnalysisRecord(record.resultId).then(() => {
+                                setStoredAnalyses((rows) => rows.filter((row) => row.resultId !== record.resultId));
+                                if (analysis.recordId === record.resultId) {
+                                  setAnalysis(null);
+                                  setAnalysisStale(false);
+                                }
+                              }).catch(() => {});
+                            }}
+                          >
+                            {t("Delete")}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 {!analysis ? (
                   <Empty text={t("No analysis results yet. Findings appear only when the graph returns results.")} />
                 ) : analysis.result.findings.length === 0 ? (
@@ -2759,7 +2962,7 @@ export function ProductDesk() {
                     onClick={() =>
                       download(
                         "sentinel-disclosure-review.md",
-                        renderReport({ ...workspace, claims }, reconciliation),
+                        renderReport({ ...workspace, claims }, reconciliation, analysis),
                         "text/markdown",
                       )
                     }
@@ -2839,10 +3042,18 @@ export function ProductDesk() {
               <Tabs.Content value="report">
                 <div className="flex flex-col gap-4">
                   <Panel>
-                    <h3 className="text-lg">{t("Generate report from selected findings")}</h3>
+                    <h3 className="text-lg">{t("Generate report from selected claims and analysis findings")}</h3>
                     <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
-                      {t("The model writes only from the selected claims and their source quotes. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A claim without human review stays pending and is never turned into a verification conclusion. This report is separate from automated graph analysis.")}
+                      {t("The model writes only from the selected claims, their source quotes and — when present — the automated graph findings shown above. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A finding without human review stays pending and is never turned into a verification conclusion.")}
                     </p>
+                    {analysis && (
+                      <p className="mt-3 text-xs text-muted">
+                        {t("Attached analysis:")} {" "}{analysis.result.findings.length} {" "}{t("findings")} ·{" "}
+                        {analysis.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length}{" "}
+                        {t("pending human review")} ·{" "}{analysis.result.engine?.version ?? "—"} ·{" "}
+                        {analysis.source === "http" ? t("live graph service") : t("approved replay file")}
+                      </p>
+                    )}
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Field label={t("Report title")}>
                         <Input
@@ -2889,7 +3100,7 @@ export function ProductDesk() {
                       <div className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto">
                         {!claims.length && (
                           <p className="text-xs text-muted">
-                            {t("No findings yet. Capture or extract claims first.")}
+                            {t("No claims yet. Capture or extract claims first.")}
                           </p>
                         )}
                         {claims.map((claim) => {
@@ -2993,8 +3204,10 @@ export function ProductDesk() {
                               <span className="block break-all">
                                 {record.at.slice(0, 19).replace("T", " ")} ·{" "}
                                 {record.model ?? t("unknown model")} · {record.promptVersion} ·{" "}
-                                {record.claimIds.length} {" "}{t("finding(s) · hash")}{" "}
-                                {record.inputHash.slice(0, 12)}…
+                                {record.claimIds.length} {" "}{t("claim(s)")} ·{" "}
+                                {(record.findingIds?.length ?? 0)} {" "}{t("finding(s)")}
+                                {record.engineVersion ? ` · ${record.engineVersion}` : ""} ·{" "}
+                                {t("hash")} {" "}{record.inputHash.slice(0, 12)}…
                               </span>
                             </span>
                             <Button
@@ -3515,6 +3728,47 @@ export function ProductDesk() {
                     : t("Save")}
           </Button>
         </form>
+      </Modal>
+
+      <Modal
+        open={consentDialog}
+        closeLabel={t("Close dialog")}
+        onOpenChange={(open) => {
+          if (!open) setConsentDialog(false);
+        }}
+        title={t("Allow graph analysis?")}
+        description={t("Graph analysis sends the workspace text below to the configured graph service. Nothing is sent until you allow it.")}
+      >
+        <div className="flex flex-col gap-4 text-sm">
+          <ul className="flex list-disc flex-col gap-2 pl-5 text-muted">
+            <li>{t("What is sent: claim text, evidence quotes and the text of the pages those quotes cite, plus issuer/bond/document metadata.")}</li>
+            <li>{t("What stays local: PDF bytes, the local browser database and your review decisions.")}</li>
+            <li>{t("Where: the configured graph endpoint")} — <code className="break-all">{import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787"}</code>.</li>
+            <li>{t("Purpose: deterministic rule analysis produces findings for you to review; it never makes the final decision.")}</li>
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              onClick={() => {
+                setGraphConsent(true);
+                try { localStorage.setItem(graphConsentKey, "allowed"); } catch { /* session consent still applies */ }
+                setConsentDialog(false);
+                void runAnalysis(false, true);
+              }}
+            >
+              {t("I understand — allow graph analysis")}
+            </Button>
+            <Button
+              onClick={() => {
+                setGraphConsent(false);
+                try { localStorage.setItem(graphConsentKey, "declined"); } catch { /* session consent still applies */ }
+                setConsentDialog(false);
+              }}
+            >
+              {t("Not now — keep manual workflow")}
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
     </LocaleContext.Provider>

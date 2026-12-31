@@ -117,6 +117,18 @@ test("document review keeps sources with unknown dates without inventing replay 
   assert.equal(result.workspace.claims.at(-1)?.basis, "ESTIMATE");
 });
 
+test("analysis payload sends only pages cited by the included evidence", () => {
+  const workspace = fixture();
+  // Add an extra page to a document that carries no cited evidence for it.
+  workspace.documents[1].pages.push({ number: 2, text: "Unrelated page with no cited evidence." });
+  const request = createAnalysisRequest(workspace, null);
+  const currentDoc = request.workspace.documents.find((doc) => doc.id === "current");
+  assert.ok(currentDoc);
+  assert.deepEqual(currentDoc.pages.map((page) => page.number), [1]);
+  // The cited page itself is still present for quote verification.
+  assert.match(currentDoc.pages[0].text, /Estimated project impact/);
+});
+
 test("source quote must match its exact page, while PDF whitespace is normalized", () => {
   const input = fixture();
   input.evidence[0].quote = "Estimated   project impact: 12 tonnes.";
@@ -245,6 +257,34 @@ test("exported report shows uncertainty, provenance, run reference and reconcili
   assert.match(report, /Qwen3\.8-Flash · extraction-v2/);
   assert.match(report, /Reconciliation issues \(for human review, claim unchanged\)/);
   assert.match(report, /UNIT_NOT_FOUND/);
+});
+
+test("renderReport can include automated findings and review decisions", () => {
+  const input = fixture();
+  const analysis = {
+    source: "file",
+    result: {
+      requestId: "run-1",
+      engine: { name: "verigreen-graph", version: "1.2.2" },
+      findings: [
+        {
+          id: "F-G1-B-1",
+          claimIds: ["c-old"],
+          evidenceIds: ["e-old"],
+          status: "UNVERIFIED" as const,
+          alertDecision: "NEEDS_REVIEW" as const,
+          reason: "Example reason",
+          nextAction: "Check the page",
+        },
+      ],
+    } as never,
+  };
+  const report = renderReport(input, undefined, analysis);
+  assert.match(report, /Automated findings and human decisions/);
+  assert.match(report, /F-G1-B-1 \(pending human review\)/);
+  assert.match(report, /Example reason/);
+  assert.match(report, /verigreen-graph 1\.2\.2/);
+  assert.doesNotMatch(report, /No automated graph analysis has been run/);
 });
 
 test("pinned AAHK package contains source documents only, with no gold labels or guessed publication dates", () => {

@@ -10,7 +10,7 @@
     "start:local": "node scripts/start-local.mjs",
     "prepare:pilot": "python scripts/prepare-product-pilot.py",
     "prepare:dev-pack": "node scripts/prepare-dev-pack.mjs",
-    "test:product": "node --experimental-strip-types --test src/lib/product/workspace.test.ts src/lib/product/bridge.test.ts src/lib/product/extraction.test.ts src/lib/product/storage.test.ts src/lib/product/pipeline.test.ts src/lib/product/reconcile.test.ts src/lib/product/report.test.ts src/lib/product/analysis.test.ts src/lib/product/import.test.ts src/lib/product/provider.test.ts src/lib/product/explain.test.ts",
+    "test:product": "node --experimental-strip-types --test src/lib/product/workspace.test.ts src/lib/product/bridge.test.ts src/lib/product/extraction.test.ts src/lib/product/storage.test.ts src/lib/product/pipeline.test.ts src/lib/product/reconcile.test.ts src/lib/product/report.test.ts src/lib/product/analysis.test.ts src/lib/product/import.test.ts src/lib/product/provider.test.ts src/lib/product/explain.test.ts src/lib/product/server-guard.test.ts",
     "qa:product": "node scripts/product-qa.mjs",
     "dev": "node scripts/with-app-env.mjs vite dev --host 0.0.0.0 --port 8080",
     "build": "node scripts/with-app-env.mjs vite build && npm run db:migrate",

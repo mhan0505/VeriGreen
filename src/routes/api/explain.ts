@@ -7,7 +7,6 @@ import {
   buildExplainMessages,
   checkExplainScope,
   explainCacheKey,
-  explainClientId,
   explainRequestSchema,
   normalizeExplainInput,
   parseExplainResponse,
@@ -17,6 +16,7 @@ import {
 } from "@/lib/product/explain";
 import { GLOSSARY } from "@/lib/product/glossary";
 import { json, scnetConfig } from "@/lib/product/scnet.server";
+import { checkGlobalBudget, guardRequest, rateLimitResponse } from "@/lib/product/server-guard";
 
 /**
  * Scoped passage helper endpoint. One bounded model call per distinct
@@ -39,23 +39,8 @@ type ExplainResult = {
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 200;
-const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX_CALLS = 24;
 
 const cache = new Map<string, { at: number; result: ExplainResult }>();
-const rateHits = new Map<string, number[]>();
-
-/** Counts only requests that would reach the model; cache hits are free. */
-function rateLimited(id: string, now: number): boolean {
-  const recent = (rateHits.get(id) ?? []).filter((at) => now - at < RATE_WINDOW_MS);
-  if (recent.length >= RATE_MAX_CALLS) {
-    rateHits.set(id, recent);
-    return true;
-  }
-  recent.push(now);
-  rateHits.set(id, recent);
-  return false;
-}
 
 function readCache(key: string, now: number): ExplainResult | null {
   const hit = cache.get(key);
@@ -155,15 +140,12 @@ export const Route = createFileRoute("/api/explain")({
         const hit = readCache(key, now);
         if (hit) return json({ ...hit, cached: true });
 
-        if (rateLimited(explainClientId(request.headers), now)) {
-          return json(
-            {
-              error: "RATE_LIMITED",
-              message: "Too many explanation requests from this browser session. Wait a few minutes and try again.",
-            },
-            429,
-          );
-        }
+        const decision = guardRequest(request, "explain", now);
+        if (!decision.allowed)
+          return rateLimitResponse(decision, "Too many explanation requests from this browser session. Wait a few minutes and try again.");
+        const budget = checkGlobalBudget(now);
+        if (!budget.allowed)
+          return rateLimitResponse(budget, "The daily model call budget for this deployment is exhausted. Try again tomorrow.");
 
         const model = explainModel(config.model);
         const startedAt = Date.now();

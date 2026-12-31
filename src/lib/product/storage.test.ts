@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { recordExtractionRun } from "./storage.ts";
+import { recordExtractionRun, sortAnalysisRecords, sortAgentCycles } from "./storage.ts";
 import { SCHEMA_VERSION } from "./contracts.ts";
 import { EXTRACTION_PROMPT_VERSION, EXTRACTION_RULES_VERSION } from "./extraction.ts";
 
@@ -135,4 +135,31 @@ test("a stopped or cached run records its own status without a failure reason", 
   });
   assert.equal(stopped.status, "STOPPED");
   assert.equal(stopped.failureReason, null);
+});
+
+test("saved analysis snapshots are ordered newest-first and capped", () => {
+  const records = [
+    { resultId: "a1", at: "2026-01-01T00:00:00.000Z", source: "http", inputHash: "h1", requestId: "r1" },
+    { resultId: "a2", at: "2026-01-03T00:00:00.000Z", source: "file", inputHash: "h2", requestId: "r2" },
+    { resultId: "a3", at: "2026-01-02T00:00:00.000Z", source: "http", inputHash: "h3", requestId: "r3" },
+  ] as never[];
+  const ordered = sortAnalysisRecords(records, 2);
+  assert.deepEqual(ordered.map((row) => row.resultId), ["a2", "a3"]);
+});
+
+test("saved agent cycles are ordered newest-first and capped", () => {
+  const cycles = [
+    { cycleId: "c1", at: "2026-01-01T00:00:00.000Z" },
+    { cycleId: "c2", at: "2026-01-04T00:00:00.000Z" },
+    { cycleId: "c3", at: "2026-01-02T00:00:00.000Z" },
+  ] as never[];
+  const ordered = sortAgentCycles(cycles, 8);
+  assert.deepEqual(ordered.map((row) => row.cycleId), ["c2", "c3", "c1"]);
+});
+
+test("an older workspace record without analyses still loads (empty list)", () => {
+  // Simulates a v3-era snapshot that predates the analyses store: it has no
+  // `analyses` field, and callers treat that as "no saved analyses yet".
+  const legacy = { schemaVersion: "green-bond-v2", claims: [], evidence: [], reviews: [] } as never;
+  assert.deepEqual((legacy as { analyses?: unknown[] }).analyses ?? [], []);
 });

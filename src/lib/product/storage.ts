@@ -1,4 +1,4 @@
-import type { Workspace } from "./contracts.ts";
+import type { AnalysisResult, Workspace } from "./contracts.ts";
 import type { ExtractedClaim } from "./extraction.ts";
 import { EXTRACTION_PROMPT_VERSION, EXTRACTION_RULES_VERSION } from "./extraction.ts";
 import { SCHEMA_VERSION } from "./contracts.ts";
@@ -10,7 +10,9 @@ const WORKSPACE_STORE = "workspace";
 const RUNS_STORE = "runs";
 const CACHE_STORE = "extraction_cache";
 const REPORTS_STORE = "reports";
-const DB_VERSION = 3;
+const ANALYSES_STORE = "analyses";
+const AGENT_CYCLES_STORE = "agent_cycles";
+const DB_VERSION = 4;
 
 async function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -26,6 +28,12 @@ async function openDatabase(): Promise<IDBDatabase> {
         request.result.createObjectStore(CACHE_STORE, { keyPath: "cacheKey" });
       if (!request.result.objectStoreNames.contains(REPORTS_STORE))
         request.result.createObjectStore(REPORTS_STORE, { keyPath: "reportId" });
+      // v4 keeps automated analysis results and agent-cycle snapshots local so
+      // a reload restores the last review state instead of losing it.
+      if (!request.result.objectStoreNames.contains(ANALYSES_STORE))
+        request.result.createObjectStore(ANALYSES_STORE, { keyPath: "resultId" });
+      if (!request.result.objectStoreNames.contains(AGENT_CYCLES_STORE))
+        request.result.createObjectStore(AGENT_CYCLES_STORE, { keyPath: "cycleId" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Cannot open local storage."));
@@ -341,6 +349,10 @@ export type ReportRecord = {
   markdown: string;
   tokens: TokenUsage;
   estimatedCostUsd: number;
+  /** Graph finding IDs included in the report snapshot, when analysis was attached. */
+  findingIds?: string[];
+  analysisRequestId?: string | null;
+  engineVersion?: string | null;
 };
 
 export async function appendReport(record: ReportRecord): Promise<void> {
@@ -363,6 +375,101 @@ export async function listReports(limit = 10): Promise<ReportRecord[]> {
     return ((rows ?? []) as ReportRecord[])
       .sort((a, b) => (a.at < b.at ? 1 : -1))
       .slice(0, limit);
+  } finally {
+    db.close();
+  }
+}
+
+/** A saved automated graph result, tied to the workspace input hash at run time. */
+export type AnalysisRecord = {
+  resultId: string;
+  at: string;
+  source: string;
+  inputHash: string;
+  requestId: string;
+  result: AnalysisResult;
+};
+
+/** Pure ordering for saved analysis snapshots (newest first), shared with tests. */
+export function sortAnalysisRecords(records: AnalysisRecord[], limit = 5): AnalysisRecord[] {
+  return [...records]
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .slice(0, limit);
+}
+
+/** Pure ordering for saved agent cycles (newest first), shared with tests. */
+export function sortAgentCycles(records: AgentCycleRecord[], limit = 8): AgentCycleRecord[] {
+  return [...records]
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .slice(0, limit);
+}
+
+export async function appendAnalysis(record: AnalysisRecord): Promise<void> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(ANALYSES_STORE, "readwrite");
+    transaction.objectStore(ANALYSES_STORE).put(record);
+    await transactionDone(transaction);
+  } finally {
+    db.close();
+  }
+}
+
+export async function listAnalyses(limit = 5): Promise<AnalysisRecord[]> {
+  const db = await openDatabase();
+  try {
+    const rows = await requestResult(
+      db.transaction(ANALYSES_STORE, "readonly").objectStore(ANALYSES_STORE).getAll(),
+    );
+    return sortAnalysisRecords((rows ?? []) as AnalysisRecord[], limit);
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteAnalysisRecord(resultId: string): Promise<void> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(ANALYSES_STORE, "readwrite");
+    transaction.objectStore(ANALYSES_STORE).delete(resultId);
+    await transactionDone(transaction);
+  } finally {
+    db.close();
+  }
+}
+
+/** One completed planner/review cycle; it records tools and outcomes, never human decisions. */
+export type AgentCycleRecord = {
+  cycleId: string;
+  at: string;
+  goal: string;
+  replayDate: string | null;
+  plannerModel: string | null;
+  summary: string;
+  steps: { tool: string; reason: string; state: string }[];
+  analysisResultId: string | null;
+  engineVersion: string | null;
+  findingCount: number;
+};
+
+export async function appendAgentCycle(record: AgentCycleRecord): Promise<void> {
+  const db = await openDatabase();
+  try {
+    const transaction = db.transaction(AGENT_CYCLES_STORE, "readwrite");
+    transaction.objectStore(AGENT_CYCLES_STORE).put(record);
+    await transactionDone(transaction);
+  } finally {
+    db.close();
+  }
+}
+
+export async function listAgentCycles(limit = 8): Promise<AgentCycleRecord[]> {
+  const db = await openDatabase();
+  try {
+    const rows = await requestResult(
+      db.transaction(AGENT_CYCLES_STORE, "readonly").objectStore(AGENT_CYCLES_STORE).getAll(),
+    );
+    return sortAgentCycles((rows ?? []) as AgentCycleRecord[], limit);
   } finally {
     db.close();
   }

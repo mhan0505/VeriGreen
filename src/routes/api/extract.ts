@@ -10,6 +10,7 @@ import {
 import { SCHEMA_VERSION } from "@/lib/product/contracts";
 import { fitPagesToLimits } from "@/lib/product/pipeline";
 import { json, scnetConfig } from "@/lib/product/scnet.server";
+import { checkGlobalBudget, guardRequest, rateLimitResponse } from "@/lib/product/server-guard";
 
 // Qwen3.8-Flash with thinking disabled was the reliable option on 2026-12-21:
 // 3.7 s / 349 completion tokens on the AAHK annual report p.6, versus 79 s /
@@ -50,13 +51,22 @@ export const Route = createFileRoute("/api/extract")({
           return json({ error: "The extraction request was not valid." }, 400);
         }
 
+        // Rate and budget guards run before any upstream call. The server
+        // pins the model; a client-supplied `model` is ignored.
+        const decision = guardRequest(request, "extract");
+        if (!decision.allowed)
+          return rateLimitResponse(decision, "Too many extraction requests. Wait a few minutes and try again.");
+        const budget = checkGlobalBudget(Date.now());
+        if (!budget.allowed)
+          return rateLimitResponse(budget, "The daily model call budget for this deployment is exhausted. Try again tomorrow.");
+
         // Keep the prompt bounded: six pages, 6k characters each, 20k total.
         const { pages } = fitPagesToLimits(parsed.document.pages);
         if (!pages.some((page) => page.text.trim())) {
           return json({ error: "These pages have no text to extract from. Run OCR first." }, 422);
         }
 
-        const model = parsed.model || config.model;
+        const model = config.model;
         const startedAt = Date.now();
         let upstream: Response;
         try {
@@ -97,7 +107,7 @@ export const Route = createFileRoute("/api/extract")({
           // 401 on a single model means "this account cannot call it", not "bad key".
           const hint =
             upstream.status === 401
-              ? `The account cannot call ${model}. Pick another model id.`
+              ? `The account cannot call the configured model ${model}.`
               : upstream.status === 402
                 ? "The model account has no remaining credit. Top up before retrying."
                 : upstream.status === 429

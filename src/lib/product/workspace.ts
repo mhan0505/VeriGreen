@@ -7,6 +7,8 @@ import {
   type Workspace,
 } from "./contracts.ts";
 import type { ReconciliationIssue } from "./reconcile.ts";
+import { stableReportJson } from "./report.ts";
+import { findingState } from "./analysis.ts";
 
 export function emptyWorkspace(): Workspace {
   return {
@@ -87,7 +89,12 @@ export function validateWorkspace(input: unknown): Workspace {
 }
 
 export function latestReview(workspace: Workspace, claim: Claim): ClaimReview | undefined {
-  return workspace.reviews.filter((row) => row.claimId === claim.id && !row.findingId).at(-1);
+  const rows = workspace.reviews.filter((row) => row.claimId === claim.id && !row.findingId);
+  rows.sort((left, right) => {
+    if (left.reviewedAt !== right.reviewedAt) return left.reviewedAt < right.reviewedAt ? -1 : 1;
+    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+  });
+  return rows.at(-1);
 }
 
 /** A date-only publication is available after that entire calendar day in replay. */
@@ -106,6 +113,21 @@ export function createAnalysisRequest(
         );
   const documentIds = new Set(documents.map((doc) => doc.id));
   const claims = checked.claims.filter((claim) => documentIds.has(claim.documentId));
+  const evidence = checked.evidence.filter((row) => documentIds.has(row.documentId));
+  // Minimise what leaves the browser: only the pages cited by the evidence of
+  // the included claims are sent for quote verification (G7). Pages that hold
+  // no cited evidence stay local; document metadata is kept so rule context
+  // (publication date, issuer) still works.
+  const citedPages = new Map<string, Set<number>>();
+  for (const row of evidence) {
+    const set = citedPages.get(row.documentId) ?? new Set<number>();
+    set.add(row.page);
+    citedPages.set(row.documentId, set);
+  }
+  const minimisedDocuments = documents.map((doc) => ({
+    ...doc,
+    pages: doc.pages.filter((page) => citedPages.get(doc.id)?.has(page.number) ?? false),
+  }));
   return {
     contractVersion: "sentinel-analysis-v1",
     requestId: newId("run"),
@@ -114,9 +136,9 @@ export function createAnalysisRequest(
     asOfDate,
     workspace: {
       ...checked,
-      documents,
+      documents: minimisedDocuments,
       claims,
-      evidence: checked.evidence.filter((row) => documentIds.has(row.documentId)),
+      evidence,
       documentBondLinks: checked.documentBondLinks.filter((row) => documentIds.has(row.documentId)),
       // Human review decisions are deliberately excluded from analysis inputs.
       reviews: [],
@@ -124,16 +146,29 @@ export function createAnalysisRequest(
   };
 }
 
+export function analysisInputHash(request: AnalysisRequest): string {
+  return stableReportJson(request.workspace);
+}
+
+export type RenderReportAnalysis = {
+  result: import("./contracts.ts").AnalysisResult;
+  source: string;
+};
+
 export function renderReport(
   workspace: Workspace,
   reconciliation?: Map<string, ReconciliationIssue[]>,
+  analysis?: RenderReportAnalysis | null,
 ): string {
   const lines = [
     "# VeriGreen — disclosure review",
     "",
     `Exported: ${new Date().toISOString()}`,
     "",
-    "Document review; publication dates may be unknown. No automated graph analysis has been run.",
+    "Document review; publication dates may be unknown.",
+    ...(analysis
+      ? []
+      : ["No automated graph analysis has been run."]),
     "Extraction uncertainty describes source ambiguity only; it is not a verification confidence.",
     "",
   ];
@@ -177,6 +212,29 @@ export function renderReport(
         "",
       );
     }
+  }
+  if (analysis) {
+    const rows = analysis.result.findings;
+    lines.push(
+      "## Automated findings and human decisions",
+      "",
+      `- Source: ${analysis.source === "http" ? "live graph service" : "approved replay file"}`,
+      `- Engine: ${analysis.result.engine?.name ?? "unknown"} ${analysis.result.engine?.version ?? ""}`.trim(),
+      `- Request: ${analysis.result.requestId}`,
+      "",
+    );
+    for (const finding of rows) {
+      const { review, status, alertDecision: effectiveAlert, } = findingState(workspace, finding);
+      const effectiveStatus = status;
+      lines.push(
+        `- ${finding.id}${review ? "" : " (pending human review)"}: machine ${finding.status}/${finding.alertDecision} → effective ${effectiveStatus}/${effectiveAlert}`,
+        `  - Claims: ${finding.claimIds.join(", ") || "—"}`,
+        `  - Reason: ${finding.reason}`,
+        `  - Next action: ${finding.nextAction}`,
+        `  - Human decision: ${review ? `${review.decision} — ${review.reason}` : "PENDING"}`,
+      );
+    }
+    lines.push("");
   }
   return lines.join("\n");
 }
