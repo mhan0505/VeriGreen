@@ -90,6 +90,14 @@ export function PassageHelper({
   const [pending, setPending] = useState(false);
   const seqRef = useRef(0);
   const answerRef = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  // Return focus to the corner launcher after closing with Escape or the X.
+  useEffect(() => {
+    if (wasOpen.current && !open) launcherRef.current?.focus();
+    wasOpen.current = open;
+  }, [open]);
 
   // Bring a fresh answer into view inside the scrollable panel, especially on
   // short mobile viewports where the glossary list pushes it below the fold.
@@ -99,6 +107,19 @@ export function PassageHelper({
 
   useEffect(() => {
     openRef.current = open;
+  }, [open]);
+
+  // Escape closes the helper and returns focus to the corner button.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   // Availability is fetched once, with a short timeout; failures or a hung
@@ -368,12 +389,14 @@ export function PassageHelper({
   if (!open) {
     return (
       <button
+        ref={launcherRef}
         type="button"
         data-passage-helper
         data-helper-ready={selection ? "true" : "false"}
         aria-label={selection ? t("Explain selection") : t("Passage helper")}
+        aria-expanded="false"
         onClick={() => setOpen(true)}
-        className={`fixed bottom-4 right-4 z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-2xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-2xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
           selection
             ? "border-accent bg-accent text-accent-fg ring-2 ring-accent/40 ring-offset-2 ring-offset-bg hover:opacity-90"
             : "border-line bg-surface text-fg hover:bg-surface-2"
@@ -388,15 +411,17 @@ export function PassageHelper({
   return (
     <aside
       data-passage-helper
+      role="dialog"
+      aria-modal="false"
       aria-label={t("Passage helper")}
-      className="fixed bottom-4 right-4 z-40 flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-surface text-fg shadow-2xl"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(0.5rem,env(safe-area-inset-right))] z-40 flex max-h-[min(40rem,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-xl border border-line bg-surface text-fg shadow-2xl sm:right-[max(1rem,env(safe-area-inset-right))] sm:w-[min(24rem,calc(100vw-2rem))]"
     >
       <div className="flex items-start justify-between gap-3 border-b border-line p-4">
         <div className="min-w-0 flex items-start gap-2">
           <MessageCircle size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0">
           <h2 className="font-semibold text-fg">{t("Passage helper")}</h2>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs text-muted" role="status" aria-live="polite">
             {server === null
               ? t("Checking helper availability.")
               : server.configured
@@ -409,7 +434,7 @@ export function PassageHelper({
           type="button"
           aria-label={t("Close passage helper")}
           onClick={() => setOpen(false)}
-          className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg"
+          className="inline-flex size-11 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X size={16} />
         </button>
@@ -523,6 +548,8 @@ export function PassageHelper({
             data-helper-source={answer.source}
             data-helper-in-scope={String(answer.inScope)}
             data-helper-cached={answer.cached ? "true" : "false"}
+            role="status"
+            aria-live="polite"
             className="mt-4 rounded-md border border-line bg-bg p-3"
           >
             <div className="flex flex-wrap items-center gap-2">

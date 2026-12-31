@@ -597,6 +597,16 @@ export function ProductDesk() {
   const guideButton = useRef<HTMLButtonElement>(null);
   const runsLoadRef = useRef(0);
   const t = (text: string) => translate(locale, text);
+  const statusLabel = (status: string) =>
+    status === "SUPPORTED"
+      ? t("Supported")
+      : status === "CONTRADICTED"
+        ? t("Contradicted")
+        : status === "UNVERIFIED"
+          ? t("Unverified")
+          : status === "OUTDATED"
+            ? t("Outdated")
+            : status;
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
   const [ready, setReady] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
@@ -1800,7 +1810,9 @@ export function ProductDesk() {
     setBatchStatus(status);
     await refreshRuns();
     if (stopped) {
-      setNotice(`Batch stopped: ${stopMessage} Accepted claims from finished pages were saved.`);
+      setNotice(
+        `${t("Batch stopped:")} ${stopMessage} ${t("Accepted claims from finished pages were saved.")}`,
+      );
     } else if (status === "FAILED") {
       setNotice(t("The batch failed. No claims were saved; check the message and retry the failed pages."));
     } else {
@@ -2820,14 +2832,24 @@ export function ProductDesk() {
                                       : "neutral"
                               }
                               accent={effectiveStatus === "SUPPORTED"}
+                              title={`${t("Machine signal")}: ${finding.status}`}
                             >
-                              {review && effectiveAlert === "NO" ? `${t("Resolved")}: ` : ""}{effectiveStatus}
+                              {review && effectiveAlert === "NO" ? `${t("Resolved")}: ` : ""}
+                              {t(statusLabel(effectiveStatus))}
+                              {review && <span className="ml-1 opacity-70">· {t("Human decision")}</span>}
                             </Badge>
                             <Badge
                               tone={effectiveAlert === "YES" ? "danger" : effectiveAlert === "NEEDS_REVIEW" ? "warning" : "neutral"}
                               accent={effectiveAlert === "NO"}
+                              title={`${t("Machine signal")}: ${finding.alertDecision}`}
                             >
-                              {effectiveAlert}
+                              {t(
+                                effectiveAlert === "YES"
+                                  ? "Alert raised"
+                                  : effectiveAlert === "NEEDS_REVIEW"
+                                    ? "Needs human review"
+                                    : "No alert",
+                              )}
                             </Badge>
                           </div>
                           {review && <p className="mt-2 text-xs text-muted">{t("Original automated result")}: <s>{finding.status} · {finding.alertDecision}</s> · {review.reason}</p>}

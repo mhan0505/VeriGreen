@@ -209,6 +209,11 @@ Supported|Được hỗ trợ|獲證據支持
 Contradicted|Bị bác bỏ|有矛盾
 Unverified|Chưa xác minh|未核實
 Outdated|Lỗi thời|已過時
+Alert raised|Cảnh báo: có mâu thuẫn|警報：發現矛盾
+No alert|Không cảnh báo|不發出警報
+Needs human review|Cần người rà soát|待人工覆核
+Machine signal|Tín hiệu tự động|自動訊號
+Human decision|Quyết định của người rà soát|覆核人員決定
 Translated|Đã dịch|已翻譯
 and|và|及
 or|hoặc|或
@@ -230,6 +235,8 @@ not recorded|chưa ghi nhận|未記錄
 no model|không có mô hình|無模型
 No selectable text on this page. OCR is needed before capturing evidence.|Trang này không có văn bản để chọn. Cần OCR trước khi ghi nhận bằng chứng.|此頁無可選取文字。擷取證據前須先進行 OCR。
 Review pending|Chờ rà soát|待覆核
+Batch stopped:|Đã dừng lô:|批次已停止：
+Accepted claims from finished pages were saved.|Các phát biểu đã chấp nhận từ những trang hoàn tất đã được lưu.|已完成頁面所接受的陳述已儲存。
 no figure|không có số liệu|無數值
 Generating report…|Đang tạo báo cáo…|正在產生報告…
 unknown model|chưa rõ mô hình|模型不明
@@ -532,7 +539,7 @@ Không cần cảnh báo; theo dõi kỳ tiếp theo.|No alert needed; monitor t
 Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành.|Do not conclude that measured performance improved; monitor when measured data or an issuer explanation is available.
 Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2025-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|In the current claim pack, the new financing/refinancing ratio is recorded at 2023-03-31 (51, 49), while B001 allocation claims are updated through 2025-03-31. The pack has no claim confirming the ratio for 2025-03-31; that does not prove the original report omitted it.
 Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2024-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2024-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|In the current claim pack, the new financing/refinancing ratio is recorded at 2023-03-31 (51, 49), while B001 allocation claims are updated through 2024-03-31. The pack has no claim confirming the ratio for 2024-03-31; that does not prove the original report omitted it.
-Giữ CHUA_DU/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Keep CHUA_DU/NEEDS_REVIEW; ask the issuer for the period-end ratio or add a report with a reconciliation table.`;
+Giữ CHƯA ĐỦ/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Keep CHƯA ĐỦ/NEEDS_REVIEW; ask the issuer for the period-end ratio or add a report with a reconciliation table.`;
 
 const findingEnglish = new Map(findingEnglishRows.split("\n").map((row) => {
   const [key, en] = row.split("|");
