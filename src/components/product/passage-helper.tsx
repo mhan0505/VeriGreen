@@ -332,6 +332,16 @@ export function PassageHelper({ locale }: { locale: Locale }) {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!selection) {
+      setAnswer({
+        source: "gate",
+        inScope: false,
+        text: t("Select a passage in the PDF text or a claim/evidence quote, then ask what it means."),
+        question: "",
+        note: t("Not sent to the model"),
+      });
+      return;
+    }
     void ask(question);
   }
 
@@ -454,9 +464,16 @@ export function PassageHelper({ locale }: { locale: Locale }) {
             </div>
           </>
         ) : (
-          <p className="text-sm text-muted">
-            {t("Select a passage in the PDF text or a claim/evidence quote, then ask what it means.")}
-          </p>
+          <div data-helper-empty className="space-y-3">
+            <p className="text-sm text-muted">
+              {t("Select a passage in the PDF text or a claim/evidence quote, then ask what it means.")}
+            </p>
+            <ol className="space-y-1.5 text-xs text-muted">
+              <li>1 · {t("Open a document with “Read document” (or a claim/quote).")}</li>
+              <li>2 · {t("Drag over a sentence to select it.")}</li>
+              <li>3 · {t("The corner button turns amber: click “Explain selection”.")}</li>
+            </ol>
+          </div>
         )}
 
         {pending && (
@@ -527,10 +544,26 @@ export function PassageHelper({ locale }: { locale: Locale }) {
             onChange={(event) => setQuestion(event.target.value)}
           />
           <Button
-            type="submit"
+            type="button"
             variant="primary"
             className="px-3"
-            disabled={!selection || pending || server === null}
+            aria-disabled={!selection || pending || server === null}
+            onClick={() => {
+              if (pending || server === null) return;
+              const next = question.trim() || (selection ? defaultExplainQuestion(locale as ExplainLocale) : "");
+              if (!next) {
+                // Nothing selected yet: tell the user what to do instead of staying silent.
+                setAnswer({
+                  source: "gate",
+                  inScope: false,
+                  text: t("Select a passage in the PDF text or a claim/evidence quote, then ask what it means."),
+                  question: "",
+                  note: t("Not sent to the model"),
+                });
+                return;
+              }
+              void ask(next);
+            }}
           >
             {t("Explain")}
           </Button>

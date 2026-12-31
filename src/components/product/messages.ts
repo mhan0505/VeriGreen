@@ -483,6 +483,10 @@ Why it matters:|Vì sao quan trọng:|為何重要：
 No glossary term matched this passage.|Không có thuật ngữ nào khớp với đoạn này.|此段落沒有符合的詞彙。
 Browse green-bond glossary|Xem toàn bộ thuật ngữ trái phiếu xanh|瀏覽綠色債券詞彙
 Select a passage in the PDF text or a claim/evidence quote, then ask what it means.|Chọn một đoạn trong văn bản PDF hoặc trích dẫn của phát biểu/bằng chứng, rồi hỏi nội dung đó có nghĩa gì.|在 PDF 文字或陳述／證據引文中選取一段，然後詢問其意思。
+Open a document with “Read document” (or a claim/quote).|Mở tài liệu bằng “Đọc tài liệu” (hoặc mở một phát biểu/trích dẫn nguồn).|以「查閱文件」開啟文件（或開啟一項陳述／來源引文）。
+Drag over a sentence to select it.|Kéo chuột qua một câu để chọn nó.|用滑鼠拖曳選取一句話。
+The corner button turns amber: click “Explain selection”.|Nút ở góc sẽ chuyển màu cam: bấm “Giải thích phần đã chọn”.|角落按鈕會變成琥珀色：按下「解釋所選內容」。
+Selected passage|Đoạn văn đã chọn|已選取段落
 Checking scope and requesting one bounded explanation.|Đang kiểm tra phạm vi và yêu cầu một giải thích có giới hạn.|正在檢查範圍並要求一則有界解釋。
 Glossary explanation|Giải thích bằng thuật ngữ|詞彙解釋
 Scoped AI explanation|Giải thích AI trong phạm vi|範圍受限的 AI 解釋
