@@ -13,7 +13,10 @@ fixtures so the engine tests can be run from a fresh clone of this repository.
 
 ## Run the tests
 
+From the repository root, use Python 3.13 with FastAPI, httpx and uvicorn installed:
+
 ```powershell
+python -m pip install fastapi httpx uvicorn
 cd engine/06_Graph/minhanh; python test_build_graph.py
 cd ../baohan; python test_run_rules.py
 cd ../../07_Analysis_Service
@@ -22,8 +25,9 @@ python test_numeric_rules.py
 python evaluation/run_evaluation.py
 ```
 
-`test_service.py` is a pure-stdlib self-test (no FastAPI/pytest needed) that
-exercises the same pipeline as the hosted function. The hosted function bundle
+`test_service.py` and the hand-built evaluation exercise the FastAPI routes
+through `TestClient`. The underlying graph and rule logic uses the Python
+standard library. The hosted function bundle
 and its deployment secrets are maintained in the team workspace; nothing
 secret is stored in this mirror.
 

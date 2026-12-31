@@ -45,7 +45,7 @@ npm install
 npm run start:local
 ```
 
-`npm run dev` runs the same development command in the foreground. `startup.sh` remains the Linux restart entry point. Build and validate with:
+`npm run dev` runs the same development command in the foreground. `startup.sh` remains the Linux restart entry point. For a CLI deployment of the single-user demo, pass `--build-env VITE_AUTH_ENABLED=false --env VITE_AUTH_ENABLED=false` to Vercel or configure the flag in the project. Configure `VITE_ANALYSIS_URL` separately for live graph analysis. Build and validate with:
 
 ```sh
 npm run typecheck

@@ -14,7 +14,7 @@ AnalysisRequest (sentinel-analysis-v1)
 ## Run
 
 ```powershell
-cd FinGraph_GreenBond_Data\07_Analysis_Service
+cd 07_Analysis_Service  # from the extracted pack or the repository's engine directory
 python -m uvicorn analysis_api:app --host 127.0.0.1 --port 8787
 ```
 
@@ -74,12 +74,13 @@ Reason/nextAction text uses fixed Vietnamese templates with verbatim metadata
 template skeletons in `src/components/product/messages.ts`
 (`dynamicFindingTemplates` / `dynamicNextTemplates`).
 
-## Tests and synthetic evaluation
+## Tests and hand-built evaluation
 
 ```powershell
 python test_service.py                 # deterministic contract/service checks
-python evaluation\run_evaluation.py    # synthetic evaluation suite (hand-built cases)
-python evaluation\run_real_benchmark.py  # real-document benchmark (MTR report 2024)
+python test_numeric_rules.py           # six precision and comparison checks
+python evaluation\run_evaluation.py    # synthetic and MTR regression cases
+python evaluation\run_real_benchmark.py  # optional: original MTR PDF in the team workspace and PyMuPDF required
 ```
 
 `run_real_benchmark.py` is a **separate** real-document benchmark over the
@@ -93,7 +94,7 @@ placeholder because the report does not attribute figures to a single bond.
 Outputs: `evaluation/real_benchmark_report.json` / `.md`.
 
 `test_service.py` covers: pinned DEV replay (R-only, `genericApplied=false`),
-DEV live request (same 4 findings), a schema-valid non-AAHK synthetic workspace
+DEV live request (R1–R4 plus informational G9), a schema-valid non-AAHK synthetic workspace
 where G1/G2/G3/G5/G6 fire (G4 stays defensive), fuzzy metric-name joining,
 out-of-enum scope/eventType/basis rejection (422), server-side quote
 verification (G7) and the commitment-gap rule (G8), replay byte-identity and
@@ -122,33 +123,30 @@ returns three findings from the generic layer:
 | G5 | `UNVERIFIED` / `NEEDS_REVIEW` | the source report prints no publication date, so it is excluded from historical replay and flagged for review |
 | G9 | `SUPPORTED` / `NO` | informational: railway-operation GHG emissions changed from 903,722,000 to 881,474,236 kgCO2e (−2.46%) between 2023 and 2024 — a change, not a contradiction |
 
-The G1/G6 pair is a precision/unit mismatch (HKD 29.1bn ≈ HKD 29.0757bn), not a
-proven misstatement; the demo presents it as "flag for human review". With the
-service stopped the same request shows an explicit empty result (no findings
-are invented), which is the state the browser QA runs against.
+The two allocations agree within the displayed rounding. G1 flags the change
+of units for review. No G6 or YES alert is raised. A failed provider cannot
+generate a new finding; the recorded browser checks used a running service.
 
 ## Known limits
 
 - G4 is defensive: the client's workspace schema requires at least one evidence
   id per claim, so G4 only fires on a payload the client itself rejects (the
   synthetic suite checks that path explicitly).
-- `/analyze` validates request shape and graph references, but does not
-  re-check that an evidence quote occurs on the cited PDF page — the browser
-  does that check on capture/import.
-- `asOfDate` filtering happens in the browser before the request; the service
-  still receives undated-document claims and flags them through G5.
+- G7 checks quotes against the page text included in the request. The service
+  does not independently retrieve the original PDF or authenticate its contents.
+- The browser excludes undated documents from historical replay. Live review
+  without a cutoff retains undated documents so G5 can flag them.
 
 ## Files
 
 - `analysis_api.py` — FastAPI app (`/health`, `/analyze`).
-- `generic_rules.py` — G1–G6 layer over the validated graph.
+- `generic_rules.py` — G1–G9 layer over the validated graph.
 - `test_service.py` — deterministic checks (TestClient).
-- `evaluation/` — synthetic evaluation suite + generated report.
-- `demo_claims_candidates.md` — verified claim/page/quote candidates from real
-  non-AAHK PDFs for the live demo.
+- `evaluation/` — hand-built regression cases, single-report benchmark and generated reports.
+- The supporting pack includes `demo_claims_candidates.md` with candidate quotes and page numbers. The original MTR report is held separately.
 # Numeric comparison correction — 31 December 2026 (engine 1.2.1)
 
-This section supersedes the historical MTR/G6 verdicts below. The MTR
+The MTR
 `29.1 HKD billion` / `29,075,744,705 HKD` pair now produces G1 + G5,
 with **no G6 contradiction and no YES alert**. G6 converts supported currency
 scales, CO2e/mass and energy units with Decimal before comparing values.
