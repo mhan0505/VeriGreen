@@ -343,13 +343,13 @@ export function PassageHelper({ locale }: { locale: Locale }) {
         data-helper-ready={selection ? "true" : "false"}
         aria-label={selection ? t("Explain selection") : t("Passage helper")}
         onClick={() => setOpen(true)}
-        className={`fixed bottom-4 right-4 z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium shadow-2xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        className={`fixed bottom-4 right-4 z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-2xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
           selection
-            ? "border-accent bg-accent text-accent-fg hover:opacity-90"
+            ? "animate-bounce border-accent bg-accent text-accent-fg hover:opacity-90 motion-reduce:animate-none"
             : "border-line bg-surface text-fg hover:bg-surface-2"
         }`}
       >
-        {selection ? <Sparkles size={16} /> : <MessageCircle size={16} />}
+        {selection ? <Sparkles size={16} className="shrink-0" /> : <MessageCircle size={16} className="shrink-0" />}
         <span className="truncate">{selection ? t("Explain selection") : t("Passage helper")}</span>
       </button>
     );
@@ -362,11 +362,10 @@ export function PassageHelper({ locale }: { locale: Locale }) {
       className="fixed bottom-4 right-4 z-40 flex max-h-[min(40rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-line bg-surface text-fg shadow-2xl"
     >
       <div className="flex items-start justify-between gap-3 border-b border-line p-4">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 font-medium">
-            <MessageCircle size={16} className="shrink-0 text-accent" />
-            {t("Passage helper")}
-          </p>
+        <div className="min-w-0 flex items-start gap-2">
+          <MessageCircle size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+          <div className="min-w-0">
+          <h2 className="font-semibold text-fg">{t("Passage helper")}</h2>
           <p className="mt-1 text-xs text-muted">
             {server === null
               ? t("Checking helper availability.")
@@ -374,6 +373,7 @@ export function PassageHelper({ locale }: { locale: Locale }) {
                 ? t("Glossary + scoped AI")
                 : t("Glossary only")}
           </p>
+          </div>
         </div>
         <button
           type="button"
