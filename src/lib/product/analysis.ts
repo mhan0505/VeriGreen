@@ -133,6 +133,24 @@ export function findingState(workspace: Workspace, finding: AnalysisFinding) {
   return { review, status, alertDecision };
 }
 
+/**
+ * Triage order for the Findings list. The machine signal (original status and
+ * alert decision) decides what needs attention first; a human decision never
+ * reorders the list. Ties keep the engine's original order.
+ */
+export function findingTriageRank(finding: AnalysisFinding): number {
+  if (finding.status === "CONTRADICTED" || finding.alertDecision === "YES") return 0;
+  if (finding.status === "UNVERIFIED" || finding.alertDecision === "NEEDS_REVIEW") return 1;
+  return 2;
+}
+
+export function sortFindingsForTriage(findings: AnalysisFinding[]): AnalysisFinding[] {
+  return findings
+    .map((finding, index) => ({ finding, index, rank: findingTriageRank(finding) }))
+    .sort((left, right) => left.rank - right.rank || left.index - right.index)
+    .map((entry) => entry.finding);
+}
+
 export function findingScope(text: string, claims: Claim[], locale: string): string {
   const scopes = [...new Set(claims.map((claim) => claim.scope))];
   if (!scopes.length || scopes.includes("BOND")) return text;

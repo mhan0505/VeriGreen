@@ -101,10 +101,6 @@
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
-    },
-    {
-      "url": "https://grok.com/grok-app-builder/extensions.js",
-      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
     }
   ]
 }

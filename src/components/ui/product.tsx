@@ -53,12 +53,13 @@ export function Badge({
   accent = false,
   title,
   tone = "neutral",
+  ...props
 }: {
   children: ReactNode;
   accent?: boolean;
   title?: string;
   tone?: "neutral" | "warning" | "danger" | "muted";
-}) {
+} & Omit<HTMLAttributes<HTMLSpanElement>, "children" | "title" | "className">) {
   const toneClass = {
     neutral: accent ? "border-accent text-accent" : "border-line text-muted",
     warning: "border-amber-600 text-amber-300",
@@ -68,6 +69,7 @@ export function Badge({
   return (
     <span
       title={title}
+      {...props}
       className={`inline-flex rounded-md border px-2 py-1 text-xs ${toneClass}`}
     >
       {children}

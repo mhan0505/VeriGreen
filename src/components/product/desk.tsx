@@ -24,7 +24,7 @@ import {
   type AuditAction,
   type AuditEntry,
 } from "@/lib/product/audit";
-import { findingReview, findingScope, findingState, validateAnalysisResult } from "@/lib/product/analysis";
+import { findingReview, findingScope, findingState, sortFindingsForTriage, validateAnalysisResult } from "@/lib/product/analysis";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
@@ -2098,7 +2098,7 @@ export function ProductDesk() {
     });
     setReportHistory(await listReports(15).catch(() => []));
     setNotice(
-      `Report generated from ${selected.length} finding(s). Citations were checked; unreviewed claims remain pending and are not verification conclusions.`,
+      `Report generated from ${selected.length} finding(s). Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.`,
     );
   }
 
@@ -3087,7 +3087,12 @@ export function ProductDesk() {
                   <Empty text={t("No findings in this analysis result.")} />
                 ) : (
                   <div className="flex flex-col gap-4">
-                    {analysis.result.findings.map((finding) => {
+                    {analysis.result.findings.length > 1 && (
+                      <p className="text-xs text-muted">
+                        {t("Machine proposals are ordered for triage: contradictions first, then items that need human review, then supported or no-alert findings. A human decision never changes this order.")}
+                      </p>
+                    )}
+                    {sortFindingsForTriage(analysis.result.findings).map((finding) => {
                       const relatedClaims = finding.claimIds
                         .map((id) => workspace.claims.find((claim) => claim.id === id))
                         .filter((claim): claim is Claim => !!claim);
@@ -3096,12 +3101,18 @@ export function ProductDesk() {
                         .filter((item) => !!item);
                       const { review, status: effectiveStatus, alertDecision: effectiveAlert } = findingState(workspace, finding);
                       return (
-                        <Panel key={finding.id}>
+                        <Panel key={finding.id} data-finding-id={finding.id} data-machine-status={finding.status} data-machine-alert={finding.alertDecision} data-human-decision={review?.decision ?? "none"}>
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="mr-auto text-lg font-medium">{finding.id}</h3>
                             {ruleOfFinding(finding.id) && (
                               <Badge accent>{ruleOfFinding(finding.id)}</Badge>
                             )}
+                            <Badge
+                              tone={review ? "neutral" : "warning"}
+                              title={t("Machine proposal - the rule engine's status; not a human decision")}
+                            >
+                              {t("Machine proposal")}
+                            </Badge>
                             <Badge
                               tone={
                                 effectiveStatus === "UNVERIFIED"
@@ -3114,16 +3125,16 @@ export function ProductDesk() {
                               }
                               accent={effectiveStatus === "SUPPORTED"}
                               title={`${t("Machine signal")}: ${finding.status}`}
+                              data-machine-status={finding.status}
                             >
-                              {review && effectiveAlert === "NO" ? `${t("Resolved")}: ` : ""}
                               {t(statusLabel(effectiveStatus))}
                               <span className="ml-1 font-mono text-[10px] opacity-60">{finding.status}</span>
-                              {review && <span className="ml-1 opacity-70">· {t("Human decision")}</span>}
                             </Badge>
                             <Badge
                               tone={effectiveAlert === "YES" ? "danger" : effectiveAlert === "NEEDS_REVIEW" ? "warning" : "neutral"}
                               accent={effectiveAlert === "NO"}
                               title={`${t("Machine signal")}: ${finding.alertDecision}`}
+                              data-machine-alert={finding.alertDecision}
                             >
                               {t(
                                 effectiveAlert === "YES"
@@ -3134,6 +3145,12 @@ export function ProductDesk() {
                               )}
                               <span className="ml-1 font-mono text-[10px] opacity-60">{finding.alertDecision}</span>
                             </Badge>
+                            {review && (
+                              <Badge accent title={`${t("Human decision")}: ${review.decision}`} data-human-decision={review.decision}>
+                                {t("Human decision")}: {t(statusLabel(review.decision))}
+                                <span className="ml-1 font-mono text-[10px] opacity-60">{review.decision}</span>
+                              </Badge>
+                            )}
                           </div>
                           {review && <p className="mt-2 text-xs text-muted">{t("Original automated result")}: <s>{finding.status} · {finding.alertDecision}</s> · {review.reason}</p>}
                           <p className="mt-2 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")}</p>

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateAnalysisResult, findingState, findingScope } from "./analysis.ts";
+import { validateAnalysisResult, findingState, findingScope, findingTriageRank, sortFindingsForTriage } from "./analysis.ts";
+import type { AnalysisFinding } from "./contracts.ts";
 import { validateWorkspace } from "./workspace.ts";
 
 const packUrl = new URL("../../../../FinGraph_GreenBond_Data/05_Product_Bridge/workspace_dev.json", import.meta.url);
@@ -129,4 +130,30 @@ test("generic rule findings validate like domain findings", () => {
   );
   assert.equal(generic.findings[0].id, "F-G6-B001");
   assert.equal(generic.requestId, "run-live-1");
+});
+
+test("findings are triaged CONTRADICTED/YES first, then NEEDS_REVIEW/UNVERIFIED, then the rest, keeping engine order on ties", () => {
+  const make = (id: string, status: AnalysisFinding["status"], alertDecision: AnalysisFinding["alertDecision"]): AnalysisFinding => ({
+    ...valid.findings[0],
+    id,
+    status,
+    alertDecision,
+  });
+  const input = [
+    make("F-SUP-1", "SUPPORTED", "NO"),
+    make("F-UNV-1", "UNVERIFIED", "NEEDS_REVIEW"),
+    make("F-CON-1", "CONTRADICTED", "YES"),
+    make("F-SUP-2", "SUPPORTED", "NO"),
+    make("F-UNV-2", "UNVERIFIED", "NEEDS_REVIEW"),
+    make("F-CON-2", "CONTRADICTED", "YES"),
+  ];
+  assert.deepEqual(
+    sortFindingsForTriage(input).map((finding) => finding.id),
+    ["F-CON-1", "F-CON-2", "F-UNV-1", "F-UNV-2", "F-SUP-1", "F-SUP-2"],
+  );
+  assert.equal(findingTriageRank(input[0]), 2);
+  assert.equal(findingTriageRank(input[1]), 1);
+  assert.equal(findingTriageRank(input[2]), 0);
+  // A CONTRADICTED finding with a non-YES alert still sorts first.
+  assert.equal(findingTriageRank(make("F-CON-3", "CONTRADICTED", "NO")), 0);
 });

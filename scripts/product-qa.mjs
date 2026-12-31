@@ -130,14 +130,22 @@ try {
     await page.getByRole("heading", { name: findingId, exact: true }).waitFor({ timeout: 12000 });
   }
   assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 4);
-  // Status badges show a localized label plus the raw machine enum; alert
-  // badges show plain-language labels ("No alert" / "Needs human review").
+  // Every finding is labelled as a machine proposal first; the status badge
+  // shows a localized label plus the raw machine enum, and alert badges show
+  // plain-language labels ("No alert" / "Needs human review").
+  assert.equal(await page.getByText("Machine proposal", { exact: true }).count(), 4);
   assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 3);
   assert.equal(await page.getByText("UNVERIFIED", { exact: true }).count(), 1);
   assert.equal(await page.getByText("NEEDS_REVIEW", { exact: true }).count(), 1);
   assert.equal(await page.getByText("YES", { exact: true }).count(), 0);
   assert.equal(await page.getByText(/^No alert/).count(), 3);
   assert.equal(await page.getByText(/^Needs human review/).count(), 1);
+  // Triage order: the item that needs human review (R4, UNVERIFIED) comes
+  // before the three supported/no-alert findings.
+  assert.deepEqual(
+    await page.locator("[data-finding-id]").evaluateAll((cards) => cards.map((card) => card.getAttribute("data-finding-id"))),
+    ["F-R4-B001", "F-R1-B001", "F-R2-B001", "F-R3-B001"],
+  );
   const localFindings = await page.locator("main").innerText();
   assert.match(localFindings, /up \+126 \(\+2\.1%\)/);
   assert.match(localFindings, /17,500 → 17,100 tCO2e\/year \(-400, -2\.3%\)/);
@@ -334,11 +342,15 @@ try {
     await card.locator("select[name=decision]").selectOption("SUPPORTED");
     await card.locator("textarea[name=reason]").fill("QA: source reviewed; alert dismissed with evidence.");
     await card.getByRole("button", { name: "Record human review", exact: true }).click();
-    await card.getByText("Resolved: Supported", { exact: false }).first().waitFor();
+    await card.locator('[data-human-decision="SUPPORTED"]').waitFor();
   };
   await record(firstFinding);
   await reviewPage.getByRole("tab", { name: "Review queue 1", exact: true }).waitFor();
   assert.match(await firstFinding.innerText(), /Original automated result/);
+  // The machine proposal stays visible beside the human decision.
+  assert.equal(await firstFinding.locator('[data-machine-alert="YES"]').count(), 1);
+  assert.match(await firstFinding.innerText(), /Machine proposal/);
+  assert.match(await firstFinding.innerText(), /Human decision/);
   const secondFinding = reviewPage.getByRole("heading", { name: fakeFindings[1].id, exact: true }).locator("../..");
   assert.equal(await secondFinding.getByText("YES", { exact: true }).count(), 1);
   await record(secondFinding);

@@ -213,7 +213,11 @@ Alert raised|Cảnh báo: có mâu thuẫn|警報：發現矛盾
 No alert|Không cảnh báo|不發出警報
 Needs human review|Cần người rà soát|待人工覆核
 Machine signal|Tín hiệu tự động|自動訊號
+Machine proposal|Đề xuất của máy|機器建議
+Machine proposal - the rule engine's status; not a human decision|Đề xuất của máy - trạng thái do bộ luật đưa ra, chưa phải quyết định của người rà soát|機器建議 - 由規則引擎產生的狀態，並非人工決定
+Machine proposals are ordered for triage: contradictions first, then items that need human review, then supported or no-alert findings. A human decision never changes this order.|Các đề xuất của máy được xếp theo thứ tự ưu tiên rà soát: mâu thuẫn trước, sau đó đến các mục cần người rà soát, rồi đến phát hiện được hỗ trợ hoặc không cảnh báo. Quyết định của người rà soát không làm thay đổi thứ tự này.|機器建議按覆核優先次序排列：先顯示矛盾，再顯示需要人工覆核的項目，然後是獲支持或無警報的發現。人工決定不會改變此順序。
 Human decision|Quyết định của người rà soát|覆核人員決定
+Machine + human|Máy đề xuất · người rà soát quyết định|機器建議 · 人工決定
 Translated|Đã dịch|已翻譯
 and|và|及
 or|hoặc|或
