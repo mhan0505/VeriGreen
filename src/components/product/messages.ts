@@ -1,3 +1,6 @@
+import { decimalChange, formatDecimalLocalized } from "../../lib/product/reconcile.ts";
+import { localizedValue, shortId } from "./local-values.ts";
+
 export const locales = { en: "English", vi: "Tiếng Việt", zh: "繁體中文（香港）" };
 export type Locale = keyof typeof locales;
 
@@ -21,18 +24,18 @@ Restoring your workspace…|Đang khôi phục không gian làm việc…|正在
 Start with a source you can inspect.|Bắt đầu từ một tài liệu bạn có thể kiểm tra.|由可查閱的原始資料開始。
 Start with your own source.|Bắt đầu từ nguồn của bạn.|從自己的來源開始。
 Add my bond and source|Thêm trái phiếu và nguồn của tôi|新增我的債券及來源
-A DEV sample is optional. Add the issuer and bond you actually monitor, then import a source PDF. Claims and review decisions start empty until you capture evidence.|Không bắt buộc phải có gói DEV. Thêm tổ chức phát hành và trái phiếu bạn thực sự theo dõi, sau đó nhập PDF nguồn. Phát biểu và quyết định rà soát sẽ bắt đầu trống cho đến khi bạn ghi nhận bằng chứng.|開發示範資料並非必要。新增你實際監察的發行人及債券，再匯入來源 PDF。擷取證據前，陳述及覆核決定會保持空白。
-Your own source path: add bond → import PDF → capture or extract claims → run monitoring cycle|Luồng dùng nguồn riêng: thêm trái phiếu → nhập PDF → ghi nhận hoặc trích xuất phát biểu → chạy lượt giám sát|使用自己的來源：新增債券 → 匯入 PDF → 擷取或提取陳述 → 執行監察週期
-No DEV package is required. Add your bond and import a PDF to begin; the agent will not create a finding until source-backed claims exist.|Không cần gói DEV. Thêm trái phiếu và nhập PDF để bắt đầu; agent sẽ không tạo phát hiện nếu chưa có phát biểu gắn với nguồn.|不需要開發示範資料。新增債券並匯入 PDF 即可開始；沒有附來源的陳述前，智能體不會建立發現。
-Your source is ready, but no claims have been captured yet.|Nguồn của bạn đã sẵn sàng nhưng chưa có phát biểu nào được ghi nhận.|你的來源已準備好，但尚未擷取任何陳述。
+A DEV sample is optional. Add the issuer and bond you actually monitor, then import a source PDF. Claims and review decisions start empty until you capture evidence.|Không bắt buộc phải có gói DEV. Thêm tổ chức phát hành và trái phiếu bạn theo dõi, sau đó nhập PDF nguồn. Chưa có thông tin công bố hay quyết định rà soát cho đến khi bạn ghi nhận bằng chứng.|開發示範資料並非必要。新增你實際監察的發行人及債券，再匯入來源 PDF。擷取證據前，陳述及覆核決定會保持空白。
+Your own source path: add bond → import PDF → capture or extract claims → run monitoring cycle|Dùng nguồn riêng: thêm trái phiếu → nhập PDF → ghi nhận hoặc trích xuất thông tin công bố → chạy lượt giám sát|使用自己的來源：新增債券 → 匯入 PDF → 擷取或提取陳述 → 執行監察週期
+No DEV package is required. Add your bond and import a PDF to begin; the agent will not create a finding until source-backed claims exist.|Không cần gói DEV. Thêm trái phiếu và nhập PDF để bắt đầu. Trợ lý chỉ tạo phát hiện khi có thông tin công bố kèm nguồn.|不需要開發示範資料。新增債券並匯入 PDF 即可開始；沒有附來源的陳述前，智能體不會建立發現。
+Your source is ready, but no claims have been captured yet.|Nguồn đã sẵn sàng nhưng chưa ghi nhận thông tin công bố nào.|你的來源已準備好，但尚未擷取任何陳述。
 Open the source library|Mở thư viện nguồn|開啟來源文件庫
-Open the source library, read a page, then capture a source-backed claim or use Extract with AI. The monitoring cycle can inventory the document, but it will not invent findings from a PDF alone.|Mở thư viện nguồn, đọc một trang, rồi ghi nhận phát biểu có nguồn hoặc dùng Trích xuất bằng AI. Lượt giám sát có thể kiểm kê tài liệu nhưng không tự bịa phát hiện chỉ từ một PDF.|開啟來源文件庫並閱讀頁面，然後擷取附來源的陳述或使用 AI 提取。監察週期可以清點文件，但不會單憑 PDF 虛構發現。
-The agent needs at least one source document. DEV sample is optional.|Agent cần ít nhất một tài liệu nguồn. Gói DEV không bắt buộc.|智能體至少需要一份來源文件。開發示範資料並非必要。
+Open the source library, read a page, then capture a source-backed claim or use Extract with AI. The monitoring cycle can inventory the document, but it will not invent findings from a PDF alone.|Mở thư viện nguồn, đọc một trang, rồi ghi nhận thông tin công bố kèm nguồn hoặc dùng Trích xuất bằng AI. Trợ lý có thể kiểm kê tài liệu nhưng chưa thể đưa ra phát hiện chỉ từ tệp PDF.|開啟來源文件庫並閱讀頁面，然後擷取附來源的陳述或使用 AI 提取。監察週期可以清點文件，但不會單憑 PDF 虛構發現。
+The agent needs at least one source document. DEV sample is optional.|Trợ lý cần ít nhất một tài liệu nguồn. Gói DEV không bắt buộc.|智能體至少需要一份來源文件。開發示範資料並非必要。
 No source is loaded. Add your bond and import a PDF before starting a monitoring cycle.|Chưa có nguồn nào. Hãy thêm trái phiếu và nhập PDF trước khi chạy lượt giám sát.|尚未載入來源。請先新增債券並匯入 PDF，再開始監察週期。
-Source inventory found documents but no source-backed claims.|Kiểm kê nguồn thấy có tài liệu nhưng chưa có phát biểu gắn với nguồn.|來源清單找到文件，但沒有附來源的陳述。
-Capture a claim from a PDF page or use Extract with AI; no finding was created.|Ghi nhận phát biểu từ một trang PDF hoặc dùng Trích xuất bằng AI; chưa tạo phát hiện nào.|請從 PDF 頁面擷取陳述或使用 AI 提取；未有建立發現。
-No claims are available yet. The agent will not infer findings from document text alone.|Chưa có phát biểu. Agent sẽ không chỉ dựa vào văn bản tài liệu để suy ra phát hiện.|目前沒有陳述。智能體不會單憑文件文字推斷發現。
-The AAHK pilot includes a framework, second-party opinion and annual report. All three are pinned source PDFs. Claims and review decisions start empty.|Bộ thử AAHK gồm khung trái phiếu, ý kiến bên thứ hai và báo cáo thường niên. Cả ba PDF nguồn đã được lưu sẵn; chưa có nhận định hay quyết định rà soát.|AAHK 試用資料包括框架、第二方意見及年報，均為預先提供的原始 PDF，尚未建立陳述或覆核決定。
+Source inventory found documents but no source-backed claims.|Đã có tài liệu nhưng chưa có thông tin công bố kèm nguồn.|來源清單找到文件，但沒有附來源的陳述。
+Capture a claim from a PDF page or use Extract with AI; no finding was created.|Chưa tạo phát hiện nào. Hãy ghi nhận thông tin công bố từ một trang PDF hoặc dùng Trích xuất bằng AI.|請從 PDF 頁面擷取陳述或使用 AI 提取；未有建立發現。
+No claims are available yet. The agent will not infer findings from document text alone.|Chưa có thông tin công bố. Trợ lý sẽ không suy ra phát hiện chỉ từ văn bản tài liệu.|目前沒有陳述。智能體不會單憑文件文字推斷發現。
+The AAHK pilot includes a framework, second-party opinion and annual report. All three are pinned source PDFs. Claims and review decisions start empty.|Bộ thử AAHK gồm khung trái phiếu, ý kiến bên thứ hai và báo cáo thường niên. Cả ba PDF nguồn đã được lưu sẵn; chưa có thông tin công bố hay quyết định rà soát.|AAHK 試用資料包括框架、第二方意見及年報，均為預先提供的原始 PDF，尚未建立陳述或覆核決定。
 Load AAHK pilot|Nạp bộ thử AAHK|載入 AAHK 試用資料
 Use my own documents|Dùng tài liệu của tôi|使用自己的文件
 Guided DEV pilot · publication dates UNKNOWN · excluded from historical replay until dated|Bộ thử DEV có hướng dẫn · chưa xác định ngày công bố · chỉ có thể phát lại sau khi bổ sung ngày|開發試用資料 · 公布日期不明 · 補上日期後才納入歷史重播
@@ -55,21 +58,22 @@ PDF page|Trang PDF|PDF 頁碼
 Next page|Trang sau|下一頁
 Link bond|Liên kết trái phiếu|連結債券
 Extract with AI|Trích xuất bằng AI|以 AI 擷取
-Capture claim|Ghi nhận phát biểu|擷取陳述
-Select a passage before capturing a claim. Page text preserves source wording; use the PDF to check table layout and footnotes. Extract with AI opens a batch plan: choose pages, see the page budget and estimated cost before any call, and retry only failed pages. Every extracted claim is re-checked against the text and still needs review.|Chọn đoạn trích trước khi ghi nhận phát biểu. Văn bản giữ nguyên lời nguồn; dùng PDF để kiểm tra bảng và chú thích. Khi trích xuất bằng AI, chọn trang và xem ngân sách, chi phí dự kiến trước khi gửi yêu cầu; chỉ chạy lại các trang lỗi. Mỗi phát biểu trích xuất được đối chiếu với văn bản và vẫn cần rà soát.|擷取陳述前請先選取原文。頁面文字保留原文；表格及註腳請查閱 PDF。使用 AI 擷取時，先選取頁面並查看預算和估算費用，再發出請求；只需重試失敗頁面。擷取的陳述會與原文比對，仍須覆核。
+Capture claim|Ghi nhận thông tin công bố|擷取陳述
+Select a passage before capturing a claim. Page text preserves source wording; use the PDF to check table layout and footnotes. Extract with AI opens a batch plan: choose pages, see the page budget and estimated cost before any call, and retry only failed pages. Every extracted claim is re-checked against the text and still needs review.|Chọn đoạn trích trước khi ghi nhận thông tin công bố. Dùng PDF để kiểm tra bố cục bảng và chú thích. Khi trích xuất bằng AI, chọn trang và xem ngân sách, chi phí dự kiến trước khi gửi yêu cầu; chỉ chạy lại các trang lỗi. Mỗi thông tin trích xuất được đối chiếu với nguyên văn và vẫn cần rà soát.|擷取陳述前請先選取原文。頁面文字保留原文；表格及註腳請查閱 PDF。使用 AI 擷取時，先選取頁面並查看預算和估算費用，再發出請求；只需重試失敗頁面。擷取的陳述會與原文比對，仍須覆核。
 Workspace sections|Các mục làm việc|工作區分頁
 Search workspace|Tìm trong không gian làm việc|搜尋工作區
-Search documents or claims|Tìm tài liệu hoặc phát biểu|搜尋文件或陳述
-Replay as-of date (optional)|Ngày chốt phát lại (không bắt buộc)|重播截點日期（選填）
-Unknown publication dates are excluded from historical replay.|Phát lại lịch sử không gồm tài liệu chưa rõ ngày công bố.|未有公布日期的文件不納入歷史重播。
+Search documents or claims|Tìm tài liệu hoặc thông tin công bố|搜尋文件或陳述
+Search|Tìm kiếm|搜尋
+Replay as-of date (optional)|Ngày chốt dữ liệu lịch sử (không bắt buộc)|歷史資料截止日期（選填）
+Unknown publication dates are excluded from historical replay.|Dữ liệu lịch sử không gồm tài liệu chưa rõ ngày công bố.|未有公布日期的文件不納入歷史重播。
 Run analysis|Chạy phân tích|執行分析
 No analysis results yet. Findings appear only when the graph returns results.|Chưa có kết quả phân tích. Phát hiện chỉ hiển thị khi đồ thị trả kết quả.|尚無分析結果。只有圖譜傳回結果後才會顯示發現。
-No findings in this analysis result.|Không có finding trong kết quả phân tích này.|此分析結果沒有發現。
+No findings in this analysis result.|Lần phân tích này không có phát hiện nào.|此分析結果沒有發現。
 Source:|Nguồn:|來源：
 Next action:|Bước tiếp theo:|下一步：
-Claims in finding|Phát biểu trong phát hiện|此項發現涉及的陳述
-Record a human decision for a claim in this finding.|Ghi lại quyết định rà soát cho một phát biểu trong phát hiện này.|為此項發現中的一項陳述記錄人工覆核決定。
-Claim to review|Phát biểu cần rà soát|待覆核陳述
+Claims in finding|Thông tin công bố liên quan|此項發現涉及的陳述
+Record a human decision for a claim in this finding.|Ghi lại quyết định rà soát cho một thông tin công bố liên quan đến phát hiện này.|為此項發現中的一項陳述記錄人工覆核決定。
+Claim to review|Thông tin công bố cần rà soát|待覆核陳述
 Review decision|Quyết định rà soát|覆核決定
 Supported by the cited evidence|Được bằng chứng trích dẫn hỗ trợ|所引證據支持
 Contradicted — comparable counter-evidence|Bị bác bỏ — có bằng chứng đối lập so sánh được|有矛盾 — 有可比較的反證
@@ -82,17 +86,22 @@ Source library ·|Thư viện nguồn ·|來源文件庫 ·
 documents|tài liệu|份文件
 No matching documents. Import a PDF or adjust your search.|Không có tài liệu phù hợp. Hãy nhập PDF hoặc điều chỉnh tìm kiếm.|找不到相符的文件。請匯入 PDF 或調整搜尋條件。
 Date unknown|Chưa rõ ngày|日期不明
-claims|phát biểu|項陳述
+claims|thông tin công bố|項陳述
+Claims|Thông tin công bố|陳述
+Claims ·|Thông tin công bố ·|陳述 ·
+Select at least one claim to generate a report.|Hãy chọn ít nhất một thông tin công bố để tạo báo cáo.|請至少選擇一項陳述以產生報告。
+claims for one report.|thông tin công bố cho một báo cáo.|項陳述以產生一份報告。
+claim(s) · hash|thông tin công bố · mã băm|項陳述 · 雜湊值
 Read document|Đọc tài liệu|查閱文件
-Manually captured claims with source evidence|Các phát biểu ghi nhận thủ công kèm bằng chứng nguồn|手動擷取並附來源證據的陳述
+Manually captured claims with source evidence|Thông tin công bố ghi nhận thủ công kèm bằng chứng nguồn|手動擷取並附來源證據的陳述
 Export report|Xuất báo cáo|匯出報告
-Open a source document and capture a claim with its exact passage and page.|Mở tài liệu nguồn và ghi nhận phát biểu kèm nguyên văn và số trang.|開啟原始文件，擷取陳述時附上原文及頁碼。
+Open a source document and capture a claim with its exact passage and page.|Mở tài liệu nguồn và ghi nhận thông tin công bố kèm nguyên văn và số trang.|開啟原始文件，擷取陳述時附上原文及頁碼。
 Human review · decisions keep their reason and history|Rà soát thủ công · lưu lý do và lịch sử quyết định|人工覆核 · 保留決定理由及歷史
-Captured claims will appear here for review. No analysis findings have been generated.|Các phát biểu đã ghi nhận sẽ hiện ở đây để rà soát. Chưa tạo phát hiện phân tích nào.|已擷取的陳述會在此顯示以供覆核。尚未產生分析發現。
+Captured claims will appear here for review. No analysis findings have been generated.|Thông tin công bố đã ghi nhận sẽ hiện ở đây để rà soát. Chưa tạo phát hiện nào.|已擷取的陳述會在此顯示以供覆核。尚未產生分析發現。
 For contradiction or replacement, record the comparable sources and their locations.|Nếu có mâu thuẫn hoặc thay thế, hãy ghi rõ các nguồn so sánh được và vị trí của chúng.|如有矛盾或替代，請記錄可比較的來源及所在位置。
 Explain what the evidence establishes and any remaining uncertainty.|Giải thích bằng chứng cho thấy điều gì và những điểm còn chưa chắc chắn.|說明證據能確立的內容及仍未確定之處。
 Generate report from selected findings|Tạo báo cáo từ các phát hiện đã chọn|從所選發現產生報告
-The model writes only from the selected claims and their source quotes. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A claim without human review stays pending and is never turned into a verification conclusion. This report is separate from automated graph analysis.|Mô hình chỉ dùng các phát biểu đã chọn và nguyên văn nguồn. Mỗi thông tin thực tế đều dẫn tài liệu và số trang, đồng thời phân biệt nội dung được báo cáo, cam kết, ước tính và ý kiến rà soát. Phát biểu chưa được rà soát vẫn ở trạng thái chờ. Báo cáo này tách riêng với phân tích đồ thị tự động.|模型只根據所選陳述及其原文撰寫。每項事實陳述均附文件及頁碼，並區分已披露事實、承諾、估算及覆核意見。尚未經人工覆核的陳述維持待覆核，不會視為核實結論。此報告與自動圖譜分析分開。
+The model writes only from the selected claims and their source quotes. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A claim without human review stays pending and is never turned into a verification conclusion. This report is separate from automated graph analysis.|Mô hình chỉ dùng thông tin công bố đã chọn và nguyên văn nguồn. Mỗi thông tin thực tế đều dẫn tài liệu và số trang, đồng thời phân biệt nội dung được báo cáo, cam kết, ước tính và ý kiến rà soát. Thông tin chưa được rà soát vẫn ở trạng thái chờ. Báo cáo này tách riêng với phân tích đồ thị tự động.|模型只根據所選陳述及其原文撰寫。每項事實陳述均附文件及頁碼，並區分已披露事實、承諾、估算及覆核意見。尚未經人工覆核的陳述維持待覆核，不會視為核實結論。此報告與自動圖譜分析分開。
 Report title|Tiêu đề báo cáo|報告標題
 A label for the report only; the findings selected below are what is sent.|Tiêu đề chỉ để đặt tên báo cáo. Chỉ các phát hiện chọn bên dưới được gửi đi.|標題只用於標示報告。系統會傳送下方選取的發現。
 Findings ·|Phát hiện ·|分析發現 ·
@@ -100,7 +109,7 @@ of|trên|／
 selected|đã chọn|已選
 Select all shown|Chọn tất cả mục đang hiển thị|全選顯示項目
 Clear selection|Bỏ chọn tất cả|清除選取
-No findings yet. Capture or extract claims first.|Chưa có phát hiện. Hãy ghi nhận hoặc trích xuất phát biểu trước.|尚無發現。請先擷取陳述。
+No findings yet. Capture or extract claims first.|Chưa có phát hiện. Hãy ghi nhận hoặc trích xuất thông tin công bố trước.|尚無發現。請先擷取陳述。
 Generate report|Tạo báo cáo|產生報告
 Report prompt|Chỉ dẫn tạo báo cáo|報告提示詞
 · server model · snapshot saved with input hash and output time|· mô hình máy chủ · bản lưu kèm mã băm đầu vào và giờ tạo|· 伺服器模型 · 已儲存快照、輸入雜湊值及輸出時間
@@ -112,7 +121,7 @@ Export Markdown|Xuất Markdown|匯出 Markdown
 Saved report snapshots|Các bản báo cáo đã lưu|已儲存的報告快照
 finding(s) · hash|phát hiện · mã băm|項發現 · 雜湊值
 Export|Xuất|匯出
-Claims stay unverified until reviewed — including claims proposed by the model, whose quotes are re-checked against the page. Automated analysis runs only when the graph service answers; an empty result is shown as empty. A publication date is required for historical replay.|Phát biểu vẫn chưa xác minh cho đến khi được rà soát, kể cả khi mô hình đề xuất và đoạn trích đã được đối chiếu. Phân tích tự động chỉ hiển thị kết quả do đồ thị trả về, kể cả kết quả rỗng. Phát lại lịch sử yêu cầu ngày công bố.|陳述在覆核前維持未核實，包括模型提出且已與頁面核對引文的陳述。自動分析只顯示圖譜服務傳回的結果，空白結果亦如實顯示。歷史重播需要公布日期。
+Claims stay unverified until reviewed — including claims proposed by the model, whose quotes are re-checked against the page. Automated analysis runs only when the graph service answers; an empty result is shown as empty. A publication date is required for historical replay.|Thông tin công bố vẫn chưa được xác minh cho đến khi có người rà soát, kể cả khi mô hình đề xuất và đoạn trích đã được đối chiếu. Phân tích tự động hiển thị cả kết quả không có phát hiện. Để phân tích dữ liệu lịch sử, cần có ngày công bố.|陳述在覆核前維持未核實，包括模型提出且已與頁面核對引文的陳述。自動分析只顯示圖譜服務傳回的結果，空白結果亦如實顯示。歷史重播需要公布日期。
 Model:|Mô hình:|模型：
 · rules|· quy tắc|· 規則
 · schema|· lược đồ|· 結構版本
@@ -155,11 +164,11 @@ Publication date|Ngày công bố|公布日期
 Leave blank if unknown; not the assurance signing date.|Để trống nếu chưa biết; ngày ký đảm bảo không phải ngày công bố.|日期不明請留空；不可使用鑒證簽署日期代替。
 Reporting period|Kỳ báo cáo|報告期
 As stated in the source|Như trong tài liệu nguồn|按來源所載
-Claim|Phát biểu|陳述
-A single checkable statement, preserving estimated/reported wording|Một phát biểu có thể kiểm tra, giữ nguyên cách diễn đạt ước tính hoặc báo cáo|一項可查證的陳述，保留「估算」或「已披露」等原有用語
+Claim|Thông tin công bố|陳述
+A single checkable statement, preserving estimated/reported wording|Một thông tin có thể kiểm chứng, giữ nguyên cách diễn đạt về ước tính hoặc số liệu báo cáo|一項可查證的陳述，保留「估算」或「已披露」等原有用語
 Monitoring category|Nhóm theo dõi|監察類別
 Scope|Phạm vi|涵蓋範圍
-Claim basis|Cơ sở của phát biểu|陳述依據
+Claim basis|Cơ sở của thông tin công bố|陳述依據
 Scope description|Mô tả phạm vi|範圍說明
 Name the bond, portfolio or project covered|Nêu tên trái phiếu, danh mục hoặc dự án liên quan|列明所涵蓋的債券、投資組合或項目
 Event / effective date|Ngày sự kiện / ngày hiệu lực|事件／生效日期
@@ -176,7 +185,7 @@ Extraction ambiguity only — not a verification confidence|Chỉ mô tả đi�
 Extraction uncertainty:|Điểm chưa rõ khi trích xuất:|擷取不確定性：
 Run|Lượt chạy|執行紀錄
 Describes source ambiguity only; it is not a verification confidence or review decision.|Chỉ mô tả điểm chưa rõ của nguồn, không thể hiện mức tin cậy hay quyết định rà soát.|只說明來源歧義，並非核實信心或覆核決定。
-Reconciliation — for human review (claim unchanged)|Đối chiếu để rà soát (giữ nguyên phát biểu)|對照結果供人工覆核（陳述不變）
+Reconciliation — for human review (claim unchanged)|Đối chiếu để rà soát (giữ nguyên thông tin công bố)|對照結果供人工覆核（陳述不變）
 Review:|Rà soát:|覆核：
 Review history (|Lịch sử rà soát (|覆核歷史（
 Documents|Tài liệu|文件
@@ -228,8 +237,8 @@ Green bond disclosure review|Rà soát công bố trái phiếu xanh|綠色債�
 Loading AAHK documents…|Đang nạp tài liệu AAHK…|正在載入 AAHK 文件…
 Three pinned AAHK PDFs added. Publication dates and bond applicability await review.|Đã thêm ba PDF AAHK. Ngày công bố và phạm vi áp dụng cho trái phiếu còn chờ rà soát.|已加入三份 AAHK PDF。公布日期和債券適用性仍待覆核。
 Loading the AAHK DEV package…|Đang nạp gói DEV AAHK…|正在載入 AAHK 開發示範…
-Loaded the AAHK DEV sample: 5 documents, 16 claims.|Đã nạp gói DEV AAHK: 5 tài liệu, 16 phát biểu.|已載入 AAHK 開發示範：5 份文件、16 項陳述。
-The AAHK DEV sample is already loaded: 5 documents, 16 claims.|Gói DEV AAHK đã có sẵn: 5 tài liệu, 16 phát biểu.|AAHK 開發示範已載入：5 份文件、16 項陳述。
+Loaded the AAHK DEV sample: 5 documents, 16 claims.|Đã nạp gói DEV AAHK: 5 tài liệu, 16 thông tin công bố.|已載入 AAHK 開發示範：5 份文件、16 項陳述。
+The AAHK DEV sample is already loaded: 5 documents, 16 claims.|Gói DEV AAHK đã có sẵn: 5 tài liệu, 16 thông tin công bố.|AAHK 開發示範已載入：5 份文件、16 項陳述。
 Importing records…|Đang nhập gói hồ sơ…|正在匯入紀錄…
 Running graph analysis…|Đang phân tích đồ thị…|正在執行圖譜分析…
 graph service|dịch vụ đồ thị|圖譜服務
@@ -255,11 +264,11 @@ OCR could not run in this browser.|Không thể chạy OCR trong trình duyệt 
 Saving OCR text…|Đang lưu văn bản OCR…|正在儲存 OCR 文字…
 OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims.|Đã lưu văn bản OCR với cờ rà soát (độ tin cậy thấp). Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字已以覆核旗標儲存（低信心度）。擷取陳述前請對照 PDF。
 OCR text saved. Check it against the PDF before capturing claims.|Đã lưu văn bản OCR. Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字已儲存。擷取陳述前請對照 PDF。
-PDF saved with page text. Capture evidence to create a claim.|Đã lưu PDF kèm văn bản theo trang. Hãy ghi nhận bằng chứng để tạo phát biểu.|PDF 已儲存並含頁面文字。請擷取證據以建立陳述。
-PDF saved. No selectable text found; this document needs OCR before claims can be captured.|Đã lưu PDF. Không tìm thấy văn bản có thể chọn; tài liệu này cần OCR trước khi ghi nhận phát biểu.|PDF 已儲存。找不到可選取文字；此文件須先進行 OCR 才能擷取陳述。
+PDF saved with page text. Capture evidence to create a claim.|Đã lưu PDF kèm văn bản theo trang. Hãy chọn bằng chứng để ghi nhận thông tin công bố.|PDF 已儲存並含頁面文字。請擷取證據以建立陳述。
+PDF saved. No selectable text found; this document needs OCR before claims can be captured.|Đã lưu PDF. Không tìm thấy văn bản có thể chọn; tài liệu này cần OCR trước khi ghi nhận thông tin công bố.|PDF 已儲存。找不到可選取文字；此文件須先進行 OCR 才能擷取陳述。
 Review pending|Chờ rà soát|待覆核
 Batch stopped:|Đã dừng lô:|批次已停止：
-Accepted claims from finished pages were saved.|Các phát biểu đã chấp nhận từ những trang hoàn tất đã được lưu.|已完成頁面所接受的陳述已儲存。
+Accepted claims from finished pages were saved.|Đã lưu thông tin công bố được chấp nhận từ những trang đã xử lý xong.|已完成頁面所接受的陳述已儲存。
 Review reminder|Nhắc rà soát|覆核提醒
 Off|Tắt|關閉
 Daily|Hằng ngày|每日
@@ -279,7 +288,7 @@ unknown model|chưa rõ mô hình|模型不明
 Batch extraction plan|Kế hoạch trích xuất theo lô|批次擷取計劃
 Add a green bond|Thêm trái phiếu xanh|新增綠色債券
 Import a source PDF|Nhập PDF nguồn|匯入原始 PDF
-Capture a source-backed claim|Ghi nhận phát biểu kèm nguồn|擷取附來源的陳述
+Capture a source-backed claim|Ghi nhận thông tin công bố kèm nguồn|擷取附來源的陳述
 Document metadata|Thông tin tài liệu|文件資料
 Propose a document–bond link|Đề xuất liên kết tài liệu với trái phiếu|建議文件與債券的連結
 Choose pages and review the page budget, cache hits and estimated cost before starting. No call is made on page load.|Chọn trang và xem ngân sách, dữ liệu đệm, chi phí dự kiến trước khi chạy. Mở hộp thoại không gửi yêu cầu.|開始前請選取頁面並查看預算、快取及估算費用。開啟視窗不會發出請求。
@@ -301,7 +310,7 @@ Saving…|Đang lưu…|正在儲存…
 Saving review…|Đang lưu quyết định rà soát…|正在儲存覆核決定…
 Human review recorded. Earlier decisions remain in the history.|Đã lưu quyết định rà soát. Các quyết định trước vẫn có trong lịch sử.|已記錄人工覆核決定。過往決定仍保留於歷史紀錄。
 Bond added. Identity awaits source review.|Đã thêm trái phiếu. Thông tin định danh còn chờ đối chiếu nguồn.|已新增債券。識別資料仍待來源覆核。
-Evidence-backed claim saved. Human review pending.|Đã lưu phát biểu kèm bằng chứng. Đang chờ rà soát.|已儲存附證據的陳述，仍待人工覆核。
+Evidence-backed claim saved. Human review pending.|Đã lưu thông tin công bố kèm bằng chứng. Đang chờ rà soát.|已儲存附證據的陳述，仍待人工覆核。
 Document metadata saved.|Đã lưu thông tin tài liệu.|已儲存文件資料。
 Document–bond link proposed with source evidence. Confirmation pending.|Đã đề xuất liên kết tài liệu với trái phiếu kèm bằng chứng. Đang chờ xác nhận.|已提出文件與債券的連結並附來源證據，仍待確認。
 Evidence pack exported with page text and review history. Original uploaded PDF bytes remain on this device.|Đã xuất gói bằng chứng gồm văn bản các trang và lịch sử rà soát. Tệp PDF gốc vẫn lưu trên thiết bị này.|已匯出含頁面文字及覆核歷史的證據包。上載的原始 PDF 仍儲存在此裝置。
@@ -317,17 +326,15 @@ Next|Tiếp theo|下一步
 Finish guide|Hoàn tất hướng dẫn|完成指南
 Step|Bước|步驟
 Load the sample|Nạp dữ liệu mẫu|載入示範資料
-Choose Load DEV sample (AAHK 2023) in the sidebar. It includes five source documents and 16 claims for the AAHK 2023 green bond. For your own review, choose Add bond, then Import PDF.|Chọn Nạp gói DEV (AAHK 2023) ở thanh bên. Gói gồm 5 tài liệu nguồn và 16 phát biểu về trái phiếu xanh AAHK 2023. Nếu dùng tài liệu riêng, chọn Thêm trái phiếu rồi Nhập PDF.|在側欄選擇「載入開發示範（AAHK 2023）」。示範包括 AAHK 2023 綠色債券的 5 份原始文件和 16 項陳述。如要覆核自己的資料，請先選擇「新增債券」，再選擇「匯入 PDF」。
-Replay a disclosure review|Phát lại phân tích công bố|重播披露分析
+Choose Load DEV sample (AAHK 2023) in the sidebar. It includes five source documents and 16 claims for the AAHK 2023 green bond. For your own review, choose Add bond, then Import PDF.|Chọn Nạp gói DEV (AAHK 2023) ở thanh bên. Gói gồm 5 tài liệu nguồn và 16 thông tin công bố về trái phiếu xanh AAHK 2023. Nếu dùng tài liệu riêng, chọn Thêm trái phiếu rồi Nhập PDF.|在側欄選擇「載入開發示範（AAHK 2023）」。示範包括 AAHK 2023 綠色債券的 5 份原始文件和 16 項陳述。如要覆核自己的資料，請先選擇「新增債券」，再選擇「匯入 PDF」。
+Replay a disclosure review|Rà soát thông tin theo ngày chốt|重播披露分析
 Open Findings, set the replay date to 2025-12-31, and choose Run analysis. Try 2024-09-01 or 2023-01-15 to see how the results change based on what had been published by then.|Mở mục Phát hiện, đặt ngày chốt là 2025-12-31 rồi chọn Chạy phân tích. Thử 2024-09-01 hoặc 2023-01-15 để xem kết quả thay đổi thế nào theo thông tin đã công bố đến từng ngày.|開啟「分析發現」，將重播截點日期設為 2025-12-31，再選擇「執行分析」。試用 2024-09-01 或 2023-01-15，看看截至各日期的已披露資料如何影響結果。
 Check the evidence|Kiểm tra bằng chứng|核對證據
-Open a claim ID or a quotation from a finding to jump to the cited PDF page. Check the original wording before recording a human review. Missing evidence alone does not establish greenwashing.|Chọn mã phát biểu hoặc đoạn trích trong một phát hiện để mở đúng trang PDF được dẫn. Kiểm tra nguyên văn trước khi lưu quyết định rà soát. Thiếu bằng chứng không đủ để kết luận tẩy xanh.|選擇分析發現中的陳述編號或引文，跳到所引的 PDF 頁面。記錄人工覆核前請先核對原文。單憑證據不足不能判定漂綠。
-Load the sample|Nạp dữ liệu mẫu|載入示範資料
-Choose Load DEV sample (AAHK 2023) in the sidebar. It includes five source documents and 16 claims for the AAHK 2023 green bond. For your own review, choose Add bond, then Import PDF.|Chọn Nạp gói DEV (AAHK 2023) ở thanh bên. Gói gồm 5 tài liệu nguồn và 16 phát biểu về trái phiếu xanh AAHK 2023. Nếu dùng tài liệu riêng, chọn Thêm trái phiếu rồi Nhập PDF.|在側欄選擇「載入開發示範（AAHK 2023）」。示範包括 AAHK 2023 綠色債券的 5 份原始文件和 16 項陳述。如要覆核自己的資料，請先選擇「新增債券」，再選擇「匯入 PDF」。
+Open a claim ID or a quotation from a finding to jump to the cited PDF page. Check the original wording before recording a human review. Missing evidence alone does not establish greenwashing.|Chọn mã thông tin công bố hoặc đoạn trích trong một phát hiện để mở đúng trang PDF được dẫn. Kiểm tra nguyên văn trước khi lưu quyết định rà soát. Thiếu bằng chứng không đủ để kết luận tẩy xanh.|選擇分析發現中的陳述編號或引文，跳到所引的 PDF 頁面。記錄人工覆核前請先核對原文。單憑證據不足不能判定漂綠。
 Each selected page is sent as its own bounded request (API limits: max|Mỗi trang được gửi bằng một yêu cầu riêng có giới hạn (giới hạn API: tối đa|每個所選頁面都會以獨立且有上限的請求傳送（API 限制：最多
 pages per call,|trang mỗi lần gọi,|頁／次呼叫，
 characters per page,|ký tự mỗi trang,|字元／頁，
-total). Per-page calls keep failures isolated and let you retry only failed pages. Image-only pages are skipped. Bond-scoped claims are still dropped unless this document is linked to a bond.|tổng cộng). Gọi riêng từng trang giúp cô lập lỗi và chỉ chạy lại trang thất bại. Trang chỉ có hình ảnh sẽ bị bỏ qua. Phát biểu thuộc phạm vi trái phiếu sẽ bị loại nếu tài liệu chưa liên kết với trái phiếu.|總計）。逐頁呼叫可隔離失敗，只重試失敗頁面。純圖像頁會略過。文件尚未連結債券時，債券範圍的陳述仍會被剔除。
+total). Per-page calls keep failures isolated and let you retry only failed pages. Image-only pages are skipped. Bond-scoped claims are still dropped unless this document is linked to a bond.|tổng cộng). Xử lý riêng từng trang giúp bạn chỉ cần chạy lại trang lỗi. Trang chỉ có hình ảnh sẽ bị bỏ qua. Thông tin công bố thuộc phạm vi trái phiếu sẽ bị loại nếu tài liệu chưa liên kết với trái phiếu.|總計）。逐頁呼叫可隔離失敗，只重試失敗頁面。純圖像頁會略過。文件尚未連結債券時，債券範圍的陳述仍會被剔除。
 Estimate only, using assumed price US$|Chỉ là ước tính, dựa trên đơn giá giả định US$|僅供估算，採用假設價格 US$
 /M input|/M token đầu vào|／百萬輸入詞元
 /M output tokens. Per-page usage is recorded as an estimated cost; settled billing comes from the provider invoice.|/M token đầu ra. Mức sử dụng theo trang được ghi là chi phí ước tính; hóa đơn quyết toán do nhà cung cấp phát hành.|／百萬輸出詞元。逐頁用量會記錄為估算費用；實際結算以服務提供者的帳單為準。
@@ -336,7 +343,6 @@ Source library ·|Thư viện nguồn ·|來源文件庫 ·
 Publication date|Ngày công bố|公布日期
 Cannot restore browser workspace:|Không thể khôi phục không gian làm việc trên trình duyệt:|無法還原瀏覽器工作區：
 Something went wrong.|Đã xảy ra lỗi.|發生錯誤。
-No findings yet. Capture or extract claims first.|Chưa có phát hiện. Hãy ghi nhận hoặc trích xuất phát biểu trước.|尚無發現。請先擷取陳述。
 Documents below belong to this issuer. Applicability to this bond needs its own source evidence.|Các tài liệu bên dưới thuộc tổ chức phát hành này. Cần bằng chứng riêng để xác định tài liệu áp dụng cho trái phiếu này.|下列文件屬於此發行人。是否適用於此債券，須有獨立的來源證據。
 Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
 Disclosures|Công bố thông tin|披露資料
@@ -344,21 +350,13 @@ Reason and source references|Lý do và nguồn tham chiếu|理由及來源引�
 Extraction run|Lượt trích xuất|擷取紀錄
 Evidence begins here.|Bắt đầu từ bằng chứng.|由證據開始。
 No selectable text on this page. OCR is needed before capturing evidence.|Trang này không có văn bản để chọn. Cần OCR trước khi ghi nhận bằng chứng.|此頁無可選取文字。擷取證據前須先進行 OCR。
-Capturing claim|Ghi nhận phát biểu|擷取陳述
+Capturing claim|Ghi nhận thông tin công bố|擷取陳述
 Search workspace|Tìm trong không gian làm việc|搜尋工作區
-Search documents or claims|Tìm tài liệu hoặc phát biểu|搜尋文件或陳述
 Documents|Tài liệu|文件
 Evidence|Bằng chứng|證據
 Review queue|Hàng chờ rà soát|待覆核
 Findings|Phát hiện|分析發現
 Report|Báo cáo|報告
-Open a source document and capture a claim with its exact passage and page.|Mở tài liệu nguồn và ghi nhận phát biểu kèm nguyên văn và số trang.|開啟原始文件，擷取陳述時附上原文及頁碼。
-Human review · decisions keep their reason and history|Rà soát thủ công · lưu lý do và lịch sử quyết định|人工覆核 · 保留決定理由及歷史
-Captured claims will appear here for review. No analysis findings have been generated.|Các phát biểu đã ghi nhận sẽ hiện ở đây để rà soát. Chưa tạo phát hiện phân tích nào.|已擷取的陳述會在此顯示以供覆核。尚未產生分析發現。
-For contradiction or replacement, record the comparable sources and their locations.|Nếu có mâu thuẫn hoặc thay thế, hãy ghi rõ các nguồn so sánh được và vị trí của chúng.|如有矛盾或替代，請記錄可比較的來源及所在位置。
-Explain what the evidence establishes and any remaining uncertainty.|Giải thích bằng chứng cho thấy điều gì và những điểm còn chưa chắc chắn.|說明證據能確立的內容及仍未確定之處。
-The model writes only from the selected claims and their source quotes. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A claim without human review stays pending and is never turned into a verification conclusion. This report is separate from automated graph analysis.|Mô hình chỉ dùng các phát biểu đã chọn và nguyên văn nguồn. Mỗi thông tin thực tế đều dẫn tài liệu và số trang, đồng thời phân biệt nội dung được báo cáo, cam kết, ước tính và ý kiến rà soát. Phát biểu chưa được rà soát vẫn ở trạng thái chờ. Báo cáo này tách riêng với phân tích đồ thị tự động.|模型只根據所選陳述及其原文撰寫。每項事實陳述均附文件及頁碼，並區分已披露事實、承諾、估算及覆核意見。尚未經人工覆核的陳述維持待覆核，不會視為核實結論。此報告與自動圖譜分析分開。
-Open a source document and capture a claim with its exact passage and page.|Mở tài liệu nguồn và ghi nhận phát biểu kèm nguyên văn và số trang.|開啟原始文件，擷取陳述時附上原文及頁碼。
 Supported|Được bằng chứng hỗ trợ|獲證據支持
 Contradicted|Bị bác bỏ|有矛盾
 Unverified|Chưa xác minh|未核實
@@ -394,9 +392,9 @@ review decisions.|quyết định rà soát.|項覆核決定。
 documents have metadata only and need the original PDF to verify.|tài liệu chỉ có metadata, cần PDF gốc để đối chiếu.|份文件只有中繼資料，須原始 PDF 核對。
 AnalysisResult.requestId does not match the current request.|AnalysisResult.requestId không khớp với request hiện tại.|AnalysisResult.requestId 與目前請求不符。
 No analysis result yet: the graph is not ready. The manual workflow still works.|Chưa có kết quả phân tích: đồ thị chưa sẵn sàng. Quy trình thủ công vẫn dùng được.|尚無分析結果：圖譜服務未就緒。仍可使用手動流程。
-Select a claim to review in this finding.|Chọn phát biểu cần rà soát trong phát hiện này.|請在此發現中選擇待覆核陳述。
+Select a claim to review in this finding.|Chọn thông tin công bố cần rà soát trong phát hiện này.|請在此發現中選擇待覆核陳述。
 Every selected page is already finished or cached. Nothing was sent.|Mọi trang được chọn đã xong hoặc có trong bộ nhớ đệm. Không có yêu cầu nào được gửi.|所有已選頁面均已完成或已在快取中，未有發出請求。
-The batch failed. No claims were saved; check the message and retry the failed pages.|Lô trích xuất thất bại. Không có phát biểu nào được lưu; hãy xem thông báo và thử lại các trang lỗi.|批次擷取失敗。未儲存任何陳述；請查看訊息並重試失敗頁面。
+The batch failed. No claims were saved; check the message and retry the failed pages.|Lô trích xuất thất bại. Không có thông tin công bố nào được lưu; hãy xem thông báo và thử lại các trang lỗi.|批次擷取失敗。未儲存任何陳述；請查看訊息並重試失敗頁面。
 Extracting selected pages…|Đang trích xuất các trang đã chọn…|正在擷取所選頁面…
 Local storage is unavailable. Reload before editing to protect existing data.|Không thể dùng bộ nhớ trình duyệt. Hãy tải lại trước khi chỉnh sửa để bảo vệ dữ liệu hiện có.|瀏覽器儲存空間不可用。編輯前請重新載入以保護現有資料。
 Local storage is unavailable. Reload before restoring records.|Không thể dùng bộ nhớ trình duyệt. Hãy tải lại trước khi khôi phục hồ sơ.|瀏覽器儲存空間不可用。還原紀錄前請重新載入。
@@ -416,39 +414,39 @@ Local storage is unavailable. Reload before loading the DEV package.|Không th�
 AAHK DEV record IDs already exist. Clear the duplicate pack before loading it again.|Mã hồ sơ DEV AAHK đã tồn tại. Hãy xóa gói trùng trước khi nạp lại.|AAHK 開發紀錄編號已存在。重新載入前請清除重複資料包。
 The report could not be generated.|Không thể tạo báo cáo.|無法產生報告。
 The generated report was rejected:|Báo cáo đã tạo bị từ chối:|產生的報告未通過檢查：
-Checking agent model availability…|Đang kiểm tra khả năng kết nối mô hình agent…|正在檢查智能體模型是否可用……
-Agent planner is connected. Each cycle makes one bounded model request.|Mô hình lập kế hoạch của agent đã kết nối. Mỗi lượt gửi một yêu cầu có giới hạn.|智能體規劃模型已連接。每個週期只會發出一個有界限的模型請求。
-Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.|Máy chủ chưa cấu hình mô hình lập kế hoạch cho agent. Cần khóa SCNet phía máy chủ để chạy agent.|此伺服器尚未設定智能體規劃模型。請在伺服器端設定 SCNet 金鑰以執行智能體。
-Agent-led monitoring|Giám sát do agent điều phối|由智能體協調監察
-Set a monitoring objective, then let the agent coordinate the available review tools.|Đặt mục tiêu giám sát để agent điều phối các công cụ rà soát hiện có.|設定監察目標，讓智能體協調現有覆核工具。
-Agent workspace|Không gian agent|智能體工作區
+Checking agent model availability…|Đang kiểm tra kết nối với mô hình của trợ lý…|正在檢查智能體模型是否可用……
+Agent planner is connected. Each cycle makes one bounded model request.|Đã kết nối với mô hình lập kế hoạch của trợ lý. Mỗi lượt gửi một yêu cầu có giới hạn.|智能體規劃模型已連接。每個週期只會發出一個有界限的模型請求。
+Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.|Máy chủ chưa cấu hình mô hình lập kế hoạch cho trợ lý. Cần khóa SCNet phía máy chủ để chạy trợ lý.|此伺服器尚未設定智能體規劃模型。請在伺服器端設定 SCNet 金鑰以執行智能體。
+Agent-led monitoring|Giám sát do trợ lý điều phối|由智能體協調監察
+Set a monitoring objective, then let the agent coordinate the available review tools.|Đặt mục tiêu giám sát để trợ lý điều phối các công cụ rà soát hiện có.|設定監察目標，讓智能體協調現有覆核工具。
+Agent workspace|Không gian làm việc của trợ lý|智能體工作區
 This objective is sent with workspace counts to the configured planning model. Source discovery is not connected in this prototype.|Mục tiêu này cùng số lượng hồ sơ được gửi tới mô hình lập kế hoạch đã cấu hình. Bản thử nghiệm chưa kết nối chức năng tự tìm nguồn.|此目標及工作區數量會傳送至已設定的規劃模型。本原型尚未連接自動搜尋來源功能。
-Agent is planning this cycle with the configured model.|Agent đang dùng mô hình đã cấu hình để lập kế hoạch cho lượt này.|智能體正在使用已設定的模型規劃此週期。
-Agent plan|Kế hoạch của agent|智能體計劃
-Agent planning is unavailable. No review cycle was started.|Không thể lập kế hoạch cho agent. Chưa bắt đầu lượt rà soát.|智能體無法制定計劃，未有開始覆核週期。
-Agent planning is unavailable.|Chức năng lập kế hoạch của agent hiện không khả dụng.|智能體規劃功能目前不可用。
+Agent is planning this cycle with the configured model.|Trợ lý đang dùng mô hình đã cấu hình để lập kế hoạch cho lượt này.|智能體正在使用已設定的模型規劃此週期。
+Agent plan|Kế hoạch của trợ lý|智能體計劃
+Agent planning is unavailable. No review cycle was started.|Trợ lý chưa thể lập kế hoạch. Chưa bắt đầu lượt rà soát.|智能體無法制定計劃，未有開始覆核週期。
+Agent planning is unavailable.|Trợ lý chưa thể lập kế hoạch.|智能體規劃功能目前不可用。
 Human handoff prepared:|Đã chuẩn bị bàn giao cho người rà soát:|已準備交由人員覆核：
 findings need human review|phát hiện cần người rà soát|項發現需要人工覆核
 No review decision was made automatically. Open the review queue to resolve any flagged item.|Không có quyết định rà soát nào được tự động đưa ra. Mở hàng đợi để xử lý các mục được gắn cờ.|未有自動作出覆核決定。請開啟覆核佇列處理已標記項目。
-Agent|Agent|智能體
-Monitoring agent|Agent giám sát|監察智能體
+Agent|Trợ lý giám sát|智能體
+Monitoring agent|Trợ lý giám sát|監察智能體
 What changed, and what needs attention?|Có thay đổi gì và việc nào cần xử lý?|有甚麼變化？哪些事項需要跟進？
-The agent checks the saved source workspace, verifies evidence references, compares reporting periods with the graph tool, and routes uncertain items to a person.|Agent kiểm tra nguồn đã lưu, đối chiếu tham chiếu bằng chứng, so sánh kỳ báo cáo bằng công cụ đồ thị và chuyển điểm chưa chắc chắn cho người rà soát.|智能體會檢查已儲存的來源工作區、核對證據引用、使用圖譜工具比較報告期，並把未確定事項交由人員覆核。
+The agent checks the saved source workspace, verifies evidence references, compares reporting periods with the graph tool, and routes uncertain items to a person.|Trợ lý kiểm tra nguồn đã lưu, đối chiếu trích dẫn, so sánh các kỳ báo cáo bằng công cụ đồ thị và chuyển những điểm chưa rõ cho người rà soát.|智能體會檢查已儲存的來源工作區、核對證據引用、使用圖譜工具比較報告期，並把未確定事項交由人員覆核。
 Ready for a review cycle|Sẵn sàng chạy lượt rà soát|可開始覆核週期
 Waiting for sources|Đang chờ nguồn|等待來源
 Monitoring objective|Mục tiêu giám sát|監察目標
 This objective guides the review. Source discovery is not connected in this prototype.|Mục tiêu này định hướng việc rà soát. Bản thử nghiệm chưa kết nối chức năng tự tìm nguồn.|此目標用於引導覆核。本原型尚未連接自動搜尋來源功能。
 Run monitoring cycle|Chạy lượt giám sát|執行監察週期
-Agent activity|Hoạt động của agent|智能體活動
+Agent activity|Hoạt động của trợ lý|智能體活動
 Last run|Lần chạy gần nhất|上次執行
-Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.|Đặt mục tiêu rồi chạy một lượt. Agent sẽ hiển thị từng bước dùng công cụ và kết quả tại đây.|設定監察目標並開始週期。智能體會在此顯示各工具步驟及結果。
+Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.|Đặt mục tiêu rồi chạy một lượt. Trợ lý sẽ hiển thị từng bước dùng công cụ và kết quả tại đây.|設定監察目標並開始週期。智能體會在此顯示各工具步驟及結果。
 Available tools|Công cụ sẵn có|可用工具
 Source inventory|Kiểm kê nguồn|來源清單
-Counts documents and claims already in this workspace.|Đếm tài liệu và phát biểu đã có trong không gian làm việc.|統計工作區內現有文件及陳述。
+Counts documents and claims already in this workspace.|Đếm tài liệu và thông tin công bố đã có trong không gian làm việc.|統計工作區內現有文件及陳述。
 Evidence checks|Kiểm tra bằng chứng|證據核對
 Checks recorded values, units, periods and scopes against cited page text.|Đối chiếu giá trị, đơn vị, kỳ và phạm vi với văn bản trang được dẫn.|按引用頁面文字核對已記錄的數值、單位、期間及範圍。
 Temporal graph|Đồ thị theo thời gian|時序圖譜
-Compares linked claims and returns validated, source-linked findings.|So sánh các phát biểu có liên kết và trả về phát hiện đã kiểm tra, gắn với nguồn.|比較已連結的陳述，並傳回經驗證及連結來源的發現。
+Compares linked claims and returns validated, source-linked findings.|So sánh các thông tin công bố có liên quan và trả về phát hiện đã kiểm tra, gắn với nguồn.|比較已連結的陳述，並傳回經驗證及連結來源的發現。
 Human review|Người rà soát|人工覆核
 Keeps uncertain cases in the review queue for a person to decide.|Giữ trường hợp chưa chắc chắn trong hàng đợi để con người quyết định.|把未確定個案留在覆核佇列，由人員決定。
 Current handoff|Bàn giao hiện tại|目前交接
@@ -457,24 +455,24 @@ YES alerts|cảnh báo YES|YES 警示
 need human review|cần người rà soát|需要人工覆核
 No graph result is attached to this cycle yet.|Lượt này chưa có kết quả đồ thị.|此週期尚未附有圖譜結果。
 Open findings and review|Mở phát hiện và rà soát|查看發現並覆核
-Agent interpreted the monitoring objective and prepared a bounded review plan.|Agent đã hiểu mục tiêu giám sát và lập kế hoạch rà soát có giới hạn.|智能體已理解監察目標並制定有界限的覆核計劃。
+Agent interpreted the monitoring objective and prepared a bounded review plan.|Trợ lý đã phân tích mục tiêu giám sát và lập kế hoạch rà soát có giới hạn.|智能體已理解監察目標並制定有界限的覆核計劃。
 Source inventory checked:|Đã kiểm kê nguồn:|已檢查來源清單：
 evidence records|bản ghi bằng chứng|項證據紀錄
 Evidence checks complete:|Đã kiểm tra bằng chứng:|已完成證據核對：
 items need source review|mục cần rà nguồn|項目需要覆核來源
-Temporal graph comparison is running for the selected replay date.|Phân tích đồ thị đang chạy theo ngày phát lại đã chọn.|正在按所選重播日期執行圖譜分析。
+Temporal graph comparison is running for the selected replay date.|Đang so sánh dữ liệu theo ngày chốt đã chọn.|正在按所選重播日期執行圖譜分析。
 Risk classification and human follow-up are waiting.|Đang chờ phân loại rủi ro và người xử lý tiếp.|等待風險分類及人員跟進。
 Graph analysis is unavailable. Keep the source checks; no finding was created.|Phân tích đồ thị hiện không khả dụng. Giữ kết quả kiểm tra nguồn; không tạo phát hiện.|圖譜分析目前不可用。保留來源核對結果；未有建立發現。
-Connect a graph provider or use a matching approved replay, then review any returned items.|Kết nối provider đồ thị hoặc dùng replay đã duyệt khớp workspace, sau đó rà soát kết quả trả về.|連接圖譜服務，或使用與工作區相符的已核准重播，再覆核傳回項目。
+Connect a graph provider or use a matching approved replay, then review any returned items.|Kết nối dịch vụ đồ thị hoặc dùng kết quả đã duyệt khớp với dữ liệu hiện tại, sau đó rà soát kết quả trả về.|連接圖譜服務，或使用與工作區相符的已核准重播，再覆核傳回項目。
 Graph analysis produced|Phân tích đồ thị tạo ra|圖譜分析產生
 Findings are classified and source-linked. Human review remains the next decision.|Các phát hiện đã được phân loại và gắn nguồn. Bước quyết định tiếp theo thuộc về người rà soát.|發現已分類並連結來源。下一步仍由人員作出覆核決定。
-Engine status|Trạng thái engine|引擎狀態
+Engine status|Trạng thái hệ thống phân tích|引擎狀態
 Check graph connection|Kiểm tra kết nối đồ thị|檢查圖譜連接
-Agent planner|Bộ lập kế hoạch agent|智能體規劃器
+Agent planner|Bộ lập kế hoạch của trợ lý|智能體規劃器
 checking…|đang kiểm tra…|檢查中…
 connected|đã kết nối|已連接
 not configured|chưa cấu hình|未設定
-Graph engine|Engine đồ thị|圖譜引擎
+Graph engine|Bộ phân tích đồ thị|圖譜引擎
 unavailable|không khả dụng|不可用
 not queried yet|chưa kiểm tra|尚未查詢
 Evidence integrity|Toàn vẹn bằng chứng|證據完整性
@@ -482,7 +480,7 @@ no evidence yet|chưa có bằng chứng|尚無證據
 passed|đạt|通過
 incomplete|chưa đạt|未通過
 quotes verified on cited page|trích dẫn khớp trang được dẫn|引文已在引用頁面核實
-claims carry evidence|phát biểu có bằng chứng|項陳述附有證據
+claims carry evidence|thông tin công bố có bằng chứng|項陳述附有證據
 Findings source|Nguồn phát hiện|發現來源
 live analysis|phân tích trực tiếp|即時分析
 approved replay file|tệp phát lại đã duyệt|已核准重播檔案
@@ -492,7 +490,7 @@ active|đang bật|已啟用
 skipped for pinned replay|bỏ qua cho bản phát lại cố định|固定重播時略過
 nodes|nút|節點
 edges|cạnh|邊
-Monitoring story|Câu chuyện giám sát|監察脈絡
+Monitoring story|Diễn biến kiểm chứng|監察脈絡
 Before|Trước|之前
 After|Sau|之後
 Change|Thay đổi|變化
@@ -501,8 +499,10 @@ Contradiction — alert raised|Mâu thuẫn — đã phát cảnh báo|矛盾—
 Uncertain — human review required|Chưa chắc chắn — cần người rà soát|未確定——需要人工覆核
 Status update — no alert|Cập nhật trạng thái — không cảnh báo|狀況更新——不發出警示
 Open cited page|Mở trang được dẫn|開啟引用頁面
-Handled by|Người xử lý|處理人
-Pending human review|Chờ người rà soát|等待人工覆核
+Handled by|Trạng thái|覆核狀態
+Status|Trạng thái|狀態
+Pending human review|Chờ rà soát|待人工覆核
+p.|tr.|頁
 Audit trail|Dấu vết kiểm toán|審計軌跡
 Rule|Luật|規則
 Request ID|Mã yêu cầu|請求編號
@@ -519,7 +519,7 @@ No human decision yet|Chưa có quyết định của người rà soát|尚無�
 Evidence quote|Trích dẫn bằng chứng|證據引文
 Quote SHA-256|SHA-256 của trích dẫn|引文的 SHA-256
 Timeline|Dòng thời gian|時間線
-Claims in this finding|Các phát biểu trong phát hiện này|此發現中的陳述
+Claims in this finding|Thông tin công bố liên quan đến phát hiện này|此發現中的陳述
 Findings source:|Nguồn phát hiện:|發現來源：
 live graph service|dịch vụ đồ thị trực tiếp|即時圖譜服務
 model not recorded|chưa ghi nhận mô hình|未記錄模型
@@ -534,7 +534,7 @@ Glossary only — live AI explanation is not configured on this server.|Chỉ c�
 No glossary term matched this passage. Live AI explanation is not configured on this server.|Không có thuật ngữ nào khớp với đoạn này. Máy chủ này chưa cấu hình phần giải thích AI trực tiếp.|此段落沒有符合的詞彙。此伺服器未設定即時 AI 解釋。
 Glossary only|Chỉ có thuật ngữ|僅詞彙解釋
 The explanation service could not be reached. Nothing in the workspace was changed.|Không thể kết nối dịch vụ giải thích. Không có gì trong không gian làm việc bị thay đổi.|無法連接解釋服務。工作區內沒有任何變更。
-Grounded only in the selected passage · Does not change any claim, review or finding status.|Chỉ dựa trên đoạn văn đã chọn · Không thay đổi trạng thái phát biểu, rà soát hay phát hiện nào.|僅根據已選取段落 · 不會更改任何陳述、覆核或發現的狀態。
+Grounded only in the selected passage · Does not change any claim, review or finding status.|Chỉ dựa trên đoạn văn đã chọn · Không thay đổi trạng thái thông tin công bố, rà soát hay phát hiện.|僅根據已選取段落 · 不會更改任何陳述、覆核或發現的狀態。
 Model declined: outside the selected passage|Mô hình từ chối: nằm ngoài đoạn văn đã chọn|模型拒絕：超出已選取段落
 Reply discarded by the output check|Câu trả lời bị loại bởi kiểm tra đầu ra|回覆未通過輸出檢查而被捨棄
 Checking helper availability.|Đang kiểm tra khả dụng của trợ lý.|正在檢查輔助工具是否可用。
@@ -546,8 +546,8 @@ Green-bond glossary|Thuật ngữ trái phiếu xanh|綠色債券詞彙
 Why it matters:|Vì sao quan trọng:|為何重要：
 No glossary term matched this passage.|Không có thuật ngữ nào khớp với đoạn này.|此段落沒有符合的詞彙。
 Browse green-bond glossary|Xem toàn bộ thuật ngữ trái phiếu xanh|瀏覽綠色債券詞彙
-Select a passage in the PDF text or a claim/evidence quote, then ask what it means.|Chọn một đoạn trong văn bản PDF hoặc trích dẫn của phát biểu/bằng chứng, rồi hỏi nội dung đó có nghĩa gì.|在 PDF 文字或陳述／證據引文中選取一段，然後詢問其意思。
-Open a document with “Read document” (or a claim/quote).|Mở tài liệu bằng “Đọc tài liệu” (hoặc mở một phát biểu/trích dẫn nguồn).|以「查閱文件」開啟文件（或開啟一項陳述／來源引文）。
+Select a passage in the PDF text or a claim/evidence quote, then ask what it means.|Chọn một đoạn trong văn bản PDF, thông tin công bố hoặc trích dẫn nguồn rồi hỏi ý nghĩa của đoạn đó.|在 PDF 文字或陳述／證據引文中選取一段，然後詢問其意思。
+Open a document with “Read document” (or a claim/quote).|Chọn “Đọc tài liệu” hoặc mở một thông tin công bố hay trích dẫn nguồn.|以「查閱文件」開啟文件（或開啟一項陳述／來源引文）。
 Drag over a sentence to select it.|Kéo chuột qua một câu để chọn nó.|用滑鼠拖曳選取一句話。
 The corner button turns amber: click “Explain selection”.|Nút ở góc sẽ chuyển màu cam: bấm “Giải thích phần đã chọn”.|角落按鈕會變成琥珀色：按下「解釋所選內容」。
 Selected passage|Đoạn văn đã chọn|已選取段落
@@ -559,9 +559,9 @@ Ask the model for a scoped explanation|Hỏi mô hình giải thích trong phạ
 Question about the selected passage|Câu hỏi về đoạn văn đã chọn|關於已選取段落的問題
 Ask about only this passage…|Chỉ hỏi về đoạn văn này…|只詢問此段落……
 Explain|Giải thích|解釋
-Explanations are a reading aid only. They never change claim, review or finding statuses.|Giải thích chỉ là hỗ trợ đọc hiểu. Không bao giờ thay đổi trạng thái phát biểu, rà soát hay phát hiện.|解釋僅供閱讀輔助，絕不會更改陳述、覆核或發現的狀態。
+Explanations are a reading aid only. They never change claim, review or finding statuses.|Giải thích chỉ hỗ trợ đọc hiểu và không thay đổi trạng thái thông tin công bố, rà soát hay phát hiện.|解釋僅供閱讀輔助，絕不會更改陳述、覆核或發現的狀態。
 Open PDF reader|Mở trình đọc PDF|開啟 PDF 閱讀器
-claim|phát biểu|項陳述
+claim|thông tin công bố|項陳述
 finding|phát hiện|項發現
 document|tài liệu|份文件
 page|trang|頁
@@ -572,17 +572,17 @@ page finished|trang hoàn tất|頁完成
 pages finished|trang hoàn tất|頁完成
 page failed|trang lỗi|頁失敗
 pages failed|trang lỗi|頁失敗
-Accepted claims are saved as review-pending; every page attempt is in the run history.|Các phát biểu được chấp nhận được lưu ở trạng thái chờ rà soát; mọi lần thử từng trang đều có trong lịch sử chạy.|已接受的陳述會以待覆核狀態儲存；每次頁面嘗試均記錄於執行歷史。
+Accepted claims are saved as review-pending; every page attempt is in the run history.|Thông tin công bố được chấp nhận sẽ được lưu ở trạng thái chờ rà soát. Lịch sử ghi lại từng lần xử lý trang.|已接受的陳述會以待覆核狀態儲存；每次頁面嘗試均記錄於執行歷史。
 Select at most|Chọn tối đa|最多選擇
 findings for one report.|phát hiện cho một báo cáo.|項發現以產生一份報告。
 Report generated from|Đã tạo báo cáo từ|已產生報告，根據
-findings. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.|phát hiện. Mỗi phát hiện là đề xuất của máy với trích dẫn đã được kiểm tra; các phát biểu chưa rà soát vẫn ở trạng thái chờ và không phải kết luận xác minh.|項發現。每項發現均為機器建議並已核對引用；未經覆核的陳述維持待處理，並非驗證結論。
+findings. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.|phát hiện. Mỗi phát hiện là đề xuất của máy với trích dẫn đã được kiểm tra. Thông tin công bố chờ rà soát chưa được xác minh.|項發現。每項發現均為機器建議並已核對引用；未經覆核的陳述維持待處理，並非驗證結論。
 Cannot open the stored PDF. The extracted page text is still available.|Không thể mở PDF đã lưu. Văn bản trang đã trích vẫn còn.|無法開啟已儲存的 PDF。已擷取的頁面文字仍然可用。
-Agent planning timed out. No review cycle was started.|Lập kế hoạch cho agent quá thời gian. Chưa bắt đầu lượt rà soát nào.|智能體規劃逾時，未有開始任何覆核週期。
+Agent planning timed out. No review cycle was started.|Trợ lý đã hết thời gian lập kế hoạch. Chưa bắt đầu lượt rà soát nào.|智能體規劃逾時，未有開始任何覆核週期。
 This saved analysis does not match the current workspace and cannot be restored.|Kết quả phân tích đã lưu không khớp với không gian làm việc hiện tại và không thể khôi phục.|已儲存的分析結果與目前工作區不符，無法還原。
 Marked stale — the workspace or review decisions changed since this analysis.|Đã đánh dấu cũ — không gian làm việc hoặc quyết định rà soát đã thay đổi kể từ lần phân tích này.|已標記為過時——自此次分析後，工作區或覆核決定已變更。
-pending human review|đang chờ người rà soát|待人工覆核
-finding. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.|phát hiện. Mỗi phát hiện là đề xuất của máy với trích dẫn đã được kiểm tra; các phát biểu chưa rà soát vẫn ở trạng thái chờ và không phải kết luận xác minh.|項發現。每項發現均為機器建議並已核對引用；未經覆核的陳述維持待處理，並非驗證結論。
+pending human review|chờ rà soát|待人工覆核
+finding. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.|phát hiện. Mỗi phát hiện là đề xuất của máy với trích dẫn đã được kiểm tra. Thông tin công bố chờ rà soát chưa được xác minh.|項發現。每項發現均為機器建議並已核對引用；未經覆核的陳述維持待處理，並非驗證結論。
 pending in this batch.|đang chờ trong lô này.|仍待處理。
 Existing data has not been overwritten.|Dữ liệu hiện có chưa bị ghi đè.|現有資料未被覆寫。
 Estimate only, using assumed price|Chỉ là ước tính, dùng đơn giá giả định|僅為估算，採用假設價格
@@ -600,12 +600,12 @@ Attached analysis:|Phân tích đính kèm:|已附分析：
 Back to previous view|Quay lại chế độ xem trước|返回上一檢視
 Clear result|Xóa kết quả|清除結果
 Delete|Xóa|刪除
-Generate report from selected claims and analysis findings|Tạo báo cáo từ các phát biểu và phát hiện phân tích đã chọn|從所選陳述及分析發現產生報告
+Generate report from selected claims and analysis findings|Tạo báo cáo từ thông tin công bố đã chọn và các phát hiện phân tích|從所選陳述及分析發現產生報告
 Graph analysis needs your permission before any workspace text is sent. Nothing was sent.|Phân tích đồ thị cần bạn cho phép trước khi gửi bất kỳ văn bản nào trong không gian làm việc. Chưa có gì được gửi.|傳送任何工作區文字前，圖譜分析需要你的許可。尚未傳送任何內容。
-Graph analysis sends only the claim text, evidence quotes, cited page text and metadata described below to the configured graph service. Nothing is sent until you allow it.|Phân tích đồ thị chỉ gửi văn bản phát biểu, trích dẫn bằng chứng, văn bản trang được trích và siêu dữ liệu mô tả bên dưới tới dịch vụ đồ thị đã cấu hình. Chưa có gì được gửi cho đến khi bạn cho phép.|圖譜分析只會將下方所述的陳述文字、證據引文、所引頁面文字及中繼資料傳送至已設定的圖譜服務。在你允許前不會傳送任何內容。
+Graph analysis sends only the claim text, evidence quotes, cited page text and metadata described below to the configured graph service. Nothing is sent until you allow it.|Phân tích đồ thị chỉ gửi nội dung thông tin công bố, trích dẫn bằng chứng, văn bản trang được trích và siêu dữ liệu mô tả bên dưới tới dịch vụ đồ thị đã cấu hình. Dữ liệu chỉ được gửi khi bạn cho phép.|圖譜分析只會將下方所述的陳述文字、證據引文、所引頁面文字及中繼資料傳送至已設定的圖譜服務。在你允許前不會傳送任何內容。
 I understand — allow graph analysis|Tôi hiểu — cho phép phân tích đồ thị|我明白——允許圖譜分析
 Load|Tải|載入
-No claims yet. Capture or extract claims first.|Chưa có phát biểu. Hãy chụp hoặc trích xuất phát biểu trước.|尚未有陳述。請先擷取或抽取陳述。
+No claims yet. Capture or extract claims first.|Chưa có thông tin công bố. Hãy ghi nhận hoặc trích xuất thông tin trước.|尚未有陳述。請先擷取或抽取陳述。
 No model key is configured on the server.|Máy chủ chưa cấu hình khóa mô hình.|伺服器未設定模型金鑰。
 Not now — keep manual workflow|Chưa phải lúc này — giữ quy trình thủ công|暫不——保留手動流程
 Open source library|Mở thư viện nguồn|開啟來源庫
@@ -616,9 +616,9 @@ Saved analysis history|Lịch sử phân tích đã lưu|已儲存分析記錄
 Stale|Cũ|已過時
 Auto-run paused after a failed cycle. Check the error and retry manually.|Đã tạm dừng tự động chạy vì lượt rà soát thất bại. Kiểm tra lỗi và thử lại thủ công.|覆核週期失敗，已暫停自動執行。請檢查錯誤並手動重試。
 Stale findings are excluded. Re-run analysis to include them.|Các phát hiện cũ sẽ bị loại khỏi báo cáo. Chạy lại phân tích để đưa chúng vào.|已排除過時的發現。請重新執行分析以將其納入報告。
-Only findings with all cited claims selected are included.|Báo cáo chỉ đưa vào các phát hiện có đủ các nhận định được trích dẫn trong phần đã chọn.|只有已選取所有引用陳述的發現才會納入報告。
-The model writes only from the selected claims, their source quotes and — when present — the automated graph findings shown above. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A finding without human review stays pending and is never turned into a verification conclusion.|Mô hình chỉ viết từ các phát biểu đã chọn, trích dẫn nguồn của chúng và — nếu có — các phát hiện đồ thị tự động được hiển thị ở trên. Mọi câu thực tế đều được trích dẫn tài liệu và trang; số liệu báo cáo, cam kết, ước tính và ý kiến người rà soát được giữ tách biệt. Phát hiện chưa có người rà soát vẫn ở trạng thái chờ và không bao giờ bị biến thành kết luận xác minh.|模型僅根據所選陳述、其來源引文，以及上方顯示的自動化圖譜發現（如有）撰寫。每項事實陳述均附文件及頁碼引用；已報告事實、承諾、估算及覆核意見保持區分。未經人工覆核的發現維持待處理，絕不會變成驗證結論。
-What is sent: claim text, evidence quotes and the text of the pages those quotes cite, plus issuer/bond/document metadata.|Được gửi: văn bản phát biểu, trích dẫn bằng chứng và văn bản các trang được trích dẫn, cùng siêu dữ liệu tổ chức phát hành/trái phiếu/tài liệu.|傳送內容：陳述文字、證據引文、該等引文所引頁面的文字，以及發行人／債券／文件中繼資料。
+Only findings with all cited claims selected are included.|Báo cáo chỉ gồm những phát hiện mà bạn đã chọn đủ thông tin công bố được trích dẫn.|只有已選取所有引用陳述的發現才會納入報告。
+The model writes only from the selected claims, their source quotes and — when present — the automated graph findings shown above. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A finding without human review stays pending and is never turned into a verification conclusion.|Mô hình chỉ dùng thông tin công bố đã chọn, trích dẫn nguồn và các phát hiện tự động đính kèm (nếu có). Mỗi thông tin thực tế đều dẫn tài liệu và số trang. Báo cáo phân biệt số liệu được báo cáo, cam kết, ước tính và ý kiến người rà soát. Phát hiện chưa được rà soát vẫn ở trạng thái chờ và chưa được xác minh.|模型僅根據所選陳述、其來源引文，以及上方顯示的自動化圖譜發現（如有）撰寫。每項事實陳述均附文件及頁碼引用；已報告事實、承諾、估算及覆核意見保持區分。未經人工覆核的發現維持待處理，絕不會變成驗證結論。
+What is sent: claim text, evidence quotes and the text of the pages those quotes cite, plus issuer/bond/document metadata.|Nội dung gửi đi: thông tin công bố, trích dẫn bằng chứng và văn bản các trang được trích dẫn, cùng siêu dữ liệu về tổ chức phát hành, trái phiếu và tài liệu.|傳送內容：陳述文字、證據引文、該等引文所引頁面的文字，以及發行人／債券／文件中繼資料。
 What stays local: PDF bytes, the local browser database and your review decisions.|Ở lại cục bộ: dữ liệu byte PDF, cơ sở dữ liệu trình duyệt cục bộ và các quyết định rà soát của bạn.|保留在本機：PDF 位元組、本機瀏覽器資料庫及你的覆核決定。
 Where: the configured graph endpoint|Nơi gửi: điểm cuối đồ thị đã cấu hình|傳送至：已設定的圖譜端點
 Workspace changed since this analysis — re-run to refresh, or clear it.|Không gian làm việc đã thay đổi kể từ lần phân tích này — hãy chạy lại để làm mới hoặc xóa kết quả.|自此次分析後工作區已變更——請重新執行以更新，或清除結果。
@@ -633,9 +633,9 @@ Extracted by|Được trích xuất bởi|抽取者：
 batch|lô|批次
 empty|trống|空白
 cached|đã lưu đệm|已快取
-No claim kept. First rejection:|Không giữ phát biểu nào. Lý do từ chối đầu tiên:|未保留任何陳述。首個拒絕原因：
-No disclosure claim on this page. Nothing was invented to fill the gap.|Không có phát biểu công bố nào trên trang này. Không có nội dung nào được bịa ra để lấp chỗ trống.|此頁沒有披露陳述。沒有虛構內容填補空白。
-Bond-scoped claims were dropped: this document is not linked to a bond yet. Use Link bond, then retry this page. Nothing bond-scoped was saved.|Các phát biểu theo phạm vi trái phiếu đã bị loại: tài liệu này chưa được liên kết với trái phiếu. Hãy dùng Liên kết trái phiếu rồi thử lại trang này. Không có nội dung theo trái phiếu nào được lưu.|已捨棄債券範圍的陳述：此文件尚未連結至債券。請使用「連結債券」後重試此頁。未儲存任何債券範圍內容。
+No claim kept. First rejection:|Không giữ lại thông tin công bố nào. Lý do từ chối đầu tiên:|未保留任何陳述。首個拒絕原因：
+No disclosure claim on this page. Nothing was invented to fill the gap.|Không có thông tin công bố nào trên trang này. Hệ thống không tự bổ sung nội dung.|此頁沒有披露陳述。沒有虛構內容填補空白。
+Bond-scoped claims were dropped: this document is not linked to a bond yet. Use Link bond, then retry this page. Nothing bond-scoped was saved.|Thông tin công bố thuộc phạm vi trái phiếu đã bị loại vì tài liệu chưa liên kết với trái phiếu. Hãy dùng Liên kết trái phiếu rồi thử lại trang này. Chưa lưu thông tin nào thuộc phạm vi trái phiếu.|已捨棄債券範圍的陳述：此文件尚未連結至債券。請使用「連結債券」後重試此頁。未儲存任何債券範圍內容。
 Budget limit|Giới hạn ngân sách|預算上限
 would be exceeded by page|sẽ bị vượt quá bởi trang|將會超出於頁
 estimated|ước tính|估算
@@ -644,7 +644,7 @@ Raise the budget or deselect pages, then retry the unfinished pages.|Hãy tăng 
 Analysis input exported:|Đã xuất dữ liệu đầu vào phân tích:|已匯出分析輸入資料：
 documents excluded by publication date.|tài liệu bị loại theo ngày công bố.|份文件因發布日期被排除。
 Human review decisions are excluded.|Các quyết định rà soát của con người được loại trừ.|人工覆核決定已排除。
-Keep the quote, scope and claim basis faithful to the source.|Giữ nguyên trích dẫn, phạm vi và cơ sở phát biểu trung thực với nguồn.|保留引文、範圍及陳述依據與來源一致。
+Keep the quote, scope and claim basis faithful to the source.|Giữ trích dẫn, phạm vi và cơ sở của thông tin công bố đúng với nguồn.|保留引文、範圍及陳述依據與來源一致。
 Queued|Đang chờ|排隊中
 Running|Đang chạy|執行中
 Empty|Trống|空白
@@ -655,38 +655,62 @@ const messages = new Map(rows.split("\n").map((row) => {
   return [en, { vi, zh }] as const;
 }));
 
-const findingRows = `Trạng thái vốn của B001 cập nhật từ fully allocated or earmarked (tại 2023-03-31) sang fully allocated (tại 2025-03-31). Tổng phân bổ được báo cáo tại 2025-03-31 là 7,850 HK$ million. Đây là cập nhật trạng thái, không phải mâu thuẫn.|Tình trạng vốn của B001 được cập nhật từ fully allocated or earmarked (tại 2023-03-31) sang fully allocated (tại 2025-03-31). Tổng vốn phân bổ được báo cáo tại 2025-03-31 là 7.850 triệu HK$. Đây là cập nhật trạng thái, không phải mâu thuẫn.|B001 的資金狀況由 fully allocated or earmarked（截至 2023-03-31）更新為 fully allocated（截至 2025-03-31）。截至 2025-03-31 的已披露分配總額為 7,850 百萬港元。這是狀況更新，並非矛盾。
-Phân bổ cho T2 Concourse (riêng B001): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác.|Vốn phân bổ cho T2 Concourse (chỉ B001): 6.051 → 6.177 triệu HK$, tăng 126 triệu HK$ (+2,1%) từ 2024-03-31 đến 2025-03-31. Không cộng số liệu của đợt phát hành khác.|T2 Concourse（只限 B001）的已分配金額由 2024-03-31 至 2025-03-31 從 6,051 增至 6,177 百萬港元，增加 126 百萬港元（2.1%）。沒有合併其他批次的數據。
-Điện tiết kiệm ước tính giữ nguyên 45,000 MWh/year; CO₂e tránh được ước tính 17,500 → 17,100 tCO2e/year (-400, -2.3%) từ 2024-03-31 đến 2025-03-31. Các claim này chưa đủ khẳng định nguyên nhân duy nhất hay hiệu quả thực đo giảm.|Lượng điện tiết kiệm ước tính giữ nguyên ở mức 45.000 MWh/năm; lượng CO₂e tránh phát thải ước tính giảm từ 17.500 xuống 17.100 tCO₂e/năm (-400; -2,3%) từ 2024-03-31 đến 2025-03-31. Các phát biểu này chưa đủ để xác định nguyên nhân duy nhất hoặc kết luận hiệu quả thực tế đã giảm.|估算節省電量維持在每年 45,000 MWh；估算避免的 CO₂e 排放量由 2024-03-31 至 2025-03-31 從每年 17,500 降至 17,100 tCO2e（-400，-2.3%）。這些陳述不足以證明單一成因，亦不足以斷定實際成效下降。
-Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2025-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|Trong gói phát biểu hiện có, tỷ lệ vốn tài trợ mới/tái tài trợ được ghi nhận tại 2023-03-31 (51, 49), còn phát biểu về phân bổ của B001 được cập nhật đến 2025-03-31. Gói này không có phát biểu xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó không chứng minh báo cáo gốc thiếu thông tin.|在現有陳述資料包中，新融資／再融資比例只記錄於 2023-03-31（51、49），而 B001 的分配陳述更新至 2025-03-31。資料包沒有陳述確認 2025-03-31 期末比例；這並不證明原始報告沒有該資料。
-Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2024-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2024-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|Trong gói phát biểu hiện có, tỷ lệ vốn tài trợ mới/tái tài trợ được ghi nhận tại 2023-03-31 (51, 49), còn phát biểu về phân bổ của B001 được cập nhật đến 2024-03-31. Gói này không có phát biểu xác nhận tỷ lệ ở kỳ 2024-03-31; điều đó không chứng minh báo cáo gốc thiếu thông tin.|在現有陳述資料包中，新融資／再融資比例只記錄於 2023-03-31（51、49），而 B001 的分配陳述更新至 2024-03-31。資料包沒有陳述確認 2024-03-31 期末比例；這並不證明原始報告沒有該資料。
-Không phát cảnh báo mới; theo dõi kỳ báo cáo tiếp theo; tỷ lệ tài trợ/tái tài trợ cuối kỳ xem R4.|Không phát cảnh báo mới; tiếp tục theo dõi kỳ báo cáo tiếp theo. Xem R4 về tỷ lệ tài trợ/tái tài trợ cuối kỳ.|不發出新警示；繼續跟進下一報告期。期末新融資／再融資比例請參閱 R4。
-Không cần cảnh báo; theo dõi kỳ tiếp theo.|Không cần cảnh báo; tiếp tục theo dõi kỳ tiếp theo.|無須警示；繼續跟進下一期。
-Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành.|Không kết luận hiệu quả đo lường thực tế đã giảm; chờ số liệu thực đo hoặc giải trình từ tổ chức phát hành.|不應斷定實際成效下降；待取得實測數據或發行人解釋後再跟進。
-Giữ CHƯA ĐỦ/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Giữ trạng thái CHƯA ĐỦ/NEEDS_REVIEW; yêu cầu tổ chức phát hành cung cấp tỷ lệ cuối kỳ hoặc báo cáo cập nhật có bảng tính mới.|維持資料不足／NEEDS_REVIEW；向發行人索取期末比例，或補充附有更新表格的報告。`;
+const viDate = (date: string) => date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1");
 
-const findingMessages = new Map(findingRows.split("\n").map((row) => {
-  const [en, vi, zh] = row.split("|");
-  return [en, { vi, zh }] as const;
-}));
+// Pinned replays and live results share these engine sentences. Only match
+// known rule wording; leave unrecognised results and all quotations intact.
+function translateComparison(locale: Locale, text: string): string | null {
+  const value = (valueRaw: string, unit = "") => localizedValue(locale, { valueRaw, unit });
+  const r1 = /^Trạng thái vốn của (\S+) cập nhật từ (.+?) \(tại (\S+)\) sang (.+?) \(tại (\S+)\)\. Tổng phân bổ được báo cáo tại (\S+) là ([\d.,]+) (.+?)\. Đây là cập nhật trạng thái, không phải mâu thuẫn\.$/.exec(text);
+  if (r1) {
+    const [, bond, before, start, after, end, date, total, unit] = r1;
+    const id = shortId(bond);
+    return {
+      en: `The allocation status of ${id} changed from ${before} (${start}) to ${after} (${end}). Total proceeds reported as allocated on ${date} were ${value(total, unit)}. This is a status update, not a contradiction.`,
+      vi: `Tình trạng vốn của ${id} chuyển từ “${value(before)}” (${viDate(start)}) sang “${value(after)}” (${viDate(end)}). Tổng vốn đã phân bổ theo báo cáo tại ngày ${viDate(date)} là ${value(total, unit)}. Đây là cập nhật trạng thái, không có mâu thuẫn.`,
+      zh: `${id} 的資金狀況由「${value(before)}」（${start}）更新為「${value(after)}」（${end}）。截至 ${date} 的已披露分配總額為 ${value(total, unit)}。這是狀況更新，並無矛盾。`,
+    }[locale];
+  }
 
-// The pinned DEV fixtures carry the rule engine's Vietnamese reason/nextAction
-// strings (the shared graph spec fixes that wording). The English locale must
-// still present English copy, so map the same keys to English as well.
-const findingEnglishRows = `Trạng thái vốn của B001 cập nhật từ fully allocated or earmarked (tại 2023-03-31) sang fully allocated (tại 2025-03-31). Tổng phân bổ được báo cáo tại 2025-03-31 là 7,850 HK$ million. Đây là cập nhật trạng thái, không phải mâu thuẫn.|The allocation status of B001 moved from fully allocated or earmarked (as of 2023-03-31) to fully allocated (as of 2025-03-31). Total proceeds reported as allocated at 2025-03-31 were HK$7,850 million. This is a status update, not a contradiction.
-Không phát cảnh báo mới; theo dõi kỳ báo cáo tiếp theo; tỷ lệ tài trợ/tái tài trợ cuối kỳ xem R4.|No new alert; monitor the next reporting period; see R4 for the latest financing/refinancing ratio.
-Phân bổ cho T2 Concourse (riêng B001): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác.|Allocation to T2 Concourse (2023 Green Bond only): HK$6,051m → HK$6,177m, up +126 (+2.1%) from 2024-03-31 to 2025-03-31. Do not add figures from other tranches.
-Không cần cảnh báo; theo dõi kỳ tiếp theo.|No alert needed; monitor the next period.
-Điện tiết kiệm ước tính giữ nguyên 45,000 MWh/year; CO₂e tránh được ước tính 17,500 → 17,100 tCO2e/year (-400, -2.3%) từ 2024-03-31 đến 2025-03-31. Các claim này chưa đủ khẳng định nguyên nhân duy nhất hay hiệu quả thực đo giảm.|Estimated annual energy savings are unchanged at 45,000 MWh/year; estimated avoided CO₂e is 17,500 → 17,100 tCO2e/year (-400, -2.3%) from 2024-03-31 to 2025-03-31. These claims do not establish a sole cause or measured performance improvement.
-Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành.|Do not conclude that measured performance improved; monitor when measured data or an issuer explanation is available.
-Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2025-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2025-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|In the current claim pack, the new financing/refinancing ratio is recorded at 2023-03-31 (51, 49), while B001 allocation claims are updated through 2025-03-31. The pack has no claim confirming the ratio for 2025-03-31; that does not prove the original report omitted it.
-Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2023-03-31 (51, 49), còn claim phân bổ của B001 cập nhật đến 2024-03-31. Gói này không có claim xác nhận tỷ lệ ở kỳ 2024-03-31; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy.|In the current claim pack, the new financing/refinancing ratio is recorded at 2023-03-31 (51, 49), while B001 allocation claims are updated through 2024-03-31. The pack has no claim confirming the ratio for 2024-03-31; that does not prove the original report omitted it.
-Giữ CHƯA ĐỦ/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Keep CHƯA ĐỦ/NEEDS_REVIEW; ask the issuer for the period-end ratio or add a report with a reconciliation table.`;
-
-const findingEnglish = new Map(findingEnglishRows.split("\n").map((row) => {
-  const [key, en] = row.split("|");
-  return [key, en] as const;
-}));
+  // The English replay quotes the engine's one-decimal percentage. For the
+  // translated summaries calculate from the same endpoints as the change row.
+  const percent = (a: string, b: string, printed: string) => {
+    if (locale === "en") return printed;
+    const exact = decimalChange(a, b)?.percent;
+    if (exact == null) return value(printed);
+    return `${exact.startsWith("-") ? "" : "+"}${formatDecimalLocalized(exact, locale)}`;
+  };
+  const r2 = /^Phân bổ cho T2 Concourse \(riêng (\S+)\): ([\d.,]+) → ([\d.,]+) (.+?), (tăng|giảm) ([+\d.,-]+) \(([+\d.,-]+)%\) từ (\S+) đến (\S+)\. Không cộng số của lô khác\.$/.exec(text);
+  if (r2) {
+    const [, bond, a, b, unit, direction, delta, printed, start, end] = r2;
+    const id = shortId(bond);
+    const change = `${value(a)} → ${value(b, unit)}`;
+    const pct = percent(a, b, printed);
+    return {
+      en: `Allocation to T2 Concourse (${id} only): ${change}, ${direction === "tăng" ? "up" : "down"} ${value(delta)} (${pct}%) from ${start} to ${end}. Do not add figures from other tranches.`,
+      vi: `Vốn phân bổ cho T2 Concourse (chỉ ${id}): ${change} từ ${viDate(start)} đến ${viDate(end)}. Mức thay đổi: ${value(delta, unit)} (${pct}%). Không cộng số liệu của đợt phát hành khác.`,
+      zh: `T2 Concourse（只限 ${id}）的已分配金額由 ${start} 至 ${end} 的變動為 ${change}，相差 ${value(delta, unit)}（${pct}%）。不計入其他批次的數據。`,
+    }[locale];
+  }
+  const r3 = /^Điện tiết kiệm ước tính giữ nguyên ([\d.,]+) (.+?); CO₂e tránh được ước tính ([\d.,]+) → ([\d.,]+) (.+?) \(([+\d.,-]+), ([+\d.,-]+)%\) từ (\S+) đến (\S+)\.(?: Báo cáo đồng thời ghi hệ số phát thải CLP (.+?) → (.+?)\.)? Các claim này chưa đủ khẳng định nguyên nhân duy nhất hay hiệu quả thực đo giảm\.$/.exec(text);
+  if (r3) {
+    const [, energy, energyUnit, a, b, unit, delta, printed, start, end, factorA, factorB] = r3;
+    const savings = value(energy, energyUnit);
+    const change = `${value(a)} → ${value(b, unit)} (${value(delta)}${locale === "vi" ? ";" : ","} ${percent(a, b, printed)}%)`;
+    const factor = factorA && factorB ? `${value(factorA)} → ${value(factorB)}` : "";
+    const factorNote = factor && {
+      en: ` The report also gives the CLP emission factor: ${factor}.`,
+      vi: ` Báo cáo cũng ghi nhận hệ số phát thải CLP: ${factor}.`,
+      zh: `報告亦列出中電的排放系數：${factor}。`,
+    }[locale];
+    return {
+      en: `Estimated energy savings remained at ${savings}. Estimated avoided emissions: ${change} from ${start} to ${end}.${factorNote} The change in estimated avoided emissions does not establish a change in measured performance or identify a single cause.`,
+      vi: `Lượng điện tiết kiệm ước tính giữ nguyên ở mức ${savings}. Lượng phát thải tránh được ước tính: ${change} từ ${viDate(start)} đến ${viDate(end)}.${factorNote} Thay đổi trong ước tính này chưa đủ để kết luận hiệu quả thực đo đã thay đổi hay xác định một nguyên nhân duy nhất.`,
+      zh: `估算節省電量維持在 ${savings}。由 ${start} 至 ${end}，估算避免的排放量為 ${change}。${factorNote}估算值的變動不足以證明實測成效有所改變，亦不足以確定單一成因。`,
+    }[locale];
+  }
+  return null;
+}
 
 export function translate(locale: Locale, text: string) {
   if (locale === "en") return text;
@@ -743,53 +767,73 @@ export function translateLabel(locale: Locale, text: string) {
   return translate(locale, text);
 }
 
-// Generic rules G1-G8 (07_Analysis_Service/generic_rules.py) quote variable
-// metadata (metric names, IDs, dates, values) inside fixed Vietnamese
-// sentences. Match the fixed skeleton and localise it, leaving quoted
-// metadata untouched. Slots {1}..{7} are positional capture groups.
-type DynamicTemplate = { pattern: RegExp; en: string; vi: string; zh: string };
+// R4 and generic rules G1-G9 quote variable metadata inside fixed sentences.
+// Preserve the "bond {id}" marker for findingScope to resolve project, issuer
+// and portfolio scopes. Slots {1}..{8} are positional capture groups.
+type DynamicTemplate = {
+  pattern: RegExp;
+  en: string;
+  vi: string;
+  zh: string;
+  format?: (locale: Locale, index: number, raw: string) => string;
+};
 
 const dynamicFindingTemplates: DynamicTemplate[] = [
   {
+    pattern: /^Trong gói claim hiện tại, tỷ lệ tài trợ mới\/tái tài trợ được ghi tại (\S+) \((.+?)\), còn claim phân bổ của (\S+) cập nhật đến (\S+)\. Gói này không có claim xác nhận tỷ lệ ở kỳ \4; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy\.$/,
+    format: (locale, index, raw) => {
+      if (index === 2 && /^\d{1,3},\s+\d{1,3}$/.test(raw)) {
+        const [newFinance, refinance] = raw.split(",").map(Number);
+        if (newFinance + refinance === 100) return `${newFinance}% / ${refinance}%`;
+      }
+      if (index === 3) return shortId(raw);
+      if (locale === "vi" && (index === 1 || index === 4)) return viDate(raw);
+      return raw;
+    },
+    en: "The available claims record the new financing/refinancing ratio on {1} ({2}) and allocations for {3} through {4}. No claim confirms the ratio for {4}. This does not prove the original report omitted it.",
+    vi: "Dữ liệu hiện có ghi nhận tỷ lệ tài trợ mới/tái tài trợ tại ngày {1} ({2}) và tình hình phân bổ vốn của {3} đến ngày {4}. Chưa có thông tin công bố xác nhận tỷ lệ tại ngày {4}. Chưa thể kết luận báo cáo gốc thiếu thông tin này.",
+    zh: "現有資料記錄了 {1} 的新融資／再融資比例（{2}），而 {3} 的資金分配資料已更新至 {4}。目前沒有陳述確認 {4} 的比例，這並不證明原始報告遺漏了該資料。",
+  },
+  {
     pattern: /^Đơn vị đo của metric "(.+?)" \(bond (.+?)\) đổi từ "(.+?)" sang "(.+?)" giữa (\S+) và (\S+)\. Cần rà soát trước khi so sánh số liệu\.$/,
     en: 'The unit of metric "{1}" (bond {2}) changed from "{3}" to "{4}" between {5} and {6}. Review before comparing figures.',
-    vi: 'Đơn vị đo của metric "{1}" (bond {2}) đổi từ "{3}" sang "{4}" giữa {5} và {6}. Cần rà soát trước khi so sánh số liệu.',
+    vi: 'Đơn vị đo của chỉ số "{1}" (bond {2}) đổi từ "{3}" sang "{4}" giữa {5} và {6}. Cần rà soát trước khi so sánh số liệu.',
     zh: '指標「{1}」（債券 {2}）的計量單位由「{3}」改為「{4}」（{5} 至 {6}）。比較數字前須先覆核。',
   },
   {
     pattern: /^Metric "(.+?)" của bond (.+?) xuất hiện ở nhiều phạm vi: (.+?)\. So sánh theo thời gian có thể nối sai phạm vi\.$/,
     en: 'Metric "{1}" for bond {2} appears under several scopes: {3}. A time comparison could chain the wrong scope.',
-    vi: 'Metric "{1}" của bond {2} xuất hiện ở nhiều phạm vi: {3}. So sánh theo thời gian có thể nối sai phạm vi.',
+    vi: 'Chỉ số "{1}" (bond {2}) xuất hiện ở nhiều phạm vi: {3}. Có thể nhầm phạm vi khi so sánh giữa các kỳ.',
     zh: '指標「{1}」（債券 {2}）出現在多個範圍：{3}。按時間比較可能錯誤連接範圍。',
   },
   {
     pattern: /^Cơ sở số liệu của metric "(.+?)" \(bond (.+?)\) đổi từ (\S+) sang (\S+) giữa (\S+) và (\S+)\. Số ước tính và số thực đo không so sánh trực tiếp\.$/,
     en: 'The basis of metric "{1}" (bond {2}) changed from {3} to {4} between {5} and {6}. Estimates and reported actuals are not directly comparable.',
-    vi: 'Cơ sở số liệu của metric "{1}" (bond {2}) đổi từ {3} sang {4} giữa {5} và {6}. Số ước tính và số thực đo không so sánh trực tiếp.',
+    vi: 'Cơ sở số liệu của chỉ số "{1}" (bond {2}) đổi từ {3} sang {4} giữa {5} và {6}. Không thể so sánh trực tiếp số ước tính với số liệu thực tế được báo cáo.',
     zh: '指標「{1}」（債券 {2}）的數據基礎由 {3} 改為 {4}（{5} 至 {6}）。估算數字與實測數字不可直接比較。',
   },
   {
     pattern: /^Các claim sau của bond (.+?) chưa có bản ghi bằng chứng: (.+?)\.$/,
     en: 'The following claims of bond {1} have no evidence record yet: {2}.',
-    vi: 'Các claim sau của bond {1} chưa có bản ghi bằng chứng: {2}.',
+    vi: 'Các thông tin công bố sau (bond {1}) chưa có bản ghi bằng chứng: {2}.',
     zh: '債券 {1} 的以下陳述尚未有證據紀錄：{2}。',
   },
   {
     pattern: /^Tài liệu nguồn của các claim (.+?) \(bond (.+?)\) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử\.$/,
     en: 'The source documents of claims {1} (bond {2}) have no publication date, so they are excluded from historical replay.',
-    vi: 'Tài liệu nguồn của các claim {1} (bond {2}) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử.',
+    vi: 'Tài liệu nguồn của các thông tin công bố {1} (bond {2}) chưa rõ ngày công bố nên bị loại khỏi dữ liệu lịch sử.',
     zh: '陳述 {1}（債券 {2}）的來源文件未確定發布日期，因此不納入歷史重播。',
   },
   {
     pattern: /^Hai claim cùng kỳ (\S+) của metric "(.+?)" \(bond (.+?)\) ghi giá trị khác nhau: (.+?) \(tại (\S+)\) và (.+?) \(tại (\S+)\)\.$/,
     en: 'Two claims for the same period {1} of metric "{2}" (bond {3}) report different values: {4} (at {5}) and {6} (at {7}).',
-    vi: 'Hai claim cùng kỳ {1} của metric "{2}" (bond {3}) ghi giá trị khác nhau: {4} (tại {5}) và {6} (tại {7}).',
+    vi: 'Hai thông tin công bố cùng kỳ {1} về chỉ số "{2}" (bond {3}) ghi giá trị khác nhau: {4} (tại {5}) và {6} (tại {7}).',
     zh: '同一期間 {1} 的指標「{2}」（債券 {3}）有兩項陳述記載不同數值：{4}（{5}）及 {6}（{7}）。',
   },
   {
     pattern: /^Trích dẫn bằng chứng của các cặp claim ← evidence sau \(bond (.+?)\) không tìm thấy trong văn bản của trang đã trích: (.+?)\. Trích dẫn có thể bị lỗi trích xuất hoặc đã bị thay đổi sau khi chụp\.$/,
     en: 'The evidence quotes of the following claim ← evidence pairs (bond {1}) were not found in the cited page text: {2}. The quote may be an extraction error or was changed after capture.',
-    vi: 'Trích dẫn bằng chứng của các cặp claim ← evidence sau (bond {1}) không tìm thấy trong văn bản của trang đã trích: {2}. Trích dẫn có thể bị lỗi trích xuất hoặc đã bị thay đổi sau khi chụp.',
+    vi: 'Không tìm thấy trích dẫn trên trang nguồn của các cặp thông tin công bố ← bằng chứng sau (bond {1}): {2}. Đoạn trích có thể bị lỗi khi trích xuất hoặc đã thay đổi sau khi ghi nhận.',
     zh: '債券 {1} 的以下「陳述 ← 證據」配對，其引文未見於所引頁面的文字：{2}。引文可能為擷取錯誤，或在擷取後曾被更改。',
   },
   {
@@ -802,6 +846,36 @@ const dynamicFindingTemplates: DynamicTemplate[] = [
 
 const dynamicNextTemplates: DynamicTemplate[] = [
   {
+    pattern: /^Không phát cảnh báo mới; theo dõi kỳ báo cáo tiếp theo; tỷ lệ tài trợ\/tái tài trợ cuối kỳ xem R4\.$/,
+    en: "No new alert. Monitor the next reporting period. See R4 for the period-end financing/refinancing ratio.",
+    vi: "Không có cảnh báo mới. Tiếp tục theo dõi kỳ báo cáo tiếp theo. Xem R4 về tỷ lệ tài trợ mới/tái tài trợ cuối kỳ.",
+    zh: "不發出新警示；繼續跟進下一報告期。期末新融資／再融資比例請參閱 R4。",
+  },
+  {
+    pattern: /^Không cần cảnh báo; theo dõi kỳ tiếp theo\.$/,
+    en: "No alert needed. Monitor the next period.",
+    vi: "Không cần cảnh báo. Tiếp tục theo dõi kỳ tiếp theo.",
+    zh: "無須警示；繼續跟進下一期。",
+  },
+  {
+    pattern: /^Kiểm tra thuyết minh điều chỉnh\/tái phân bổ trong báo cáo\.$/,
+    en: "Check the report for an explanation of any adjustment or reallocation.",
+    vi: "Kiểm tra phần thuyết minh về điều chỉnh hoặc phân bổ lại trong báo cáo.",
+    zh: "查閱報告中有關調整或重新分配的說明。",
+  },
+  {
+    pattern: /^Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành\.$/,
+    en: "Review measured data or the issuer’s explanation before drawing conclusions about performance.",
+    vi: "Đối chiếu số liệu thực đo hoặc giải trình của tổ chức phát hành trước khi kết luận về hiệu quả thực tế.",
+    zh: "先核對實測數據或發行人的解釋，再判斷實際成效。",
+  },
+  {
+    pattern: /^Giữ (?:CHUA_DU|CHƯA ĐỦ)\/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại\.$/,
+    en: "Keep this item pending review. Ask the issuer for the period-end ratio or add a report with a reconciliation table.",
+    vi: "Giữ trạng thái chờ rà soát. Đề nghị tổ chức phát hành cung cấp tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại tỷ lệ này.",
+    zh: "維持待覆核狀態。向發行人索取期末比例，或補充附有重新計算比例明細表的報告。",
+  },
+  {
     pattern: /^Chuẩn hoá đơn vị hoặc ghi nhận chuyển đổi trước khi so sánh\.$/,
     en: "Normalise units or record the conversion before comparing.",
     vi: "Chuẩn hoá đơn vị hoặc ghi nhận chuyển đổi trước khi so sánh.",
@@ -810,19 +884,19 @@ const dynamicNextTemplates: DynamicTemplate[] = [
   {
     pattern: /^Xác nhận phạm vi đúng của từng claim rồi mới nối chuỗi thời gian\.$/,
     en: "Confirm the correct scope of each claim before linking the time chain.",
-    vi: "Xác nhận phạm vi đúng của từng claim rồi mới nối chuỗi thời gian.",
+    vi: "Xác nhận phạm vi của từng thông tin công bố trước khi liên kết dữ liệu giữa các kỳ.",
     zh: "先確認每項陳述的正確範圍，再連接時序鏈。",
   },
   {
     pattern: /^So sánh riêng số ước tính và số thực đo; không trộn basis\.$/,
     en: "Compare estimates and reported actuals separately; do not mix bases.",
-    vi: "So sánh riêng số ước tính và số thực đo; không trộn basis.",
+    vi: "So sánh riêng các số ước tính và các số liệu thực tế được báo cáo.",
     zh: "分別比較估算數字與實測數字；不要混合數據基礎。",
   },
   {
     pattern: /^Bổ sung evidence trích trang PDF cho từng claim rồi chạy lại phân tích\.$/,
     en: "Add a page-level PDF evidence quote for each claim, then run the analysis again.",
-    vi: "Bổ sung evidence trích trang PDF cho từng claim rồi chạy lại phân tích.",
+    vi: "Bổ sung trích dẫn trang PDF cho từng thông tin công bố rồi chạy lại phân tích.",
     zh: "為每項陳述補充 PDF 頁面證據引文，然後重新執行分析。",
   },
   {
@@ -846,19 +920,29 @@ const dynamicNextTemplates: DynamicTemplate[] = [
   {
     pattern: /^Soát cam kết trong framework và số thực tế trong báo cáo; ghi nhận lý do chênh lệch hoặc nâng mức cảnh báo\.$/,
     en: "Check the framework commitment against the reported actual; record why they differ or escalate the alert.",
-    vi: "Soát cam kết trong framework và số thực tế trong báo cáo; ghi nhận lý do chênh lệch hoặc nâng mức cảnh báo.",
+    vi: "Đối chiếu cam kết trong khung trái phiếu với số liệu thực tế trong báo cáo; ghi nhận lý do chênh lệch hoặc nâng mức cảnh báo.",
     zh: "核對框架承諾與申報實際數字；記錄差異原因或提升警報層級。",
   },
   {
     pattern: /^Metric "(.+?)" \(bond (.+?)\) thay đổi từ (.+?) \((.+?)\) sang (.+?) \((.+?)\): (.+?) \((.+?)%\)\. Đây là thông tin thay đổi theo kỳ, không phải mâu thuẫn\.$/,
+    format: (locale, index, raw) => {
+      if (locale === "en") return raw;
+      if (index === 4 || index === 6) return locale === "vi" ? viDate(raw) : raw;
+      if (index === 8) return formatDecimalLocalized(raw, locale, { signed: true });
+      if (index !== 3 && index !== 5 && index !== 7) return raw;
+      return raw.split(" / ").map((part) => {
+        const amount = /^([+\d.,-]+) (.+)$/.exec(part);
+        return amount ? localizedValue(locale, { valueRaw: amount[1], unit: amount[2] }) : part;
+      }).join(" / ");
+    },
     en: 'Metric "{1}" (bond {2}) changed from {3} ({4}) to {5} ({6}): {7} ({8}%). This is a period-over-period change, not a contradiction.',
-    vi: 'Metric "{1}" (bond {2}) thay đổi từ {3} ({4}) sang {5} ({6}): {7} ({8}%). Đây là thông tin thay đổi theo kỳ, không phải mâu thuẫn.',
+    vi: 'Chỉ số "{1}" (bond {2}) thay đổi từ {3} ({4}) sang {5} ({6}): {7} ({8}%). Đây là thay đổi giữa các kỳ, không có mâu thuẫn.',
     zh: '指標「{1}」（債券 {2}）由 {3}（{4}）變為 {5}（{6}）：{7}（{8}%）。此為期間變動資訊，並非矛盾。',
   },
   {
     pattern: /^Ghi nhận thay đổi theo kỳ khi viết báo cáo; không đổi finding này thành cảnh báo mâu thuẫn\.$/,
     en: "Note the period change in the report; do not turn this finding into a contradiction alert.",
-    vi: "Ghi nhận thay đổi theo kỳ khi viết báo cáo; không đổi finding này thành cảnh báo mâu thuẫn.",
+    vi: "Ghi nhận thay đổi theo kỳ khi viết báo cáo; không chuyển phát hiện này thành cảnh báo mâu thuẫn.",
     zh: "在報告中記錄期間變動；不要把此發現當作矛盾警報。",
   },
 ];
@@ -867,15 +951,14 @@ function translateDynamic(locale: Locale, text: string): string | null {
   for (const template of [...dynamicFindingTemplates, ...dynamicNextTemplates]) {
     const match = template.pattern.exec(text);
     if (!match) continue;
-    let output = template[locale];
-    for (let index = 1; index < match.length; index += 1)
-      output = output.replaceAll(`{${index}}`, match[index]);
-    return output;
+    return template[locale].replace(/\{(\d+)\}/g, (_, index) => {
+      const raw = match[Number(index)];
+      return template.format?.(locale, Number(index), raw) ?? raw;
+    });
   }
   return null;
 }
 
 export function translateFinding(locale: Locale, text: string) {
-  if (locale === "en") return findingEnglish.get(text) ?? translateDynamic(locale, text) ?? text;
-  return findingMessages.get(text)?.[locale] ?? translateDynamic(locale, text) ?? text;
+  return translateComparison(locale, text) ?? translateDynamic(locale, text) ?? text;
 }

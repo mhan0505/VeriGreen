@@ -396,7 +396,7 @@ export function PassageHelper({
         aria-label={selection ? t("Explain selection") : t("Passage helper")}
         aria-expanded="false"
         onClick={() => setOpen(true)}
-        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 inline-flex min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold shadow-2xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
+        className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${
           selection
             ? "border-accent bg-accent text-accent-fg ring-2 ring-accent/40 ring-offset-2 ring-offset-bg hover:opacity-90"
             : "border-line bg-surface text-fg hover:bg-surface-2"
@@ -516,7 +516,7 @@ export function PassageHelper({
             <ol className="space-y-1.5 text-xs text-muted">
               <li>1 · {t("Open a document with “Read document” (or a claim/quote).")}</li>
               <li>2 · {t("Drag over a sentence to select it.")}</li>
-              <li>3 · {t("The corner button turns amber: click “Explain selection”.")}</li>
+              <li>3 · {t("Explain selection")}</li>
             </ol>
             {onDocumentAction && (
               <Button

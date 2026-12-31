@@ -1,119 +1,82 @@
-# VeriGreen — demo walkthrough (2:47, engine 1.2.2)
+# VeriGreen walkthrough: what changed, and what still needs a source?
 
-**Live demo:** https://baseproduct.vercel.app/ · **Source:** https://github.com/mhan0505/VeriGreen · **Hosted engine:** https://verigreen-analysis.vercel.app
+[Open the demo](https://baseproduct.vercel.app/) · [Setup and checks](../README.md#development) · [Vietnamese walkthrough](SCENARIO_WALKTHROUGH.md)
 
-The English-captioned screen recording (1 January 2027) runs for **167.32 seconds** at 1280 × 720. It covers a live MTR analysis and three pinned AAHK replays. The recorder checked 12 milestones and reported zero page errors, unexpected console errors or hydration warnings. Timings below are approximate.
+Start in an empty browser workspace. Choose English, Tiếng Việt or 繁體中文（香港）. Follow **Quick guide** for the guided route, or dismiss the welcome prompt to explore directly. The AAHK replay and fictional loan example work without a model. Use the optional MTR exercise in a separate workspace to keep the replay input unchanged.
 
-For the team workspace only: the recorder and source PDF live outside the public repository. Use a staging copy because recording replaces the video and stills. Set `DEMO_URL` to the running product URL to use a built preview.
+## 1. Find the open question in the AAHK reports
 
-```sh
-# Default: product on :8080 and graph service on :8787
-node submission/demo/record-demo-en.mjs
-```
+Choose **Load DEV sample (AAHK 2023)**. This loads the [prepared workspace](../public/pilot/workspace.dev.json) with quoted claims. **Load AAHK pilot** opens a different source set for practising extraction.
 
-“DEV” means the five-document AAHK 2023 Green Bond (B001) integration pilot, not a certified gold benchmark.
+In **Findings**, set **Replay as-of date** to `2025-12-31`, choose **Run analysis** and review the graph consent prompt. An exact match tries the bundled file first. If that file is unavailable, the app can send the filtered request to the configured graph service. Check **Findings source** to see which returned the result; **Check graph connection** only tests service availability.
 
-## 0:00–0:12 — First run and three languages
+Use the rule buttons to compare two types of result:
 
-A fresh browser starts with an empty workspace and asks **“First time using VeriGreen?”**. The header language selector switches **English → Tiếng Việt → 繁體中文（香港）**; the prompt, workspace and guide follow, and the choice is remembered on this device. Status badges are plain-language (e.g. `Supported`, `Needs human review`, `No alert`) with the raw machine enum shown small beside the label. Every finding card opens with a **Machine proposal** badge: the rule engine’s status is a proposal, not a human decision.
+- **R2 — an amount changed.** Open the T2 Concourse citations. On p. 10 of each [2023/24](../public/pilot/D004_AAHK_Report_2023_24.pdf#page=10) and [2024/25](../public/pilot/D003_AAHK_Report_2024_25.pdf#page=10) report, check the 2023 green bond column. HK$6,051 million became HK$6,177 million, an increase of HK$126 million. Avoid adding another issuance's allocation.
+- **R4 — a question remains.** The sample records a 51% new financing / 49% refinancing split at 31 March 2023. Its claims do not establish the split at 31 March 2025. Ask for the later breakdown and calculation. The issuer may have published it elsewhere.
 
-## 0:12–0:30 — Add a real bond and import its real report
+**Page text** highlights a located quote. Switch to **Original PDF** and enlarge the page to check layout. **Open PDF** opens the cited page separately. **Back to previous view** returns to the originating control. Select text for **Explain selection**: the glossary is local, and a configured model can answer scoped reading questions. An explanation does not change a decision.
 
-**No, go to workspace** → **Add bond**:
+## 2. Let the agent choose the next check
 
-- Issuer: **MTR Corporation Limited**
-- Name: `MTRGB_CNY_340920 — CNY 3,000,000,000 2.75% Green Fixed Rate Notes due 2034`
-- ISIN: `HK0001055620` (identity flagged **awaits source review**)
-- Note: identity printed in the MTR Sustainable Finance Report 2024 p.3 Table 1 and p.14 Annex 1.
+With the same cutoff, open **Agent**. Try this **Monitoring objective**:
 
-Then **Import PDF**: `MTR_Sustainable_Finance_Rpt_2024.pdf` (15 pages, 2024, `COMBINED_REPORT`, publisher MTR Corporation Limited). Publication date is left empty (UNKNOWN) because the report prints none. PDF.js parses the real PDF in the browser; 15 pages are stored with text, original bytes and SHA-256.
+> Check evidence and compare allocations over time. If the financing split needs review, search saved pages for refinancing and draft an issuer question.
 
-## 0:30–0:54 — Four claims with exact page evidence
+Choose **Run monitoring cycle**. Watch **Agent activity** for the actual tool choices, observations, cited pages and stop reason. The planner sees the objective, cutoff, counts and aggregate results after each step. Keep private material out of the objective. Page search runs locally across eligible documents; a match still needs inspection. A draft requires a flagged comparison with usable citations from the current saved analysis.
 
-Open the reader and capture four claims — each stores the verbatim quote, PDF page, bond, scope, basis, period and value:
+The planner can stop early. A page search or evidence check can finish without a comparison. If **Current handoff** has a result, open it. Otherwise use **Findings → Run analysis** for a direct comparison. If there are no eligible claims, check the date and capture evidence first. An unavailable planner cannot supply a graph result.
 
-| # | Page | Claim | Scope / basis | Metric | Value / unit |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 10 | Railway-operation GHG emissions, 2023 | ISSUER / REPORTED_ACTUAL | Total GHG emissions from railway operation | 903,722,000 kgCO2e |
-| 2 | 10 | Railway-operation GHG emissions, 2024 | ISSUER / REPORTED_ACTUAL | Total GHG emissions from railway operation | 881,474,236 kgCO2e |
-| 3 | 2 | Sustainable-finance proceeds allocated to Eligible Investments, `HKD29.1 billion` | PORTFOLIO / REPORTED_ACTUAL | Sustainable finance proceeds allocated to Eligible Investments | 29.1 HKD billion |
-| 4 | 3 | Table total `HKD 29,075,744,705` | PORTFOLIO / REPORTED_ACTUAL | Sustainable finance proceeds allocated to Eligible Investments | 29,075,744,705 HKD |
+**Review reminder** is local. Optional auto-run needs an open tab, a due cadence, graph consent and claims. Only a successful cycle with a graph comparison advances the reminder. An incomplete cycle pauses auto-run; review the stop reason before retrying. Model calls may use quota.
 
-Claims 1 and 2 share one verbatim quote on p.10; claims 3 and 4 are the narrative rounding vs the table total for the same metric, period and scope. The GHG figure is issuer-level railway-operation emissions, not a bond-specific impact claim. Capture never marks a claim verified; all four stay pending human review.
+## 3. Prepare a question and record a review
 
-## 0:54–1:08 — Live graph analysis
+1. In **Findings → Issuer questions**, select the issuer. Edit the question, clear any you want to omit, and **Export questions** before leaving. The text file includes source references. The app sends no correspondence.
+2. Open R4's audit trail. Check the rule, request, linked claims, evidence and available hashes. Record **Unverified** with a reason such as: “The packet includes the 2023 split. Request the calculation and page for 31 March 2025.” The original machine proposal remains visible.
+3. In **Review queue**, use the arrows or claim picker. Check each cited page alongside the claim. A draft note stays in memory during a reader visit. Saving appends a decision and moves to the next pending claim when available. Supporting one claim cannot resolve an entire multi-claim comparison by itself.
+4. Rerun a stale result. **Saved analysis history** checks the saved input and review hashes on restore. **Unchanged since prior run** describes the machine signal for matching input and cutoff. It says nothing about whether the reviewer agrees.
 
-Back to library → **Findings** → clear the replay date → **Run analysis** (first run asks for consent: **I understand — allow graph analysis**; only workspace text is sent, PDF bytes and reviews stay local).
+## 4. Change the cutoff and check the report
 
-The **Engine status** panel states its sources explicitly:
+Run each date with the unchanged [DEV source records](../engine/05_Product_Bridge/verified_documents.csv). The annual reports use report-package release dates. The cutoff controls which sources are available, while review notes reflect current work.
 
-- **Agent planner** — connected
-- **Graph engine** — connected
-- **Evidence integrity** — passed · 4/4 quotes verified on cited page · 4/4 claims carry evidence
-- **Findings source** — live analysis
+| Cutoff | What the bundled comparison shows |
+| --- | --- |
+| [2025-12-31](../public/pilot/analysis_result_dev.json) | R1 allocation wording, R2 allocation amount, R3 estimated impact and R4 financing split. The change in estimated avoided emissions cannot establish a change in measured performance. |
+| [2024-09-01](../public/pilot/analysis_result_dev_2024-09-01.json) | Only R4 remains. Read the reason again: the latest eligible reporting period has changed. |
+| [2023-01-15](../public/pilot/analysis_result_dev_2023-01-15.json) | The comparison ran and returned no findings. A provider failure displays an error instead. |
 
-Provenance line: `verigreen-graph 1.2.2 · generic rules: active · 11 nodes / 20 edges`. Each finding says **Findings source: live graph service**.
+Return to `2025-12-31` and rerun. Open **Report**. Clear one of the claims cited by R2 and check the attached findings count. Change **Publication cutoff**: the date mismatch excludes the old analysis. Restore the matching cutoff and all relevant claims. Verify the selected sources and review status before choosing **Generate report**.
 
-## 1:08–1:47 — Live findings on the MTR workspace
+With a model configured, check **Selected source passages** against the cited pages. The model ranks numbered excerpts by relevance. The app checks the IDs, allows one retry for an invalid selection and supplies the wording and citations. If no passage qualifies, select a claim with a short, self-contained quote. In the **Source and decision log**, compare the machine proposal, reviewer decision, effective alert and open items.
 
-On this workspace **three** findings fire (engine 1.2.2): **G1, G5 and G9**. They are ordered for triage — items that need human review first (G1, then G5, in engine order), then supported or no-alert findings (G9). A note above the list says the order is by machine proposal and that a human decision never changes it.
+For a local Markdown export, use **Evidence → Export report**. **Export records** includes page text and review history; keep uploaded PDFs separately. The **Audit log** has its own JSON export.
 
-- **G1 — `UNVERIFIED` / `NEEDS_REVIEW` · unit change.** The same 2024 metric is reported once in `HKD billion` (p.2) and once in `HKD` (p.3). The graph flags the unit change before comparing values. Its audit trail shows the rule G1 and graph edge, request ID, provider `verigreen-graph 1.2.2`, graph size 11 nodes / 20 edges, PDF SHA-256, quote SHA-256 and “No human decision yet”; the p.3 quote opens PDF page 3 and highlights `29,075,744,705`.
-- **G5 — `UNVERIFIED` / `NEEDS_REVIEW` · unknown publication date.** The source report prints no publication date, so its four claims are excluded from historical replay; the p.10 quote opens PDF page 10 and highlights `881,474,236`.
-- **G9 — `SUPPORTED` / `NO` · period-over-period change (informational).** `rule_g9_period_change`: railway-operation GHG `903,722,000 → 881,474,236 kgCO2e`, absolute delta **−22,247,764** and **−2.46%**. A change indicator, not an alert.
+## 5. Compare a loan target with dated events
 
-**G6 does not fire — on purpose.** `HKD29.1 billion` and `HKD 29,075,744,705` agree within displayed rounding: the engine converts supported units and keeps the displayed precision, so it cannot call the pair a contradiction. No `YES` alert is raised anywhere in this workspace. Unknown or incompatible units are never treated as contradictions either.
+Leave the bond replay on an earlier date and open **SLL & ESG**. **Published through** starts at **today in Hong Kong**. This view has its own cutoff and local records.
 
-## 1:47–2:03 — Human review and localisation
+1. Choose **Try fictional case**. In this isolated example, open the Pier 7 notice, follow a link to the wastewater target, then follow the link back. A reported 1,280 m³ exceeds the 1,200 m³ maximum. The water-reuse target has no result on file. Check the observation date, reporting deadline and loan terms before drawing conclusions.
+2. Move the fictional cutoff to `2025-01-31`. The wastewater observation is due, but the result published on `2025-02-14` is still hidden. Move forward to `2025-04-10` to include the notice. Example reviews disappear when you exit.
+3. **Return to my records**. Add an **SLL · KPI / SPT** with target and result sources, enter an **HKEX ESG** disclosure manually with stock code, period and URL, or import monitoring JSON. Dated bond claims also appear under **Bond file**.
+4. **Refresh news** retrieves recent English HKMA press releases. Optional refresh runs every 15 minutes while this view is open and the tab is visible. The feed includes routine releases and has limited coverage. Read the linked item, then use **Check entity** only for a relevant event. Confirm the legal entity before saving. Other events can be entered manually.
+5. Check both publication dates and the project's reporting boundary. Matching uses the same normalized legal name; duplicate issuer names can block comparison. Publication order alone cannot establish causality. **Record review** saves a local note for the current evidence. **Download review case** includes that note if it still applies. **Export JSON** is a separate transfer of dated monitoring records without reviews, inbox or bond claims.
 
-On **G1**, select decision **SUPPORTED** and record:
+## Optional: build a live comparison from MTR's report
 
-> HKD29.1 billion on p.2 is a rounded narrative figure; the table total HKD 29,075,744,705 on p.3 is the precise amount. Rounding difference flagged for human review, not a misstatement.
+Use **Add my bond and source** in an empty workspace. For MTR Corporation Limited, check the CNY 2.75% green notes due 2034 (`HK0001055620`) against Table 1 and Annex 1 of the [Sustainable Finance Report 2024](https://www.mtr.com.hk/sustainability/assets/pdf/en/2024/MTR_Sustainable_Finance_Rpt_2024.pdf). Keep identity pending until checked. Import the combined report and leave publication date blank unless you have release evidence. [Source metadata and PDF hash](../engine/08_Field_Benchmark/sources.json) are under `M24`.
 
-The G1 card keeps the machine proposal (`UNVERIFIED` / `NEEDS_REVIEW`) and displays a separate **Human decision: Supported**. Human review history is append-only and excluded from graph requests. After a review the previous analysis is marked stale. Run it again before including findings in a report.
+For each row, select the passage on the indicated page and choose **Capture claim**. Use the same bond for routing, a consistent metric name and scope description within each pair, and `REPORTED_ACTUAL`. Preserve the issuer and portfolio scopes. These figures cannot be assigned to this bond individually.
 
-Switch the interface to Tiếng Việt and 繁體中文（香港）: finding reasons, next actions, status labels and alert chips translate; claim text and PDF quotes stay verbatim.
+| PDF page | Reporting period | Scope | Metric | Value and unit |
+| --- | --- | --- | --- | --- |
+| 10 | 2023 | Issuer | Railway operating GHG emissions | 903,722,000 kgCO2e |
+| 10 | 2024 | Issuer | Railway operating GHG emissions | 881,474,236 kgCO2e |
+| 2 | 2024 | Portfolio | Eligible investments allocation | 29.1 HKD billion |
+| 4 | 2024 | Portfolio | Eligible investments allocation | 29,076 HKD million |
 
-## 2:03–2:37 — Pinned DEV replay 4 / 1 / 0
+Use the report's stated year-end basis where applicable; leave unsupported event dates blank. Temporal links depend on event dates. For AI-assisted capture, **Extract with AI → Select relevant pages** ranks local text by topic and figures. Review the page budget and cache before starting. On image-only pages, use **OCR this page** and verify the preview against the PDF first.
 
-Clear the workspace (or a fresh browser), **Load DEV sample (AAHK 2023)**: 5 documents, 16 claims, 16 evidence, 16 pending reviews, 4 links. For pinned replay (`requestId` starts `run-dev-replay-`) the approved fixtures are returned and the generic rules are not applied:
+Clear the replay date and use **Run analysis** with a connected graph service. Check the returned rules against the [transcriptions](../engine/08_Field_Benchmark/claims.py). The portfolio figures agree at the narrative's precision: HK$29,076 million rounds to HK$29.1 billion. A unit-change prompt (G1) can flag the scale difference. G5 concerns the unknown publication date. The railway figures imply a decrease of 22,247,764 kgCO2e (about 2.46%); G9 is informational. Actual findings depend on entered fields and provider version.
 
-- **31 Dec 2025** → `F-R1-B001` (status wording update, `SUPPORTED`/`NO`), `F-R2-B001` (T2 Concourse HK$6,051m → HK$6,177m, +126m / +2.1%, `SUPPORTED`/`NO`), `F-R3-B001` (energy unchanged; emissions 17,500 → 17,100 tCO₂e/year, −2.3%, `SUPPORTED`/`NO`), `F-R4-B001` (no 51/49 split at 31 Mar 2025 → `UNVERIFIED`/`NEEDS_REVIEW`). **Zero `YES` alerts**; triage order puts R4 first, then R1, R2, R3. **Check graph connection** shows the service is up while the findings source stays **approved replay file**.
-- **01 Sep 2024** → only `F-R4-B001`.
-- **15 Jan 2023** → explicit empty findings state.
-
-## 2:37–2:47 — Closing card
-
-**Three live findings. The reviewer decides.** The card summarises G1, G5 and G9, explains why G6 was suppressed and shows the 4 / 1 / 0 replay. The closing figures are 138 product tests, 39 browser checks and 41 hand-built evaluation cases. Cross-issuer accuracy remains unmeasured.
-
-## Other controls available in the product (outside the main recording)
-
-- **Review reminder** defaults to manual use. Optional auto-run requires an open tab, a due cadence, sources with claims and graph consent. Each cycle may use model quota. Failure pauses retries; only a completed graph comparison advances the last-run time.
-- **OCR this page** runs in the browser on pages without selectable text. Check the preview and candidate table rows against the PDF. Confidence scores are heuristic; confirm or discard the text.
-- **Audit log** in the sidebar lists reviewer actions (ids and counts only) and exports JSON.
-
-The separate 16-second companion clip shows a scoped helper answer and an agent cycle on a synthetic Helios Solar example. It is separate from the MTR/AAHK recording.
-
-## Verified counts (1 January 2027)
-
-| Item | Value |
-| --- | ---: |
-| Graph engine version | `verigreen-graph 1.2.2` (R1–R4, G1–G9); hosted `/health` 1.2.2 |
-| MTR report pages imported | 15 |
-| MTR claims captured | 4 (2 on p.10, 1 on p.2, 1 on p.3) |
-| Live findings on MTR workspace | G1 `UNVERIFIED`/`NEEDS_REVIEW`, G5 `UNVERIFIED`/`NEEDS_REVIEW`, G9 `SUPPORTED`/`NO`; **no G6, no `YES`** |
-| DEV pack | 5 documents · 16 claims · 16 evidence · 4 links · 0 seeded reviews |
-| Pinned findings, replay 31/12/2025 | 4 (3 `SUPPORTED`/`NO`, 1 `UNVERIFIED`/`NEEDS_REVIEW`); 0 `YES` |
-| Findings, replay 01/09/2024 / 15/01/2023 | 1 (`F-R4-B001`) / 0 |
-| Service tests / hand-built evaluation | all pass / 41 of 41 cases |
-| Real-document benchmark (`run_real_benchmark.py`) | 9 of 9 checks on the one MTR 2024 report (single report, placeholder bond id `B-MTR-BENCH`) |
-| Product unit tests | 138/138 (`npm run test:product`) |
-| Product QA | 39 checks on dev and 39 on the built preview, including configured model calls. See the two `screenshots/product-*-qa.json` files. |
-| Other coverage | Unit tests cover the OCR table heuristic, schedules, local tenant scoping, audit and route guards. Browser QA includes consent refusal and a simulated failed auto-run. |
-
-## What this demo is not
-
-- Not a certified gold benchmark or a market-wide validation; the DEV pack is one issuer, one bond, five documents, 16 claims. The real-document benchmark is one report (issuer-level portfolio figures, placeholder bond id).
-- G6 is not raised on the MTR rounding pair: `HKD29.1 billion` and `HKD 29,075,744,705` agree within displayed rounding, so the engine does not call it a contradiction. G5 records a missing publication date; G9 is informational. Nothing here is a conclusion of misstatement.
-- No greenwashing, fraud, breach or compliance conclusion; no investment, legal or financial advice. No `YES` alert is asserted in the DEV pilot or in the MTR workspace.
-- OCR is optional and downloads English language data from a CDN unless `VITE_OCR_LANG_PATH` is set. The workspace is browser-local. Optional tenant namespacing does not provide server-side storage or synchronisation. An open tab can recheck existing records; there is no closed-tab scheduler or live feed.
+**Evidence boundary:** this exercise uses selected examples. The [field benchmark](../engine/08_Field_Benchmark/README.md) documents the separate self-authored set of 118 quote rows and 65 comparisons across five AAHK, MTR and CLP PDFs. Consult that record for current results and limitations. Neither exercise supplies independent labels or a market-wide accuracy estimate.

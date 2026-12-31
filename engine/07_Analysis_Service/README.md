@@ -20,6 +20,14 @@ python -m uvicorn analysis_api:app --host 127.0.0.1 --port 8787
 
 Requires Python 3.13 with `fastapi`, `uvicorn` and (for the test client) `httpx`.
 
+## Numeric correction · 1 January 2027 · contract version retained at 1.2.2
+
+**The implementation changed while the `1.2.2` version string stayed fixed for compatibility.** A `/health` response of `1.2.2` alone cannot distinguish this revision from the 31 December build. The corrected `generic_rules.py` SHA-256 (UTF-8, LF) is `c77a2bd3dfff3409af86e5dfac74f7bc97a23ad41820654bdb9db883e7434124`. The deployment bundles have local copies; verify the running endpoint separately after deployment.
+
+- G6, G8 and G9 use the same unit scale, dimension and rounding precision. G9 converts its base-unit difference back to **each displayed unit**. In the earlier build, 17,500 → 17,100 tCO2e/year incorrectly displayed −400,000; the corrected G9 gives **−400 tCO2e/year (−2.29%)**. Percentage calculations use the common base units.
+- G9 separates totals, annualized values, passenger-km and electricity intensities before choosing endpoints. It also separates CO2 from CO2e, projects, event types and bases. Unsupported denominators are skipped. MTR's reported 0.048 → 0.045 kgCO2e/passenger-km now gives **−0.003 (−6.25%)** when those intensity claims are supplied.
+- The standard four-claim MTR demonstration below retains the G1 unit review, G5 missing-date review and G9 informational change. Replay requests still bypass generic rules. The three pinned FastAPI response bodies were compared before and after the correction and remained byte-identical.
+
 ## Endpoints
 
 | Method | Path      | Purpose                                                    |
@@ -59,8 +67,8 @@ evidence id belongs to one of the cited claims.
 | G8   | A `COMMITMENT` claim and a `REPORTED_ACTUAL` claim for the same metric/bond/scope/period exist and the reported value is below the commitment | `UNVERIFIED` / `NEEDS_REVIEW` |
 | G9   | A climate metric (emissions/GHG/energy/intensity) changes across reporting periods beyond rounding precision — informational, never a contradiction | `SUPPORTED` / `NO` |
 
-Since engine 1.2.0 the pipeline is shared between every serving surface through
-`engine_core.py` (pure stdlib): `analysis_api.py` (FastAPI) and the hosted
+Since engine 1.2.0 the pipeline is shared between serving surfaces through
+`engine_core.py` (pure stdlib): `analysis_api.py` (FastAPI) and the packaged
 Vercel function (`vercel_deploy/`, https://verigreen-analysis.vercel.app —
 `GET /health`, `POST /analyze`) run the identical code, and the response adds
 `engine.quotesChecked` / `quotesMismatched` / `quotesUnchecked` provenance.
@@ -78,7 +86,7 @@ template skeletons in `src/components/product/messages.ts`
 
 ```powershell
 python test_service.py                 # deterministic contract/service checks
-python test_numeric_rules.py           # six precision and comparison checks
+python test_numeric_rules.py           # 11 precision, dimension and display checks
 python evaluation\run_evaluation.py    # synthetic and MTR regression cases
 python evaluation\run_real_benchmark.py  # optional: original MTR PDF in the team workspace and PyMuPDF required
 ```

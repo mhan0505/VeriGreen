@@ -17,6 +17,7 @@ Run from the repository root:
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -30,11 +31,13 @@ sys.path.insert(0, str(HERE.parent))
 
 from engine_core import ENGINE_VERSION, analyze_payload  # noqa: E402
 
-REPORT = (
+if not (REPO / 'FinGraph_GreenBond_Data').is_dir() and (REPO.parent / 'FinGraph_GreenBond_Data').is_dir():
+    REPO = REPO.parent
+REPORT = Path(os.environ.get('MTR_REPORT_PDF') or (
     REPO
     / "FinGraph_GreenBond_Data/02_Ban_nop_MinhAnh/greenbond/GreenBond_MinhAnh/C02_MTR"
     / "MTR_Sustainable_Finance_Rpt_2024.pdf"
-)
+))
 OUT_JSON = HERE / "real_benchmark_report.json"
 OUT_MD = HERE / "real_benchmark_report.md"
 
@@ -277,7 +280,7 @@ def run() -> dict[str, Any]:
     report = {
         "suite": "verigreen-real-document-benchmark",
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "source": str(REPORT.relative_to(REPO)).replace("\\", "/"),
+        "source": REPORT.relative_to(REPO).as_posix() if REPORT.is_relative_to(REPO) else REPORT.name,
         "engineVersion": ENGINE_VERSION,
         "disclaimer": (
             "Single real issuer document (MTR Sustainable Finance Report 2024), "

@@ -1,4 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#121410"/>
-  <path d="M8 22V10h3.2l4.8 7.2L20.8 10H24v12h-2.6v-7.4L17.2 22h-2.4l-4.2-7.4V22H8z" fill="#d07a45"/>
+  <title>VeriGreen</title>
+  <rect width="32" height="32" rx="7" fill="#121410"/>
+  <path fill="#d07a45" d="M7.7 21.3C4.8 11.5 11.9 7.3 25.8 5.3C26.1 19.7 21.2 25.8 11.1 23.8C13.3 19.2 17.6 14.7 21.7 10.9C15.2 14.2 10.7 17.5 7.7 21.3Z"/>
+  <path fill="#ece8df" d="M4.5 25.5C7.9 20.9 12.7 16.7 18.4 13.5C13.3 17.9 9.8 22.6 7.4 27Z"/>
 </svg>

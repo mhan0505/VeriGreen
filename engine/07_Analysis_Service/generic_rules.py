@@ -45,7 +45,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, NamedTuple
 
 from build_graph import metric_group_key
 from run_rules import Graph
@@ -149,8 +149,24 @@ def _text(value: Any) -> str:
     return " ".join(str(value if value is not None else "").split())
 
 
-def _quantity(claim: dict[str, Any]) -> tuple[str, Decimal, Decimal] | None:
-    """Comparable dimension, base-unit value and half the displayed precision.
+class _Quantity(NamedTuple):
+    dimension: str
+    value: Decimal      # base units
+    precision: Decimal  # half a displayed increment, in base units
+    scale: Decimal      # base units per displayed unit, including physical conversion
+
+
+_UNITS = {
+    'hkd': ('HKD', 1), 'usd': ('USD', 1), 'eur': ('EUR', 1), 'gbp': ('GBP', 1),
+    'cny': ('CNY', 1), 'rmb': ('CNY', 1), '%': ('percent', 1), 'percent': ('percent', 1),
+    'kg': ('mass', 1), 'tonnes': ('mass', 1000), 't': ('mass', 1000),
+    'kwh': ('energy', 1), 'mwh': ('energy', 1000), 'gwh': ('energy', 1000000),
+}
+_SCALES = {'thousand': 3, 'million': 6, 'billion': 9, 'trillion': 12}
+
+
+def _quantity(claim: dict[str, Any]) -> _Quantity | None:
+    """Parse a comparable quantity once for G6, G8 and G9.
 
     Only explicit, supported units are converted. Currency conversion is never
     inferred. Unknown or missing units cannot establish a numeric contradiction.
@@ -163,58 +179,49 @@ def _quantity(claim: dict[str, Any]) -> tuple[str, Decimal, Decimal] | None:
     unit = unicodedata.normalize("NFKC", _text(claim.get("unit"))).lower()
     unit = re.sub(r"\s+", " ", unit).strip()
     unit = unit.replace("hk$", "hkd").replace("us$", "usd")
-    scale = Decimal(1)
-    scale_match = re.search(r"\b(thousand|million|billion|trillion)\b", unit)
-    if scale_match:
-        scale = Decimal(10) ** {"thousand": 3, "million": 6, "billion": 9, "trillion": 12}[scale_match[1]]
-        unit = (unit[:scale_match.start()] + unit[scale_match.end():]).strip()
-    factors = {
-        "hkd": ("HKD", Decimal(1)), "usd": ("USD", Decimal(1)),
-        "eur": ("EUR", Decimal(1)), "gbp": ("GBP", Decimal(1)),
-        "cny": ("CNY", Decimal(1)), "rmb": ("CNY", Decimal(1)),
-        "kgco2e": ("CO2e mass", Decimal(1)),
-        "tco2e": ("CO2e mass", Decimal(1000)),
-        "tonnes co2e": ("CO2e mass", Decimal(1000)),
-        "kg": ("mass", Decimal(1)), "tonnes": ("mass", Decimal(1000)),
-        "kwh": ("energy", Decimal(1)), "mwh": ("energy", Decimal(1000)),
-        "gwh": ("energy", Decimal(1000000)),
-        "%": ("percent", Decimal(1)), "percent": ("percent", Decimal(1)),
-    }
-    # Keep annualised metrics separate from absolute quantities.
-    annual = unit.endswith("/year")
-    if annual:
-        unit = unit[:-5].strip()
-    conversion = factors.get(unit)
-    if conversion is None:
+    unit = re.sub(r"\s+per\s+", "/", unit)
+    unit = re.sub(r"\s+annually$", "/year", unit)
+    numerator, slash, denominator = unit.partition('/')
+    numerator, denominator = numerator.strip(), denominator.strip()
+    if slash and not denominator:
         return None
-    dimension, factor = conversion
-    scale *= factor
+    # Only a scale in the numerator multiplies the displayed amount.
+    scale = Decimal(1)
+    scale_match = re.search(r"\b(thousand|million|billion|trillion)\b", numerator)
+    if scale_match:
+        scale = Decimal(10) ** _SCALES[scale_match[1]]
+        numerator = (numerator[:scale_match.start()] + numerator[scale_match.end():]).strip()
+    carbon = re.fullmatch(r"(g|kg|t|tonnes(?: of)?)\s*(co2e?)", numerator)
+    if carbon:
+        dimension = carbon[2] + ' mass'
+        scale *= {'g': Decimal('0.001'), 'kg': 1}.get(carbon[1], 1000)
+    elif numerator in _UNITS:
+        dimension, factor = _UNITS[numerator]
+        scale *= factor
+    else:
+        return None
+
+    if denominator in ('year', 'yr'):
+        dimension += '/year'
+    elif denominator in ('passenger-km', 'passenger km', 'pkm') and (carbon or dimension == 'energy'):
+        dimension += '/passenger-km'
+    elif carbon and denominator in ('kwh', 'mwh', 'gwh'):
+        dimension += '/kWh'
+        scale /= _UNITS[denominator][1]
+    elif denominator:
+        return None
     exponent = number.as_tuple().exponent
     precision = Decimal(0)
-    if exponent < 0 or scale > 1:
+    if exponent < 0 or scale != 1:
         precision = (Decimal(10) ** exponent) * scale / 2
-    return dimension + ("/year" if annual else ""), number * scale, precision
-
-
-def _scale_of(unit: Any) -> Decimal:
-    text = unicodedata.normalize("NFKC", _text(unit)).lower()
-    match = re.search(r"\b(thousand|million|billion|trillion)\b", text)
-    if not match:
-        return Decimal(1)
-    return Decimal(10) ** {
-        "thousand": 3,
-        "million": 6,
-        "billion": 9,
-        "trillion": 12,
-    }[match[1]]
+    return _Quantity(dimension, number * scale, precision, scale)
 
 
 def _different_quantities(left: dict[str, Any], right: dict[str, Any]) -> bool:
     a, b = _quantity(left), _quantity(right)
-    if a is None or b is None or a[0] != b[0]:
+    if a is None or b is None or a.dimension != b.dimension:
         return False
-    difference = abs(a[1] - b[1])
-    return difference > max(a[2], b[2])
+    return abs(a.value - b.value) > max(a.precision, b.precision)
 
 
 def _finding(
@@ -623,7 +630,7 @@ def rule_g8_commitment_gap(graph: Any, bond_id: str, counter: dict[str, int]) ->
             ((target, actual) for target in commitments for actual in reported
              if _text(target.get("scopeDescription")).casefold() == _text(actual.get("scopeDescription")).casefold()
              and _different_quantities(target, actual)
-             and _quantity(target)[1] > _quantity(actual)[1]),
+              and _quantity(target).value > _quantity(actual).value),
             None,
         )
         if gap is None:
@@ -670,14 +677,14 @@ def _is_emissions_metric(metric_name: Any) -> bool:
 
 
 def rule_g9_period_change(graph: Any, bond_id: str, counter: dict[str, int]) -> list[dict[str, Any]]:
-    """Informational change across consecutive periods of the same metric.
+    """Informational change across reporting periods of the same metric.
 
     Compares the first and last claim of a chain that shares metric, scope,
     basis and unit dimension across different reporting periods. Emits a
     SUPPORTED / NO (informational) finding only when the change is larger than
-    the combined rounding precision; it is never a contradiction.
+    half the coarser displayed increment; it is never a contradiction.
     """
-    by_metric: dict[tuple[Any, Any, Any], list[dict[str, Any]]] = {}
+    by_metric: dict[tuple[Any, ...], list[tuple[dict[str, Any], _Quantity]]] = {}
     for claim in graph.claims.values():
         if claim.get("bondId") != bond_id:
             continue
@@ -686,44 +693,37 @@ def rule_g9_period_change(graph: Any, bond_id: str, counter: dict[str, int]) -> 
         if not _is_emissions_metric(claim.get("metricName")):
             continue
         quantity = _quantity(claim)
-        if quantity is None:
+        if quantity is None or quantity.dimension.split('/')[0] in ('HKD', 'USD', 'EUR', 'GBP', 'CNY'):
             continue
-        key = (metric_group_key(claim.get("metricName")), claim.get("scope"), claim.get("basis"))
-        by_metric.setdefault(key, []).append(claim)
+        key = (metric_group_key(claim.get('metricName')), claim.get('scope'), claim.get('basis'),
+               _text(claim.get('scopeDescription')).casefold(), claim.get('eventType'), quantity.dimension)
+        by_metric.setdefault(key, []).append((claim, quantity))
 
     findings: list[dict[str, Any]] = []
-    for (_mkey, _scope, _basis), claims in sorted(by_metric.items(), key=lambda item: str(item[0][0])):
+    for _, claims in sorted(by_metric.items(), key=lambda item: str(item[0][0])):
         # Order by reporting period, then event date, then claim id so the
         # first/last pair is the earliest/latest period for this series.
         ordered = sorted(
             claims,
-            key=lambda claim: (
-                _text(claim.get("reportingPeriod")),
-                str(claim.get("eventDate") or ""),
-                graph.claim_sort_key(claim),
+            key=lambda pair: (
+                _text(pair[0].get("reportingPeriod")),
+                str(pair[0].get("eventDate") or ""),
+                graph.claim_sort_key(pair[0]),
             ),
         )
-        earliest, latest = ordered[0], ordered[-1]
+        (earliest, a), (latest, b) = ordered[0], ordered[-1]
         if earliest["id"] == latest["id"]:
             continue
         if _text(earliest.get("reportingPeriod")) == _text(latest.get("reportingPeriod")):
             continue
-        a, b = _quantity(earliest), _quantity(latest)
-        if a is None or b is None or a[0] != b[0]:
+        difference = b.value - a.value
+        if abs(difference) <= max(a.precision, b.precision) or a.value == 0:
             continue
-        difference = b[1] - a[1]
-        if abs(difference) <= max(a[2], b[2]):
-            continue
-        if a[1] == 0:
-            continue
-        percent = (difference / a[1]) * Decimal(100)
-        scale_a = _scale_of(earliest.get("unit"))
-        scale_b = _scale_of(latest.get("unit"))
-        delta_a = difference / scale_a
-        delta_b = difference / scale_b
-        delta_text = f"{_signed(delta_a)} {_text(earliest.get('unit'))}"
-        if scale_a != scale_b or _text(earliest.get("unit")) != _text(latest.get("unit")):
-            delta_text = f"{_signed(delta_a)} {_text(earliest.get('unit'))} / {_signed(delta_b)} {_text(latest.get('unit'))}"
+        percent = (difference / a.value) * Decimal(100)
+        unit_a, unit_b = _text(earliest.get('unit')), _text(latest.get('unit'))
+        delta_text = f"{_signed(difference / a.scale)} {unit_a}"
+        if unit_a != unit_b:
+            delta_text += f" / {_signed(difference / b.scale)} {unit_b}"
         pct_text = f"{percent:+.2f}"
         counter["G9"] = counter.get("G9", 0) + 1
         findings.append(

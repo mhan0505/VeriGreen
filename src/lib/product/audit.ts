@@ -16,6 +16,7 @@ export const AUDIT_ACTIONS = [
   "claim.extract",
   "review.record",
   "analysis.run",
+  "questions.export",
   "report.generate",
   "agent.cycle",
 ] as const;

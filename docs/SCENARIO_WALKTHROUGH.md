@@ -1,75 +1,72 @@
-# Kịch bản demo VeriGreen — Theo dõi một trái phiếu thật
+# VeriGreen: rà soát một báo cáo trái phiếu xanh
 
-## Tình huống
+[Mở bản demo](https://baseproduct.vercel.app/) · [Ví dụ AAHK và MTR bằng tiếng Anh](DEMO_SCRIPT.md) · [Cấu hình và kiểm thử](../README.md#development)
 
-Bất kỳ tổ chức phát hành nào cũng có thể dùng luồng này — không cần gói DEV. Bạn là chuyên viên theo dõi một trái phiếu xanh. Báo cáo thường niên mới vừa đến. Trước khi gửi bản tin nội bộ, bạn cần trả lời: Tiền đã được phân bổ ra sao? Số liệu tác động môi trường thay đổi thế nào? Điểm nào cần hỏi lại tổ chức phát hành?
+Bạn vừa nhận báo cáo mới. Trước khi cập nhật hồ sơ, hãy xác định khoản phân bổ nào đã thay đổi, số liệu nào chỉ là ước tính và câu hỏi nào cần gửi tổ chức phát hành.
 
-Gói DEV AAHK chỉ là lựa chọn demo nhanh. Luồng chính dưới đây bắt đầu từ trái phiếu và PDF của chính người dùng.
+## 1. Chọn nguồn
 
-## 1. Mở VeriGreen
+Chọn **Tiếng Việt** ở đầu trang. Mở lại **Hướng dẫn nhanh** khi cần. Có thể bắt đầu theo một trong các cách sau:
 
-**Thao tác:** Chọn **Tiếng Việt** ở đầu trang. Nếu hộp chào mừng xuất hiện, chọn mở hướng dẫn; nếu đã dùng app, bấm **Hướng dẫn nhanh**.
+- **Thêm trái phiếu và nguồn của tôi**: nhập tên pháp nhân, tên trái phiếu, ISIN nếu có và căn cứ nhận diện. Chọn **Lưu**, rồi **Nhập PDF → Đọc và lưu PDF**. Chỉ ghi ngày công bố khi có nguồn xác nhận. Kỳ báo cáo và ngày công bố có thể khác nhau.
+- **Nạp gói DEV (AAHK 2023)**: dùng hồ sơ đã có trích dẫn để so sánh các kỳ. **Nạp bộ thử AAHK** dành cho việc tự trích xuất; bộ này chưa có ngày công bố.
+- **SLL & ESG**: theo dõi mục tiêu khoản vay hoặc công bố ESG ngay cả khi chưa có hồ sơ trái phiếu. Xem [bước 6](#6-đối-chiếu-mục-tiêu-khoản-vay-và-công-bố-esg).
 
-**Phụ đề:** “Báo cáo mới vừa đến. Trước khi cập nhật hồ sơ trái phiếu, tôi cần xem có gì thay đổi và tìm đúng trang nguồn cho từng kết luận.”
+## 2. Ghi nhận thông tin kèm trang nguồn
 
-## 2. Tạo hồ sơ trái phiếu và nhập nguồn
+Vào **Tài liệu → Đọc tài liệu**. Trong **Văn bản trang**, chọn một đoạn liền mạch rồi bấm **Ghi nhận thông tin công bố**. Giữ nguyên câu trích, số liệu và đơn vị. Ghi rõ kỳ báo cáo, phạm vi và cơ sở: số thực tế đã công bố, cam kết, ước tính hay ý kiến đánh giá. Tổng của danh mục không cho biết riêng một trái phiếu đã tài trợ bao nhiêu.
 
-**Thao tác:** Ở màn hình Agent, bấm **Thêm trái phiếu và nguồn của tôi**. Nhập tên pháp lý của tổ chức phát hành, tên trái phiếu, ISIN nếu có và ghi chú nhận diện. Bấm **Lưu**; VeriGreen tự mở bước **Nhập PDF**. Chọn báo cáo PDF, nhập ngày công bố và kỳ báo cáo nếu tài liệu có ghi rõ, rồi bấm **Đọc và lưu PDF**.
+- Chuyển sang **PDF gốc** để kiểm tra tiêu đề cột và chú thích. Với trang quét thiếu lớp chữ, chọn **OCR trang này**, so sánh văn bản và các dòng bảng gợi ý với bản gốc trước khi chấp nhận. OCR chạy trên trình duyệt và mặc định tải dữ liệu ngôn ngữ tiếng Anh từ CDN.
+- **Giải thích đoạn đã chọn** có từ điển cục bộ. Nếu máy chủ đã cấu hình mô hình, bạn có thể hỏi thêm về đoạn đang đọc. Câu trả lời không thay đổi hồ sơ.
+- **Trích xuất bằng AI → Chọn trang liên quan** gợi ý trang theo chủ đề và số liệu. Kiểm tra phạm vi trang, phần đã lưu trong bộ nhớ đệm, chi phí ước tính và ngân sách trước khi gửi. Các đề xuất qua bước đối chiếu trích dẫn vẫn chờ người rà soát. Kiểm tra lại số, tiền tệ, đơn vị, kỳ và phạm vi trong **Bằng chứng**.
 
-**Phụ đề:** “Tôi không cần dữ liệu mẫu. Tôi tạo đúng hồ sơ trái phiếu đang theo dõi và đưa báo cáo gốc vào workspace. Ngày công bố chỉ được nhập khi nguồn xác lập được ngày đó.”
+## 3. So sánh các kỳ
 
-Sau khi lưu, VeriGreen mở trang tài liệu. Nếu PDF không có lớp chữ, cần OCR bên ngoài trước khi ghi nhận bằng chứng; sản phẩm không tự giả vờ đã đọc được nội dung.
+Trong **Phát hiện**, để trống **Ngày chốt dữ liệu lịch sử** nếu cần xem cả tài liệu chưa rõ ngày công bố. Khi có ngày chốt, hệ thống chỉ dùng tài liệu đã công bố đến hết ngày đó. Chọn **Chạy phân tích** và đọc yêu cầu cho phép gửi dữ liệu. Dịch vụ đồ thị có thể nhận thông tin hồ sơ, trích dẫn và văn bản các trang được dẫn. Tệp PDF gốc và quyết định rà soát được giữ ngoài yêu cầu này.
 
-## 3. Đặt mục tiêu cho agent
+Với gói DEV nguyên trạng, thử các mốc dưới đây. Hãy xem **Nguồn phát hiện** để biết kết quả đến từ tệp mẫu hay dịch vụ đồ thị.
 
-**Thao tác:** Quay về tab **Agent**. Ở ô **Mục tiêu giám sát**, nhập câu dưới đây:
+| Ngày chốt | Kết quả trong tệp mẫu |
+| --- | --- |
+| [31/12/2025](../public/pilot/analysis_result_dev.json) | R1 cập nhật tình trạng phân bổ; R2 so sánh vốn cho T2 Concourse; R3 so sánh tác động ước tính; R4 cần làm rõ tỷ lệ tài trợ mới và tái tài trợ. |
+| [01/09/2024](../public/pilot/analysis_result_dev_2024-09-01.json) | Chỉ còn R4. Đọc lại kỳ gần nhất trong hồ sơ ở mốc này. |
+| [15/01/2023](../public/pilot/analysis_result_dev_2023-01-15.json) | Đã chạy phân tích và không có phát hiện. Nếu dịch vụ gặp lỗi, ứng dụng sẽ báo lỗi riêng. |
 
-> Theo dõi trái phiếu xanh này: so sánh tình trạng phân bổ vốn, số tiền phân bổ theo dự án và tác động môi trường qua các kỳ báo cáo. Đánh dấu những điểm chưa đủ bằng chứng để người phụ trách kiểm tra.
+Trở về mốc 31/12/2025. Ở R2, mở trang 10 của [báo cáo 2023/24](../public/pilot/D004_AAHK_Report_2023_24.pdf#page=10) và [báo cáo 2024/25](../public/pilot/D003_AAHK_Report_2024_25.pdf#page=10). Cùng cột trái phiếu năm 2023, vốn phân bổ tăng từ 6.051 lên 6.177 triệu HKD. Ở R3, thay đổi lượng phát thải tránh được **ước tính** chưa đủ để kết luận hiệu quả thực đo giảm.
 
-**Phụ đề:** “Tôi yêu cầu agent tìm thay đổi về vốn và tác động môi trường. Chỗ nào thiếu bằng chứng thì chuyển cho người rà soát.”
+## 4. Giao việc cho trợ lý và rà soát kết quả
 
-## 4. Tạo dữ liệu có thể kiểm tra
+Nếu có kết nối mô hình, vào **Trợ lý giám sát → Mục tiêu giám sát**, nhập yêu cầu rồi chọn **Chạy lượt giám sát**:
 
-**Thao tác:** Mở tab **Tài liệu**, bấm **Đọc tài liệu**, chọn trang có thông tin cần theo dõi. Bôi đen đoạn trích và bấm **Ghi nhận phát biểu**. Nhập một phát biểu kiểm tra được, chọn phạm vi trái phiếu, kỳ báo cáo và giữ nguyên trích dẫn chính xác. Lặp lại cho các số liệu quan trọng ở các báo cáo khác.
+> Đối chiếu bằng chứng và so sánh phân bổ vốn qua các kỳ. Nếu còn thiếu tỷ lệ tái tài trợ, hãy tìm trong các trang đã lưu và soạn câu hỏi cho tổ chức phát hành.
 
-Nếu server đã cấu hình model, có thể bấm **Trích xuất bằng AI** để đề xuất phát biểu từ các trang đã chọn. Xem ngân sách trước khi gửi; mọi phát biểu AI vẫn được đối chiếu quote và cần người rà soát.
+Trong **Hoạt động của trợ lý**, xem từng bước, trang gợi ý và lý do dừng. Sau mỗi bước, mô hình nhận mục tiêu, ngày chốt, số lượng hồ sơ và kết quả tổng hợp để chọn công cụ tiếp theo. Tránh đưa thông tin riêng tư vào mục tiêu. Tìm trang diễn ra trên trình duyệt. Chỉ bước so sánh bằng đồ thị mới có thể trả về phát hiện. Nếu chưa có thông tin đủ điều kiện, kiểm tra ngày chốt và trích dẫn. Khi thiếu mô hình, vẫn có thể rà soát thủ công và chạy phân tích trực tiếp.
 
-**Phụ đề:** “PDF một mình chưa phải là kết quả. Tôi biến những câu cần theo dõi thành phát biểu có quote, trang và phạm vi. Đây là lớp bằng chứng để agent không tự suy diễn.”
+1. Trong **Phát hiện → Câu hỏi cho tổ chức phát hành**, chọn pháp nhân, sửa câu hỏi và xóa nội dung câu muốn bỏ qua. **Xuất câu hỏi** trước khi rời trang. Ứng dụng không gửi thư.
+2. Mở R4, kiểm tra nguồn và ghi quyết định **Chưa xác minh** nếu chưa đủ bằng chứng. Ví dụ: “Hồ sơ ghi tỷ lệ 51%/49% tại 31/03/2023. Đề nghị cung cấp tỷ lệ tại 31/03/2025, cách tính và trang nguồn.” Hồ sơ thiếu một số liệu chưa đủ để khẳng định tổ chức phát hành không công bố số liệu đó.
+3. Trong **Hàng chờ rà soát**, dùng mũi tên hoặc danh sách để chuyển mục. Xem trang trích dẫn cạnh nội dung đang xét. **Lưu quyết định rà soát** giữ lại lịch sử và chuyển sang mục tiếp theo còn chờ. Kết quả máy đề xuất và quyết định của người rà soát được hiển thị riêng.
+4. Chạy lại nếu phân tích đã cũ. Nhãn **Không đổi so với lần trước** so sánh kết quả máy trên cùng dữ liệu đầu vào và ngày chốt.
 
-## 5. Chạy một lượt giám sát
+**Nhắc rà soát** hoạt động trên trình duyệt. Tự chạy cần có lịch đến hạn, thẻ đang mở, dữ liệu kèm bằng chứng và sự đồng ý phân tích đồ thị. Chỉ lượt thành công có bước so sánh mới cập nhật lịch. Lượt lỗi hoặc không chạy so sánh sẽ tạm dừng chế độ tự chạy. Mỗi lượt có thể tiêu hao hạn mức mô hình.
 
-**Thao tác:** Quay lại tab **Agent**, bấm **Chạy lượt giám sát** (*Run monitoring cycle*). Quan sát kế hoạch và các công cụ thực sự được gọi trong phần **Hoạt động của agent**. Bước lập kế hoạch nhận mục tiêu, ngày phát lại và số lượng hồ sơ; nội dung tài liệu và trích dẫn không nằm trong yêu cầu này.
+## 5. Lập báo cáo và bàn giao
 
-Nếu SCNet chưa cấu hình, agent sẽ báo rõ và không chạy vòng phân tích giả. Người dùng vẫn có thể tiếp tục kiểm tra tài liệu, ghi nhận claim và review thủ công. Kết quả replay DEV chỉ dùng khi người trình bày chủ động chọn gói DEV; không được áp kết quả AAHK lên dữ liệu của trái phiếu khác.
+Trong **Báo cáo**, kiểm tra **Ngày chốt công bố**, bộ lọc và các mục đã chọn. Bỏ chọn một nguồn của R2 rồi xem số phát hiện đính kèm thay đổi. Hệ thống chỉ đính kèm phát hiện còn hiệu lực, cùng ngày chốt và đủ thông tin cùng bằng chứng liên quan. Ngày chốt lọc nguồn; quyết định rà soát phản ánh công việc hiện tại.
 
-**Phụ đề khi agent chạy:** “Agent chọn công cụ từ mục tiêu tôi đặt. Tôi có thể xem từng bước đã thực hiện và kết quả nào cần người xử lý.”
+Khi chọn **Tạo báo cáo**, máy chủ ứng dụng nhận thông tin đã chọn, trích dẫn, kết quả đối chiếu, ghi chú rà soát liên quan và phát hiện đủ điều kiện. Mô hình chỉ nhận các trích đoạn đã đánh số cùng cơ sở của từng thông tin để xếp hạng theo mức độ liên quan. Ứng dụng kiểm tra các mã được chọn, thêm số trang và lập **Nhật ký nguồn và quyết định** từ hồ sơ. Đối chiếu **Trích đoạn nguồn được chọn** với bản gốc trước khi chia sẻ.
 
-**Phụ đề khi model chưa có:** “Agent chưa được kết nối. VeriGreen không tạo finding giả; tôi vẫn có thể xây hồ sơ bằng chứng và đưa điểm chưa chắc chắn vào hàng chờ người rà soát.”
+- **Bằng chứng → Xuất báo cáo** tạo tệp Markdown cục bộ.
+- **Xuất hồ sơ** lưu JSON gồm văn bản trang, bằng chứng và lịch sử rà soát. Lưu riêng tệp PDF gốc. **Nhập gói hồ sơ (.json)** thay thế hồ sơ trái phiếu hiện tại.
+- **Nhật ký kiểm toán** có tệp xuất riêng cho các thao tác đã ghi nhận.
 
-## 6. Đọc phát hiện và mở nguồn
+## 6. Đối chiếu mục tiêu khoản vay và công bố ESG
 
-**Thao tác:** Mở **Phát hiện**. Chỉ các finding do graph provider trả về mới xuất hiện. Với dữ liệu riêng, số lượng và nội dung finding phụ thuộc vào claims, nguồn và kết quả provider — không được đọc trước như một kết quả cố định của AAHK.
+Mở **SLL & ESG** khi ngày chốt trái phiếu vẫn ở một mốc cũ. **Công bố đến ngày** mặc định là **hôm nay theo giờ Hồng Kông**, độc lập với ngày chốt trái phiếu. Chỉ nguồn đã có ngày công bố đến mốc này mới xuất hiện.
 
-**Phụ đề:** “Đây là những điểm provider trả về từ các phát biểu tôi đã đưa vào. Mỗi finding phải mở được claim, quote, tài liệu và trang; nếu không có nguồn thì không coi là kết luận.”
+1. Chọn **Thử tình huống giả định**. Mở thông báo về cầu cảng số 7, chuyển sang mục tiêu xả thải rồi quay lại thông báo. Tại 31/01/2025 đã đến ngày đo nhưng kết quả chưa công bố. Dời mốc đến 10/04/2025 để thấy cả thông báo và số đo 1.280 m³ so với mức tối đa 1.200 m³. Kiểm tra phương pháp đo và điều khoản vay trước khi đánh giá. Ghi chú trong ví dụ chỉ lưu tạm.
+2. Chọn **Về hồ sơ của tôi**. Với **SLL · KPI / SPT**, ghi chỉ số, ngưỡng, chiều so sánh, đơn vị, ngày đo và nguồn. Thêm kết quả thực đo kèm nguồn và ngày công bố riêng khi có. Với **HKEX ESG**, nhập thủ công nội dung, mã cổ phiếu, kỳ và đường dẫn hoặc dùng **Nhập JSON**.
+3. **Cập nhật tin** lấy một số thông cáo báo chí tiếng Anh gần đây của HKMA. Có thể bật cập nhật định kỳ khi đang xem thẻ này. Đọc bản gốc rồi **Kiểm tra pháp nhân** trước khi lưu sự kiện. Ứng dụng không tự thu thập công bố HKEX.
+4. Đối chiếu hai chiều giữa sự kiện và hồ sơ cùng tên pháp nhân. Tên trùng giữa nhiều tổ chức trong hồ sơ sẽ làm bước đối chiếu tạm dừng. Kiểm tra dự án và kỳ báo cáo; thứ tự công bố chưa đủ để xác định nguyên nhân.
+5. **Ghi nhận rà soát** lưu ghi chú cho dữ liệu đang xem. Bằng chứng mới có thể khiến mục đó cần rà soát lại. **Tải hồ sơ để rà soát** gồm mục đã chọn, các đối chiếu và ghi chú còn áp dụng. **Xuất JSON** chỉ chuyển bản ghi giám sát đến ngày chốt, không kèm ghi chú, hộp tin hay thông tin trái phiếu. Dữ liệu lưu trên trình duyệt, không tự đồng bộ giữa các thiết bị.
 
-**Thao tác kiểm nguồn:** Mở claim liên quan, đi đến tài liệu và trang được dẫn, rồi đối chiếu nguyên văn trong PDF. Không biến một số liệu “estimated” thành số liệu đo thực tế; không biến thiếu dữ liệu trong workspace thành bằng chứng sai phạm.
-
-## 7. Xem hồ sơ ở các thời điểm trước
-
-**Thao tác:** Nếu các tài liệu có ngày công bố, chọn **Replay as-of date** để chạy lại tại một mốc cụ thể. Tài liệu chưa rõ ngày sẽ bị loại khỏi replay lịch sử. Nếu không có ngày hoặc không có fixture/provider phù hợp, kết quả phải hiển thị rỗng hoặc lỗi rõ ràng — không tự điền finding.
-
-**Phụ đề:** “Đổi ngày chốt giúp tôi xem những gì đã có thể biết tại thời điểm đó. Kết quả không có phát hiện và lỗi không lấy được kết quả là hai trạng thái khác nhau.”
-
-## 8. Ghi quyết định rà soát và đề xuất bước tiếp theo
-
-**Thao tác:** Mở **Hàng chờ rà soát** (*Review queue*), chọn claim cần xử lý, chọn **Chưa xác minh** (`UNVERIFIED`) nếu bằng chứng chưa đủ, nhập ghi chú rồi lưu quyết định:
-
-> Hồ sơ đang rà soát chưa có tỷ lệ tài trợ mới/tái tài trợ tại ngày 31/03/2025. Bước tiếp theo: kiểm tra công bố bổ sung hoặc đề nghị đơn vị phát hành cung cấp tỷ lệ cập nhật.
-
-**Phụ đề:** “Tôi lưu quyết định ‘Chưa xác minh’ và giao việc kiểm tra tiếp. Thiếu số liệu trong hồ sơ này chưa đủ để kết luận đơn vị phát hành không công bố.”
-
-## 9. Xuất hồ sơ để bàn giao
-
-**Thao tác:** Bấm **Xuất hồ sơ** (*Export records*) để tải gói JSON chứa tài liệu, bản ghi bằng chứng và lịch sử rà soát.
-
-**Phụ đề kết:** “VeriGreen không yêu cầu tôi phải có gói dữ liệu mẫu. Tôi bắt đầu từ nguồn thật, giữ claim gắn với quote và trang, rồi bàn giao cả bằng chứng lẫn quyết định rà soát. Những gì chưa đủ dữ liệu vẫn được giữ ở trạng thái chưa xác minh.”
+**Phạm vi kiểm thử:** [Bộ đối chiếu trên tài liệu công khai](../engine/08_Field_Benchmark/README.md) gồm 118 dòng trích dẫn và 65 phép so sánh do nhóm tự xây dựng từ 5 PDF của AAHK, MTR và CLP. Xem kết quả và giới hạn tại liên kết trên. Bộ này chưa có nhãn đánh giá độc lập.

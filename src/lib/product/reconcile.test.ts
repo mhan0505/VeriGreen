@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import type { Claim, Workspace } from "./contracts.ts";
 import { emptyWorkspace } from "./workspace.ts";
 import {
@@ -7,6 +8,7 @@ import {
   formatDecimalLocalized,
   parseDecimalValue,
   reconcileClaim,
+  valueAppearsIn,
   workspaceReconciliation,
 } from "./reconcile.ts";
 
@@ -39,6 +41,53 @@ const page = `Preamble text.\n${quote}\nOther rows: US$250 million.`;
 
 test("a value, unit and period present in the cited quote raise no issues", () => {
   assert.deepEqual(reconcileClaim(claim(), [quote], [page]), []);
+});
+
+test("the pinned AAHK figures reconcile without removing project-scope reminders", () => {
+  const workspace: Workspace = JSON.parse(readFileSync(new URL("../../../public/pilot/workspace.dev.json", import.meta.url), "utf8"));
+  const result = workspaceReconciliation(workspace);
+  assert.equal(result.size, 16);
+  assert.deepEqual(result.get("C002"), []);
+  for (const id of ["C008", "C010"]) {
+    assert.deepEqual(result.get(id)?.map((issue) => issue.code), ["SCOPE_NOT_BOND"]);
+  }
+  assert.deepEqual([...result.values()].flat().filter((issue) => issue.severity === "REVIEW"), []);
+});
+
+test("annual CO₂e aliases match only with the correct mass and time basis", () => {
+  const issues = (unit: string, source: string) => {
+    const text = `Reporting year 2024: 500 ${source}`;
+    return reconcileClaim(claim({ unit }), [text], [text]).map((issue) => issue.code);
+  };
+  for (const source of ["tonnes of CO2e avoided annually", "tonnes of CO₂e per year", "t CO₂e/yr", "tCO2e/year", "metric tons CO2e annually"]) {
+    assert.deepEqual(issues("tCO2e/year", source), [], source);
+    assert.deepEqual(issues("kgCO2e/year", source), ["UNIT_NOT_FOUND"], source);
+  }
+  for (const source of ["kgCO2e/year", "kilograms of CO₂e avoided annually"]) {
+    assert.deepEqual(issues("kgCO2e/year", source), []);
+    assert.deepEqual(issues("tCO2e/year", source), ["UNIT_NOT_FOUND"]);
+  }
+  for (const source of ["tCO2e/month", "ktCO2e/year", "tonnes of CO₂e", "tonnes of CO2 avoided annually", "tonnes of CO₂e avoided monthly"]) {
+    assert.deepEqual(issues("tCO2e/year", source), ["UNIT_NOT_FOUND"], source);
+  }
+  const text = "In 2024: 500 tonnes of CO₂e avoided annually";
+  const wrongYear = claim({ unit: "tCO2e/year", reportingPeriod: "2025" });
+  assert.deepEqual(reconcileClaim(wrongYear, [text], [text]).map((issue) => issue.code), ["PERIOD_NOT_FOUND"]);
+  const annualTonnes = claim({ unit: "tCO2e/year" });
+  const kgQuote = "2024: 500 kgCO₂e/year";
+  const mixedPage = `${kgQuote}. Other projects: 123 tCO2e/year`;
+  assert.deepEqual(reconcileClaim(annualTonnes, [kgQuote], [mixedPage]).map((issue) => issue.code), ["UNIT_NOT_FOUND"]);
+  assert.deepEqual(reconcileClaim(annualTonnes, ["Project A 500"], ["2024 tCO₂e/year: Project A 500"]), []);
+});
+
+test("numeric evidence uses exact signed values, including grouped decimals and scientific notation", () => {
+  for (const [value, text] of [["7850", "Total\n7,850\nmillion"], ["-400", "−400 tCO₂e"], ["2.5e3", "2,500"], ["2500", "2.5E+3"], ["29.100", "HK$29.1."]]) {
+    assert.equal(valueAppearsIn(value, text), true, text);
+  }
+  for (const [value, text] of [["400", "−400"], ["100", "29,100"], ["2", "CO₂e"], ["100", "100.001"], ["3", "2.5e3"], ["2.5", "2.5E+3"], ["9007199254740993", "9,007,199,254,740,992"], ["0.10000000000001", "0.1"]]) {
+    assert.equal(valueAppearsIn(value, text), false, text);
+    assert.ok(reconcileClaim(claim({ valueRaw: value }), [text], [text]).some((issue) => issue.code === "VALUE_NOT_ON_PAGE"), text);
+  }
 });
 
 test("a value that is not in the quote is reported but the claim is never changed", () => {

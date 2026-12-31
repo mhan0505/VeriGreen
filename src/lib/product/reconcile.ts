@@ -57,21 +57,26 @@ function unitTokens(unit: string): string[] {
 
 const norm = (text: string) => normalizeQuote(text).toLowerCase();
 
-/** Mirrors the server's _parse_num: signed decimal, thousands groups or exponent. */
-function parseNumeric(raw: string): number | null {
-  const text = normalizeQuote(raw).replace(/\s+/g, "");
-  if (!/^[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d{1,2})?$/.test(text)) return null;
-  const value = Number(text.replace(/,/g, ""));
-  return Number.isFinite(value) && Math.abs(value) < 1e100 ? value : null;
+/** Canonical digits and power of ten, so large values and close decimals stay distinct. */
+function numericKey(raw: string, scale = 0): string | null {
+  const text = normalizeQuote(raw).replace(/−/g, "-").replace(/\s+/g, "");
+  if (text.length > 160) return null;
+  const parts = /^([+-]?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:e([+-]?\d{1,2}))?$/i.exec(text);
+  if (!parts) return null;
+  const fraction = parts[3] ?? "";
+  const digits = (parts[2].replace(/,/g, "") + fraction).replace(/^0+/, "");
+  if (!digits) return "0";
+  const exponent = digits.length - 1 - fraction.length + Number(parts[4] ?? 0);
+  if (Math.abs(exponent) >= 100) return null;
+  return `${parts[1] === "-" ? "-" : ""}${digits.replace(/0+$/, "")}e${exponent + scale}`;
 }
 
-/** Scale implied by a unit string: "billion", "bn", "million", "m", "thousand", "k". */
-function scaleOf(unit: string): number {
+function scaleExponent(unit: string): number {
   const text = norm(unit);
-  if (/\b(?:billion|bn)\b/.test(text)) return 1e9;
-  if (/\b(?:million|mn|mm)\b/.test(text)) return 1e6;
-  if (/\b(?:thousand|k)\b/.test(text)) return 1e3;
-  return 1;
+  if (/\b(?:billion|bn)\b/.test(text)) return 9;
+  if (/\b(?:million|mn|mm)\b/.test(text)) return 6;
+  if (/\b(?:thousand|k)\b/.test(text)) return 3;
+  return 0;
 }
 
 /**
@@ -79,21 +84,22 @@ function scaleOf(unit: string): number {
  * ("100" must not match "29,100" or "100,000"). A trailing sentence full stop
  * is allowed.
  */
-function numericLiterals(text: string): { value: number; raw: string }[] {
-  const out: { value: number; raw: string }[] = [];
-  const pattern = /(?<![\d.,])[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!(?:\d|\.\d|,\d))/g;
+function containsNumber(text: string, targets: string[]): boolean {
+  // Consume the sign and exponent with their mantissa. The subscript in
+  // CO₂e becomes an ordinary digit after NFKC and is not a quantity.
+  const pattern = /(?<![\d.,+−-])(?<!\de)(?<!co)[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:e[+-]?\d{1,2})?(?!\d|[.,]\d|e[+-]?\d)/gi;
   for (const match of text.matchAll(pattern)) {
-    const value = parseNumeric(match[0]);
-    if (value !== null) out.push({ value, raw: match[0] });
+    const value = numericKey(match[0]);
+    if (value !== null && targets.includes(value)) return true;
   }
-  return out;
+  return false;
 }
 
 /** True when `valueRaw` (a numeric or qualitative value) appears in `text` as a whole token. */
 export function valueAppearsIn(valueRaw: string, text: string): boolean {
-  const claimed = parseNumeric(valueRaw);
+  const claimed = numericKey(valueRaw);
   const haystack = norm(text);
-  if (claimed !== null) return numericLiterals(haystack).some((literal) => literal.value === claimed);
+  if (claimed !== null) return containsNumber(haystack, [claimed]);
   const needle = norm(valueRaw);
   return Boolean(needle) && haystack.includes(needle);
 }
@@ -182,25 +188,22 @@ export function formatDecimalLocalized(
   return `${sign}${whole}${match[3] ? `${decimalSeparator}${match[3]}` : ""}`;
 }
 
-function valueFound(valueRaw: string, unit: string, quoteText: string, pageText: string) {
-  const claimed = parseNumeric(valueRaw);
-  if (claimed !== null) {
-    const scale = scaleOf(unit);
-    const targets = scale === 1 ? [claimed] : [claimed, claimed * scale];
-    const hit = (text: string) => {
-      const literals = numericLiterals(text);
-      return literals.some((literal) => targets.some((target) => Math.abs(literal.value - target) <= Math.abs(target) * 1e-12));
-    };
-    return { inQuote: hit(quoteText), onPage: hit(pageText), numeric: true };
-  }
-  const needle = norm(valueRaw);
-  return { inQuote: quoteText.includes(needle), onPage: pageText.includes(needle), numeric: false };
-}
-
 function containsUnitToken(text: string, token: string): boolean {
   if (token.length <= 2)
     return new RegExp(`(?<![a-z0-9])${token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z0-9])`).test(text);
   return text.includes(token);
+}
+
+// Match the whole compound unit. A reporting year elsewhere on the page
+// cannot turn a monthly (or unqualified) quantity into an annual rate.
+function emissionsUnitPattern(unit: string): RegExp | null {
+  const match = /^(t|kg)\s*co2e(?:\s*(?:\/|per\s+)\s*(year|yr))?$/.exec(norm(unit));
+  if (!match) return null;
+  const mass = match[1] === "t" ? "(?:t|tonnes?|metric tons?)" : "(?:kg|kilograms?)";
+  const annual = match[2]
+    ? String.raw`(?:\s*\/\s*(?:year|yr)|\s+(?:avoided\s+)?(?:annually|yearly|per (?:year|annum)))\b`
+    : "";
+  return new RegExp(String.raw`(?<![a-z])${mass}\s*(?:of\s+)?co2e\b${annual}`);
 }
 
 export function reconcileClaim(
@@ -221,29 +224,28 @@ export function reconcileClaim(
     });
   }
 
-  const claimNumeric = parseNumeric(claim.valueRaw);
-  const hasNumericValue = claimNumeric !== null;
-  if (!hasNumericValue) return issues;
-
-  if (claim.valueRaw.trim()) {
-    const found = valueFound(claim.valueRaw, claim.unit, quoteText, pageText);
-    if (!found.inQuote) {
-      issues.push(
-        found.onPage
-          ? {
-              code: "VALUE_NOT_IN_QUOTE",
-              field: "valueRaw",
-              severity: "REVIEW",
-              message: `Value "${claim.valueRaw}" appears on the page but not inside the cited quote. Check the table row and cited span.`,
-            }
-          : {
-              code: "VALUE_NOT_ON_PAGE",
-              field: "valueRaw",
-              severity: "REVIEW",
-              message: `Value "${claim.valueRaw}" was not found on the cited page. Check the number as printed.`,
-            },
-      );
-    }
+  const claimNumeric = numericKey(claim.valueRaw);
+  if (claimNumeric === null) return issues;
+  const targets = [claimNumeric];
+  const scale = scaleExponent(claim.unit);
+  const scaled = scale && numericKey(claim.valueRaw, scale);
+  if (scaled) targets.push(scaled);
+  if (!containsNumber(quoteText, targets)) {
+    issues.push(
+      containsNumber(pageText, targets)
+        ? {
+            code: "VALUE_NOT_IN_QUOTE",
+            field: "valueRaw",
+            severity: "REVIEW",
+            message: `Value "${claim.valueRaw}" appears on the page but not inside the cited quote. Check the table row and cited span.`,
+          }
+        : {
+            code: "VALUE_NOT_ON_PAGE",
+            field: "valueRaw",
+            severity: "REVIEW",
+            message: `Value "${claim.valueRaw}" was not found on the cited page. Check the number as printed.`,
+          },
+    );
   }
 
   const unit = normalizeQuote(claim.unit);
@@ -269,9 +271,15 @@ export function reconcileClaim(
         message: `Unit names ${unitCurrencies.join("/")} but the cited source shows ${sourceCurrencies.join("/")}. Do not convert currencies automatically.`,
       });
     }
-    const tokens = unitTokens(unit);
+    const compound = emissionsUnitPattern(unit);
+    const tokens = compound ? [unit] : unitTokens(unit);
     const missing = tokens.filter((token) => {
-      const pattern = tokenPattern(token);
+      // An explicit mass in the quotation takes priority over unrelated
+      // emissions elsewhere on the page. A table header can supply a missing unit.
+      if (compound && /(?:kg|t|kilograms?|tonnes?|tons?)\s*(?:of\s+)?co2e\b/.test(quoteText)) {
+        return !compound.test(quoteText);
+      }
+      const pattern = compound ?? tokenPattern(token);
       return pattern
         ? !(pattern.test(quoteText) || pattern.test(pageText))
         : !containsUnitToken(quoteText, token) && !containsUnitToken(pageText, token);

@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "06_Graph/minhanh"), str(ROOT / "06_Graph/baohan")]
-from generic_rules import rule_g6_period_contradiction, rule_g8_commitment_gap
+from generic_rules import rule_g6_period_contradiction, rule_g8_commitment_gap, rule_g9_period_change
 from run_rules import Graph
 
 
@@ -65,6 +65,72 @@ class NumericRules(unittest.TestCase):
         findings = rule_g8_commitment_gap(graph([target, ("1000", "HKD million"), ("499", "HKD million")]), "B1", {})
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["alertDecision"], "NEEDS_REVIEW")
+
+    def g9(self, *rows):
+        values = []
+        for i, (value, unit, *overrides) in enumerate(rows):
+            fields = dict(metricName="GHG intensity", eventType="REPORTING_EVIDENCE",
+                          reportingPeriod=str(2023 + i), eventDate=f"{2023 + i}-12-31")
+            if overrides:
+                fields.update(overrides[0])
+            values.append((value, unit, fields))
+        return rule_g9_period_change(graph(values), "B1", {})
+
+    def test_g9_delta_uses_reported_unit(self):
+        for before, after, unit, expected in [
+            ("17,500", "17,100", "tCO2e/year", "-400 tCO2e/year (-2.29%)"),
+            ("130", "50", "MWh/year", "-80 MWh/year (-61.54%)"),
+            ("2.40", "2.64", "million tonnes/year", "+0.24 million tonnes/year (+10.00%)"),
+            ("90", "99", "GWh", "+9 GWh (+10.00%)"),
+            ("903,722,000", "881,474,236", "kgCO2e", "-22247764 kgCO2e (-2.46%)"),
+            ("0.048", "0.045", "kgCO2e/passenger-km", "-0.003 kgCO2e/passenger-km (-6.25%)"),
+        ]:
+            with self.subTest(unit=unit):
+                finding, = self.g9((before, unit), (after, unit))
+                self.assertIn(": " + expected, finding["reason"])
+                self.assertEqual((finding["status"], finding["alertDecision"]), ("SUPPORTED", "NO"))
+
+    def test_g9_mixed_units_render_both_scales(self):
+        for before, after, expected in [
+            (("2", "tonnes/year"), ("3,000", "kg/year"), "+1 tonnes/year / +1000 kg/year (+50.00%)"),
+            (("1250", "kgCO2e"), ("1.00", "tCO2e"), "-250 kgCO2e / -0.25 tCO2e (-20.00%)"),
+            (("1.50", "thousand MWh"), ("1.8", "GWh"), "+0.3 thousand MWh / +0.3 GWh (+20.00%)"),
+            (("48", "gCO₂e per passenger-km"), ("0.045", "kgCO2e/pkm"),
+             "-3 gCO₂e per passenger-km / -0.003 kgCO2e/pkm (-6.25%)"),
+            (("400", "kg CO2/MWh"), ("0.38", "kg CO2/kWh"),
+             "-20 kg CO2/MWh / -0.02 kg CO2/kWh (-5.00%)"),
+        ]:
+            with self.subTest(expected=expected):
+                finding, = self.g9(before, after)
+                self.assertIn(": " + expected, finding["reason"])
+
+    def test_g9_excludes_rounded_equivalents_and_zero_baselines(self):
+        for before, after in [
+            (("0", "kg"), ("12", "kg")),
+            (("1.2", "tonnes of CO₂e per year"), ("1250", "kgCO2e/year")),
+            (("1", "million kWh"), ("1", "GWh")),
+            (("0.048", "kgCO2e/passenger-km"), ("48", "gCO2e/passenger km")),
+        ]:
+            with self.subTest(before=before):
+                self.assertEqual(self.g9(before, after), [])
+
+    def test_incompatible_denominators_and_numerators_are_isolated(self):
+        for unit in ["kgCO2e", "kgCO2e/year", "kgCO2e/kWh", "kgCO2e/km", "kgCO2/passenger-km",
+                     "kgCO2e/million passenger-km", "kWh/passenger-km", "kgCO2e/passenger-km/year"]:
+            with self.subTest(unit=unit):
+                rows = [("10", "kgCO2e/passenger-km"), ("1", unit)]
+                self.assertEqual(self.g9(*rows), [])
+                self.assertEqual(self.g6(rows), [])
+                self.assertEqual(rule_g8_commitment_gap(graph([(*rows[0], {"basis": "COMMITMENT"}),
+                                                               rows[1]]), "B1", {}), [])
+        self.assertEqual(self.g9(("1", "HKD"), ("200", "HKD")), [])
+        self.assertEqual(self.g9(("1", "kgCO2e"), ("2", "kgCO2e", {"basis": "ESTIMATE"})), [])
+        self.assertEqual(self.g9(("1", "kgCO2e"), ("2", "kgCO2e", {"scopeDescription": "other"})), [])
+
+    def test_g9_interleaved_intensity_and_total_series(self):
+        findings = self.g9(("100", "kgCO2e"), ("0.048", "kgCO2e/passenger-km"),
+                           ("95", "kgCO2e"), ("0.045", "kgCO2e/passenger-km"))
+        self.assertCountEqual([f["claimIds"] for f in findings], [["C0", "C2"], ["C1", "C3"]])
 
 
 if __name__ == "__main__":

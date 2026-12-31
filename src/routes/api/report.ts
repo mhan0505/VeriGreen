@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SCHEMA_VERSION } from "@/lib/product/contracts";
 import {
-  REPORT_PROMPT_VERSION,
-  buildReportMessages,
+  REPORT_GENERATION_VERSION,
   reportRequestSchema,
-  validateReportOutput,
 } from "@/lib/product/report";
+import { assembleReport, reportPassages, validateReportDraft } from "@/lib/product/report-audit";
+import { selectedDraft, selectionMessages } from "@/lib/product/report-selection";
+import { reportText } from "@/lib/product/report-locales";
 import { json, scnetConfig } from "@/lib/product/scnet.server";
 import { sanitizeUpstreamDetail } from "@/lib/product/api-errors";
 import { checkGlobalBudget, guardRequest, rateLimitResponse } from "@/lib/product/server-guard";
 
 /**
- * Server-only report generation. The model writes Markdown from the supplied
- * findings and evidence only; the output is checked for citations and
- * prohibited conclusions before it is returned. HTTP 200 is not trusted.
+ * SCNet ranks source excerpts by opaque ID. The application supplies the actual
+ * source wording, citations and local decision log. HTTP 200 is not trusted.
  */
 export const Route = createFileRoute("/api/report")({
   server: {
@@ -36,11 +36,13 @@ export const Route = createFileRoute("/api/report")({
           return json({ error: "The report request was not valid." }, 400);
         }
         if (!parsed.findings.length) {
-          return json({ error: "Select at least one finding to generate a report." }, 422);
+          return json({ error: reportText[parsed.locale ?? "en"].select }, 422);
         }
         const decision = guardRequest(request, "report");
         if (!decision.allowed)
           return rateLimitResponse(decision, "Too many report requests. Wait a few minutes and try again.");
+        const passages = reportPassages(parsed);
+        if (!passages.length) return json({ error: reportText[parsed.locale ?? "en"].noPassages }, 422);
         const budget = checkGlobalBudget(Date.now());
         if (!budget.allowed)
           return rateLimitResponse(budget, "The daily model call budget for this deployment is exhausted. Try again tomorrow.");
@@ -57,12 +59,12 @@ export const Route = createFileRoute("/api/report")({
             },
             body: JSON.stringify({
               model,
-              messages: buildReportMessages(parsed),
+              messages: selectionMessages(passages),
               temperature: 0,
               ...(/^Qwen/i.test(model) ? { enable_thinking: false } : {}),
-              max_tokens: 6_000,
+              max_tokens: 160,
             }),
-            signal: AbortSignal.timeout(120_000),
+            signal: AbortSignal.any([request.signal, AbortSignal.timeout(120_000)]),
           });
         } catch (reason) {
           const timedOut = reason instanceof Error && reason.name === "TimeoutError";
@@ -95,17 +97,24 @@ export const Route = createFileRoute("/api/report")({
           usage?: Record<string, number>;
           model?: string;
         } | null;
-        let markdown = (payload?.choices?.[0]?.message?.content ?? "").trim();
-        let check = validateReportOutput(markdown, parsed.findings, parsed.analysis);
+        const draft = (response: typeof payload, repair = false) => {
+          const choice = response?.choices?.[0];
+          const text = choice?.message?.content;
+          return typeof text === "string" && (!choice?.finish_reason || choice.finish_reason === "stop")
+            ? selectedDraft(text.trim(), passages, repair) : null;
+        };
+        let markdown = draft(payload);
         let usage = {
           prompt: payload?.usage?.prompt_tokens ?? 0,
           completion: payload?.usage?.completion_tokens ?? 0,
         };
-        // One bounded repair round: the validator names what it rejected (a
-        // citation-less figure, an unsupplied source, a prohibited conclusion),
-        // and the model is asked to rewrite without adding new facts. A second
-        // failure is still rejected — the gate never loosens.
-        if (!check.ok) {
+        // One budgeted retry with a single-choice schema. Never echo rejected
+        // model text or private request details in the repair prompt.
+        if (!markdown || !validateReportDraft(markdown, parsed).ok) {
+          markdown = null;
+          const retryBudget = checkGlobalBudget(Date.now());
+          if (!retryBudget.allowed)
+            return rateLimitResponse(retryBudget, "The daily model call budget for this deployment is exhausted. Try again tomorrow.");
           try {
             const repair = await fetch(`${config.baseUrl}/chat/completions`, {
               method: "POST",
@@ -115,31 +124,18 @@ export const Route = createFileRoute("/api/report")({
               },
               body: JSON.stringify({
                 model,
-                messages: [
-                  ...buildReportMessages(parsed),
-                  { role: "assistant", content: markdown },
-                  {
-                    role: "user",
-                    content:
-                      `The report was rejected by the output check: ${check.problem}\n` +
-                      "Rewrite the whole report so every figure is either removed or carries its [Doc: title, p.N] citation from the supplied evidence, every supplied fact stays exactly as given, and no new facts or conclusions are added. " +
-                      "Do not use bold run-in headings or standalone sentence fragments (such as '(Applies to Findings 5-10)' or 'Do not treat this as a separately verified 2023-only certificate.'). " +
-                      "Put every figure in a sentence that ends with its [Doc: title, p.N] citation, and keep any note about a limitation inside the '## Limitations' section without repeating a figure.",
-                  },
-                ],
+                messages: selectionMessages(passages, true),
                 temperature: 0,
                 ...(/^Qwen/i.test(model) ? { enable_thinking: false } : {}),
-                max_tokens: 6_000,
+                max_tokens: 160,
               }),
-              signal: AbortSignal.timeout(120_000),
+              signal: AbortSignal.any([request.signal, AbortSignal.timeout(120_000)]),
             });
             if (repair.ok) {
               const second = (await repair.json().catch(() => null)) as typeof payload;
-              const retried = (second?.choices?.[0]?.message?.content ?? "").trim();
-              const retriedCheck = validateReportOutput(retried, parsed.findings, parsed.analysis);
-              if (retriedCheck.ok) {
+              const retried = draft(second, true);
+              if (retried && validateReportDraft(retried, parsed).ok) {
                 markdown = retried;
-                check = retriedCheck;
                 usage = {
                   prompt: (second?.usage?.prompt_tokens ?? 0) + usage.prompt,
                   completion: (second?.usage?.completion_tokens ?? 0) + usage.completion,
@@ -150,10 +146,10 @@ export const Route = createFileRoute("/api/report")({
             // The first rejection below is still returned.
           }
         }
-        if (!check.ok) {
+        if (!markdown) {
           return json(
             {
-              error: `The generated report was rejected: ${check.problem}`,
+              error: reportText[parsed.locale ?? "en"].rejected,
               model: payload?.model ?? model,
             },
             502,
@@ -161,10 +157,10 @@ export const Route = createFileRoute("/api/report")({
         }
         return json({
           model: payload?.model ?? model,
-          markdown,
+          markdown: assembleReport(parsed, markdown),
           usage,
           ms: Date.now() - startedAt,
-          promptVersion: REPORT_PROMPT_VERSION,
+          promptVersion: REPORT_GENERATION_VERSION,
           schemaVersion: SCHEMA_VERSION,
         });
       },

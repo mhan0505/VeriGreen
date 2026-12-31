@@ -1,0 +1,48 @@
+{
+  "M24": {
+    "issuer": "MTR", "publisher": "MTR Corporation Limited",
+    "title": "Sustainable Finance Report 2024", "periodEnd": "2024-12-31", "publicationDate": null,
+    "sourceUrl": "https://www.mtr.com.hk/sustainability/assets/pdf/en/2024/MTR_Sustainable_Finance_Rpt_2024.pdf",
+    "sha256": "1d9d728ee57289f4c8a97a00a85f1193b3a33f2e54e7e15c794a4d8b325740e0",
+    "anchors": {
+      "2": "outstanding sustainable finance at the end of 2024",
+      "3": "Total outstanding sustainable finance (including SLL for general corporate working capital)",
+      "4": "Actual project cost financed by sustainable finance proceeds",
+      "6": "Current Allocation in Projects (HKD million)",
+      "10": "Total GHG Emission from railway operation"
+    }
+  },
+  "C24": {
+    "issuer": "CLP", "publisher": "CLP Holdings Limited",
+    "title": "2024 Climate Action Finance Report", "periodEnd": "2024-12-31", "publicationDate": null,
+    "sourceUrl": "https://www.clpgroup.com/content/dam/clp-group/channels/investor/document/2024_CA_Finance_Report_en.pdf.coredownload.pdf",
+    "sha256": "be4c8db7a1e29f66097c630f0c1527e2379597dc331be4278c11d4da44b7f21f",
+    "anchors": {
+      "5": "under CAFF as of 31 December 2024",
+      "6": "Facility Amount (HK$M) Reference Code Castle Peak Power Company Limited",
+      "7": "In HK$M Project Type ISIN/ Common/ Reference Code Allocated1 Unallocated Issued Amount/ Facility Amount",
+      "8": "In HK$M Project Type ISIN/ Common/ Reference Code Allocated1 Unallocated1 Issued Amount/ Facility Amount"
+    }
+  },
+  "A23": {
+    "issuer": "AAHK", "publisher": "Airport Authority Hong Kong",
+    "title": "Sustainable Finance Transactions Annual Report 2022/23", "periodEnd": "2023-03-31", "publicationDate": "2023-09-04",
+    "sourceUrl": "https://www.hongkongairport.com/iwov-resources/file/sustainability/environment/sustainable-finance/AAHK_Sustainable_Finance_Transactions_Annual_Report_202223_ENG.pdf",
+    "sha256": "687d9f25aed77d40ae03750751c91682513d361eada865a238ea56b4a5dbe53b",
+    "anchors": {"6": "2023 Green Bond AAHK issued"}
+  },
+  "A24": {
+    "issuer": "AAHK", "publisher": "Airport Authority Hong Kong",
+    "title": "Sustainable Finance Transactions Annual Report 2023/24", "periodEnd": "2024-03-31", "publicationDate": "2024-08-30",
+    "sourceUrl": "https://www.hongkongairport.com/iwov-resources/file/sustainability/environment/sustainable-finance/AAHK_Sustainable_Finance_Transactions_Annual_Report_202324_ENG.pdf",
+    "sha256": "bfa1679d1ddf85f8f0d357c1bbb2b5d6b0849a592ba0a9dab6cb56e59b011cec",
+    "anchors": {"6": "2023 Green Bond AAHK issued", "10": "Project name T2 Concourse", "11": "Project name AsiaWorld-Expo Phase 2", "16": "Project name Modernisation of Escalators and Walkways in Terminal 1", "17": "Project name Replacement of Sewage and Stormwater Pumping Systems", "19": "Project name Solar Panel Array on Expanded Terminal 2"}
+  },
+  "A25": {
+    "issuer": "AAHK", "publisher": "Airport Authority Hong Kong",
+    "title": "Sustainable Finance Transactions Annual Report 2024/25", "periodEnd": "2025-03-31", "publicationDate": "2025-08-29",
+    "sourceUrl": "https://www.hongkongairport.com/iwov-resources/file/sustainability/environment/sustainable-finance/AAHK_Sustainable_Finance_Transactions_Annual_Report_202425_ENG.pdf",
+    "sha256": "a0f39eb7cfcd1c2ae1496838b651194f3ffb99c92e9c609af508ac7cdcc247db",
+    "anchors": {"6": "2023 Green Bond AAHK issued", "8": "Amount allocated for expenditures from 2020/21-2024/25 (HK$ million)", "10": "Project name T2 Concourse", "11": "Project name AsiaWorld-Expo Phase 2", "13": "Project name Airportcity Link and Airport Tung Chung Link", "14": "Project name Airport-wide Electric Charging Infrastructure and Electric Fleet", "16": "Project name Modernisation of Escalators and Walkways in Terminal 1", "17": "Project name Replacement of Sewage and Stormwater Pumping Systems", "19": "Project name Solar Panel Array on Expanded Terminal 2", "21": "Project name Marine Ecology Enhancement Projects"}
+  }
+}

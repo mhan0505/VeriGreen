@@ -2,6 +2,15 @@
 import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
+import { IssuerQuestions } from "./issuer-questions";
+import { StartReview } from "./start-review";
+import { lazy, Suspense } from "react";
+import { localizedValue, localizedMetric, shortId } from "./local-values";
+import { repeatedSignal } from "@/lib/product/follow-up";
+import { ReaderPage } from "./reader";
+import { useReaderNavigation, useReviewSession } from "./reader-navigation";
+import { ReviewQueue } from "./reader-review";
+import { PageSuggestions } from "./page-rank";
 import { pdfReaderHref } from "@/lib/product/links";
 import { ocrConfidenceBand, ocrNeedsReview, ocrPdfPage, type OcrTable } from "@/lib/product/ocr";
 import { authEnabled } from "@/lib/auth/client";
@@ -80,7 +89,6 @@ import {
   latestReview,
   newId,
   normalizeQuote,
-  renderReport,
   validateWorkspace,
 } from "@/lib/product/workspace";
 import {
@@ -135,14 +143,16 @@ import {
   type ReconciliationIssue,
 } from "@/lib/product/reconcile";
 import {
-  REPORT_MAX_FINDINGS,
-  REPORT_PROMPT_VERSION,
+  REPORT_MAX_CLAIMS,
+  REPORT_MAX_GRAPH_FINDINGS,
+  REPORT_GENERATION_VERSION,
   reportInputHash,
-  validateReportOutput,
-  type ReportFindingInput,
 } from "@/lib/product/report";
+import { reportText } from "@/lib/product/report-locales";
+import { exportEvidenceReport, reportScope, scopedReportRequest } from "@/lib/product/report-scope";
+import { validateGeneratedReport } from "@/lib/product/report-audit";
 
-type View = "agent" | "documents" | "claims" | "reviews" | "findings" | "report";
+type View = "agent" | "documents" | "claims" | "reviews" | "findings" | "report" | "monitor";
 type DialogName = "bond" | "upload" | "claim" | "metadata" | "link" | "export" | "extract" | null;
 
 type PageStatus =
@@ -220,6 +230,9 @@ function download(name: string, content: string, type: string) {
 
 const LocaleContext = createContext<Locale>("en");
 const languageKey = "verigreen.language";
+const MonitoringHub = lazy(() => import("./monitoring-hub").then(({ MonitoringHub }) => ({ default: MonitoringHub })));
+const pageLabel = (locale: Locale, page: number) => locale === "zh" ? `第 ${page} 頁` : locale === "vi" ? `tr. ${page}` : `p.${page}`;
+const localDate = (locale: Locale, date: string) => locale === "vi" ? date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : date;
 const guideKey = "verigreen.guide-seen";
 async function restoredSnapshot(record: AnalysisRecord, workspace: Workspace) {
   const date = record.asOfDate === undefined
@@ -358,7 +371,11 @@ function EngineStatusPanel({
     },
   ];
   return (
-    <Panel className="mb-4" data-engine-status>
+    <details className="mb-2 rounded-lg border border-line bg-surface/40 px-4 text-sm" data-engine-status>
+      <summary className="cursor-pointer py-3 text-muted">
+        {t("Engine status")} · {t("Evidence integrity")}: <span className="text-fg">{integrity}</span>
+        {engine && <> · {engine.name} {engine.version}</>}
+      </summary>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-sm font-medium">{t("Engine status")}</h3>
         <Button onClick={onCheck}>
@@ -366,7 +383,7 @@ function EngineStatusPanel({
           {t("Check graph connection")}
         </Button>
       </div>
-      <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+      <dl className="my-3 grid gap-2 text-sm sm:grid-cols-2">
         {rows.map((row) => (
           <div
             key={row.label}
@@ -386,7 +403,7 @@ function EngineStatusPanel({
             ` · ${engine.graphNodes} ${t("nodes")} / ${engine.graphEdges ?? 0} ${t("edges")}`}
         </p>
       )}
-    </Panel>
+    </details>
   );
 }
 
@@ -406,11 +423,14 @@ function FindingDetails({
   result: AnalysisResult;
   source: string;
   locale: Locale;
-  onOpen: (documentId: string, page: number) => void;
+  onOpen: (documentId: string, page: number, quote?: string) => void;
 }) {
   const t = (text: string) => translate(locale, text);
   const rule = ruleOfFinding(finding.id);
+  const commitmentGap = rule === "G8" && claims.length === 2 &&
+    claims.some(c => c.basis === "COMMITMENT") && claims.some(c => c.basis === "REPORTED_ACTUAL");
   const ordered = [...claims].sort((left, right) => {
+    if (commitmentGap) return Number(right.basis === "COMMITMENT") - Number(left.basis === "COMMITMENT");
     const a = `${left.eventDate ?? ""}|${left.reportingPeriod ?? ""}|${left.id}`;
     const b = `${right.eventDate ?? ""}|${right.reportingPeriod ?? ""}|${right.id}`;
     return a < b ? -1 : a > b ? 1 : 0;
@@ -432,17 +452,18 @@ function FindingDetails({
   const delta = change?.delta ?? null;
   const formattedDelta = delta === null
     ? null
-    : `${delta.startsWith("-") ? "" : "+"}${formatDecimalLocalized(delta, locale)}`;
+    : localizedValue(locale, { valueRaw: `${delta.startsWith("-") ? "" : "+"}${delta}`, unit: last.unit });
   const formattedPercent = change?.percent
     ? `${change.percent.startsWith("-") ? "" : "+"}${formatDecimalLocalized(change.percent, locale)}`
     : null;
-  const formatValue = (claim: Claim) => `${claim.valueRaw}${claim.unit ? ` ${claim.unit}` : ""}`;
+  const formatValue = (claim: Claim) => localizedValue(locale, claim);
+  const period = (claim: Claim) => localDate(locale, claim.eventDate || claim.reportingPeriod || shortId(claim.id));
   const state = findingState(workspace, finding);
   const conclusion =
     state.review?.decision === "SUPPORTED"
-      ? `${t("Resolved")}: SUPPORTED`
+      ? `${t("Resolved")}: ${t("Supported")}`
       : state.review?.decision === "OUTDATED"
-        ? `${t("Resolved")}: OUTDATED`
+        ? `${t("Resolved")}: ${t("Outdated")}`
         : state.alertDecision === "YES"
       ? t("Contradiction — alert raised")
       : state.alertDecision === "NEEDS_REVIEW"
@@ -451,7 +472,7 @@ function FindingDetails({
   const decisions = workspace.reviews
     .filter((review) => review.findingId === finding.id || (!review.findingId && finding.claimIds.includes(review.claimId)))
     .sort((left, right) => (left.reviewedAt < right.reviewedAt ? -1 : left.reviewedAt > right.reviewedAt ? 1 : 0));
-  const latest = decisions[decisions.length - 1];
+  const latest = state.review;
   const lastClaim = last;
   const lastEvidence = lastClaim
     ? workspace.evidence.find((item) => lastClaim.evidenceIds.includes(item.id))
@@ -473,22 +494,22 @@ function FindingDetails({
           {ordered.length > 1 && sameMetric && first && last ? (
             <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-xs text-muted">{t("Before")}</dt>
+                <dt className="text-xs text-muted">{t(commitmentGap ? "Commitment" : "Before")}</dt>
                 <dd className="mt-0.5">
-                  {first.eventDate ?? first.reportingPeriod} · {formatValue(first)} · {first.id}
+                  {period(first)} · {formatValue(first)} · {shortId(first.id)}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-muted">{t("After")}</dt>
+                <dt className="text-xs text-muted">{t(commitmentGap ? "Reported" : "After")}</dt>
                 <dd className="mt-0.5">
-                  {last.eventDate ?? last.reportingPeriod} · {formatValue(last)} · {last.id}
+                  {period(last)} · {formatValue(last)} · {shortId(last.id)}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">{t("Change")}</dt>
                 <dd className="mt-0.5">
                   {formattedDelta !== null
-                    ? `${formattedDelta}${last.unit ? ` ${last.unit}` : ""}${formattedPercent !== null ? ` (${formattedPercent}%)` : ""}`
+                    ? `${formattedDelta}${formattedPercent !== null ? ` (${formattedPercent}%)` : ""}`
                     : "—"}
                 </dd>
               </div>
@@ -503,8 +524,8 @@ function FindingDetails({
               <ul className="mt-1 flex flex-col gap-1">
                 {ordered.map((claim) => (
                   <li key={claim.id} className="break-words">
-                    {claim.eventDate ?? claim.reportingPeriod ?? claim.id} · {formatValue(claim)} ·{" "}
-                    {claim.metricName || claim.id}
+                    {period(claim)} · {formatValue(claim)} ·{" "}
+                    {localizedMetric(locale, claim.metricName || shortId(claim.id))}
                   </li>
                 ))}
               </ul>
@@ -521,7 +542,7 @@ function FindingDetails({
                   {index > 0 && <span aria-hidden className="h-px w-6 bg-line" />}
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg px-2.5 py-1">
                     <span aria-hidden className="size-2 rounded-full bg-accent" />
-                    {claim.eventDate ?? claim.reportingPeriod ?? claim.id} · {claim.id}
+                    {period(claim)} · {shortId(claim.id)}
                   </span>
                 </li>
               ))}
@@ -529,15 +550,15 @@ function FindingDetails({
           )}
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             {lastClaim && lastEvidence && (
-              <Button onClick={() => onOpen(lastClaim.documentId, lastEvidence.page)}>
+              <Button onClick={() => onOpen(lastClaim.documentId, lastEvidence.page, lastEvidence.quote)}>
                 <BookOpen size={14} />
                 {t("Open cited page")}
               </Button>
             )}
             <p className="text-muted">
-              {t("Handled by")}:{" "}
+              {`${t("Status")}: `}
               {latest
-                ? `${t(pretty(latest.decision))} · ${latest.reviewedAt.slice(0, 10)} · ${latest.reason}`
+                ? `${t(pretty(latest.decision))} · ${localDate(locale, latest.reviewedAt.slice(0, 10))} · ${latest.reason}`
                 : t("Pending human review")}
             </p>
           </div>
@@ -545,6 +566,7 @@ function FindingDetails({
       )}
       <details className="mt-4 rounded-lg border border-line bg-bg p-4" data-audit>
         <summary className="cursor-pointer text-sm font-medium">{t("Audit trail")}</summary>
+        <p className="mt-2 break-all font-mono text-xs text-muted">{finding.id} · {t("Machine signal")}: {finding.status} / {finding.alertDecision}</p>
         <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
           <div className="flex gap-2">
             <dt className="text-muted">{t("Rule")}:</dt>
@@ -626,7 +648,7 @@ function FindingDetails({
                 {claimEvidence.map((item) => (
                   <div key={item.id} className="mt-2 flex flex-wrap gap-2 border-t border-line pt-2">
                     <span className="text-muted">
-                      {t("Evidence quote")} · {item.documentId} p.{item.page} · {t("Quote SHA-256")}:
+                      {t("Evidence quote")} · {item.documentId} {pageLabel(locale, item.page)} · {t("Quote SHA-256")}:
                     </span>
                     <QuoteHash quote={item.quote} />
                   </div>
@@ -673,6 +695,7 @@ export function ProductDesk() {
   const [notice, setNotice] = useState("");
   const [view, setView] = useState<View>("documents");
   const [bondId, setBondId] = useState("all");
+  const [showLibrary, setShowLibrary] = useState(false);
   const [query, setQuery] = useState("");
   const [docId, setDocId] = useState<string | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -703,7 +726,7 @@ export function ProductDesk() {
   const [planning, setPlanning] = useState(false);
   const [reportTitle, setReportTitle] = useState("Green bond disclosure review");
   const [reportAsOf, setReportAsOf] = useState("");
-  const [reportSelection, setReportSelection] = useState<string[]>([]);
+  const [reportSelection, setReportSelection] = useState<string[] | null>(null);
   const [reportOutput, setReportOutput] = useState<{
     markdown: string;
     model: string;
@@ -721,10 +744,29 @@ export function ProductDesk() {
   const graphConsentKey = tenant.storagePrefix + "verigreen.graph-consent.v1";
   const [consentDialog, setConsentDialog] = useState<"agent" | "analysis" | null>(null);
   const [storedAnalyses, setStoredAnalyses] = useState<AnalysisRecord[]>([]);
+  const [asOfDate, setAsOfDate] = useState("");
+  const snapshotIndex = storedAnalyses.findIndex(row => row.resultId === analysis?.recordId);
+  const previousRun = snapshotIndex < 0 ? undefined : storedAnalyses.slice(snapshotIndex + 1).find(
+    row => row.asOfDate === (asOfDate || null) && row.inputHash === analysis?.inputHash,
+  );
   const [returnView, setReturnView] = useState<View | null>(null);
-  const [asOfDate, setAsOfDate] = useState("2025-12-31");
-  const [agentGoal, setAgentGoal] = useState("Monitor this workspace for material allocation, impact and reporting changes.");
-  const [agentSteps, setAgentSteps] = useState<{ label: string; state: "done" | "active" | "waiting" | "error" }[]>([]);
+  const [citation, setCitation] = useState<{ documentId: string; page: number; quote?: string } | null>(null);
+  const readerNavigation = useReaderNavigation(view === "documents" && !!docId);
+  const reviewSession = useReviewSession(tenant.tenantKey);
+  const [agentUI, setAgentUI] = useState<typeof import("./agent-activity")>();
+  useEffect(() => {
+    if (view === "agent" && !agentUI) {
+      void import("./agent-activity").then(setAgentUI).catch(() => setError(t("Agent planning is unavailable.")));
+    }
+  }, [view, agentUI, locale]);
+  const agentText = agentUI?.agentCopy(locale);
+  const [customGoal, setAgentGoal] = useState<string | null>(null);
+  const agentGoal = customGoal ?? agentText?.goal ?? "";
+  const [agentSteps, setAgentSteps] = useState<import("./agent-activity").AgentProgress | []>([]);
+  const agentRun = Array.isArray(agentSteps) ? null : agentSteps;
+  const agentGraph = agentRun?.steps.find((step) => step.graph)?.graph;
+  const currentHandoff = !analysisStale && analysis && agentGraph && agentRun?.replayDate === (asOfDate || null)
+    && analysis.result.requestId === agentGraph.requestId && (analysis.recordId ?? null) === agentGraph.savedId ? analysis : null;
   const [agentLastRun, setAgentLastRun] = useState("");
   const [agentPlannerReady, setAgentPlannerReady] = useState<boolean | null>(null);
   const [schedule, setSchedule] = useState<ScheduleState>(() => ({
@@ -799,6 +841,7 @@ export function ProductDesk() {
     setAnalysis(null);
     setStoredAnalyses([]);
     setWorkspace(emptyWorkspace);
+    setAsOfDate("");
     setAgentSteps([]);
     setConsentDialog(null);
     if (tenant.anonymous) {
@@ -816,6 +859,8 @@ export function ProductDesk() {
         if (!active) return;
         if (saved) {
           setWorkspace(saved);
+          if (saved.documents.length === 5 && saved.documents.every(doc => doc.origin === "PINNED_PILOT") && saved.claims.length === 16)
+            setAsOfDate("2025-12-31");
           const records = await listAnalyses(5).catch(() => []);
           if (!active) return;
           setStoredAnalyses(records);
@@ -859,7 +904,7 @@ export function ProductDesk() {
   );
   const currentDoc = workspace.documents.find((doc) => doc.id === docId);
   const currentPage = currentDoc?.pages.find((page) => page.number === pageNumber);
-  const claims = workspace.claims.filter(    (claim) =>
+  const claims = workspace.claims.filter((claim) =>
       (!activeBond ||
         (claim.issuerId === activeBond.issuerId &&
           (!claim.bondId || claim.bondId === activeBond.id))) &&
@@ -1202,6 +1247,7 @@ export function ProductDesk() {
           throw new Error(t("Local storage is unavailable. Reload before loading the DEV package."));
         await replaceWorkspace(pack);
         setWorkspace(pack);
+        setAsOfDate("2025-12-31");
         setAnalysis(null);
         setBondId(pack.bonds[0]?.id ?? "all");
         recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
@@ -1229,6 +1275,7 @@ export function ProductDesk() {
         evidence: [...workspace.evidence, ...pack.evidence],
         reviews: [...workspace.reviews, ...pack.reviews],
       });
+      if (workspace.documents.length === 0) setAsOfDate("2025-12-31");
       setBondId(pack.bonds[0]?.id ?? "all");
       recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
       setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
@@ -1251,6 +1298,7 @@ export function ProductDesk() {
       setWorkspace(imported);
       setAnalysis(null);
       setBondId("all");
+      setAsOfDate("");
       setNotice(
         `${t("Imported")} ${imported.documents.length} ${t("documents")}, ${imported.claims.length} ${t("claims")}, ${imported.reviews.length} ${t("review decisions.")}${missingPdfs ? ` ${missingPdfs} ${t("documents have metadata only and need the original PDF to verify.")}` : ""}`,
       );
@@ -1258,10 +1306,8 @@ export function ProductDesk() {
   }
 
   function startOwnDocuments() {
-    // A real review does not need the bundled AAHK fixture. Create the bond
-    // identity first when the browser workspace is empty; after that the same
-    // action can open the PDF importer directly.
-    setDialog(workspace.bonds.length ? "upload" : "bond");
+    // The bond form chains into upload. Existing instruments use Import PDF.
+    setDialog("bond");
   }
 
   async function runAnalysis(keepAgentView = false, consentOverride = false) {
@@ -1386,144 +1432,85 @@ export function ProductDesk() {
   async function runAgentCycle(consentOverride = false, automatic = false) {
     if (cycleActive.current || busy || !storageReady) return;
     if (!workspace.documents.length) {
-      setAgentSteps([{ label: t("No source is loaded. Add your bond and import a PDF before starting a monitoring cycle."), state: "waiting" }]);
+      setAgentSteps([]);
       setError(t("The agent needs at least one source document. DEV sample is optional."));
       return;
     }
-    if (!workspace.claims.length) {
-      setAgentSteps([
-        { label: t("Source inventory found documents but no source-backed claims."), state: "done" },
-        { label: t("Capture a claim from a PDF page or use Extract with AI; no finding was created."), state: "waiting" },
-      ]);
-      setNotice(t("No claims are available yet. The agent will not infer findings from document text alone."));
-      return;
-    }
-    if (!graphConsent && !consentOverride) {
+    if (workspace.claims.length && !graphConsent && !consentOverride) {
       setConsentDialog("agent");
       return;
     }
     cycleActive.current = true;
     setRunningCycle(true);
     setError("");
+    setNotice("");
+    setAgentSteps([]);
     setView("agent");
-    let succeeded = false;
+    let outcome: Awaited<ReturnType<typeof executeCycle>> | undefined;
     try {
-      succeeded = Boolean(await executeCycle(consentOverride));
+      outcome = await executeCycle(consentOverride, automatic);
+    } catch {
+      recordAudit("agent.cycle", `mode=${automatic ? "auto" : "manual"} ok=false stop=tool cadenceComplete=false`);
+      setError(agentText?.stops.tool ?? t("Agent planning is unavailable."));
     } finally {
       cycleActive.current = false;
       setRunningCycle(false);
-      if (succeeded) {
+      if (outcome?.cadenceComplete) {
         const next = markCycleCompleted(schedule);
         setAgentLastRun(next.lastRunAt!);
         setSchedule(next);
         saveSchedule(next, tenant.storagePrefix);
       } else if (automatic || schedule.autoRun) {
-        // Leave the cycle due, but never repeat a failed paid request every minute.
+        // Keep the previous timestamp. A non-graph objective would remain due
+        // and repeatedly consume paid calls if the timer re-armed here.
         const paused = setAutoRun(schedule, false);
         setSchedule(paused);
         saveSchedule(paused, tenant.storagePrefix);
-        setNotice(t("Auto-run paused after a failed cycle. Check the error and retry manually."));
+        setNotice(outcome?.pauseMessage ?? t("Auto-run paused after a failed cycle. Check the error and retry manually."));
       }
     }
   }
 
-  async function executeCycle(consentOverride: boolean) {
-    setAgentSteps([{ label: t("Agent is planning this cycle with the configured model."), state: "active" }]);
-    let planResponse: Response;
-    try {
-      planResponse = await fetch("/api/agent-plan", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          objective: agentGoal,
-          inventory: { documents: workspace.documents.length, claims: workspace.claims.length, evidence: workspace.evidence.length },
-          replayDate: asOfDate || null,
-        }),
-        signal: AbortSignal.timeout(35_000),
-      });
-    } catch (reason) {
-      const timedOut = reason instanceof Error && (reason.name === "TimeoutError" || reason.name === "AbortError");
-      setAgentSteps([{ label: t("Agent planning is unavailable. No review cycle was started."), state: "error" }]);
-      setError(
-        timedOut
-          ? t("Agent planning timed out. No review cycle was started.")
-          : t("Agent planning is unavailable."),
-      );
-      return;
-    }
-    const planPayload = await planResponse.json().catch(() => ({})) as {
-      error?: string;
-      summary?: string;
-      steps?: { tool: string; reason: string }[];
-      model?: string;
-    };
-    if (!planResponse.ok || !planPayload.steps?.length) {
-      setAgentSteps([{ label: t("Agent planning is unavailable. No review cycle was started."), state: "error" }]);
-      setError(planPayload.error ?? t("Agent planning is unavailable."));
-      return;
-    }
-
-    const completed: { label: string; state: "done" | "active" | "waiting" | "error" }[] = [
-      { label: `${t("Agent plan")} · ${planPayload.summary ?? ""}`, state: "done" },
-    ];
-    let analysisSummary: Awaited<ReturnType<typeof runAnalysis>> = null;
-    const recordedSteps: AgentCycleRecord["steps"] = [];
-    for (const step of planPayload.steps) {
-      if (step.tool === "source_inventory") {
-        completed.push({ label: `${t("Source inventory checked:")} ${workspace.documents.length} ${t("documents")}, ${workspace.claims.length} ${t("claims")}, ${workspace.evidence.length} ${t("evidence records")}. ${step.reason}`, state: "done" });
-        recordedSteps.push({ tool: step.tool, reason: step.reason, state: "done" });
-      } else if (step.tool === "evidence_check") {
-        const issueCount = [...reconciliation.values()].reduce((sum, issues) => sum + issues.filter((issue) => issue.severity === "REVIEW").length, 0);
-        completed.push({ label: `${t("Evidence checks complete:")} ${workspace.evidence.length} ${t("evidence records")}; ${issueCount} ${t("items need source review")}. ${step.reason}`, state: "done" });
-        recordedSteps.push({ tool: step.tool, reason: step.reason, state: "done" });
-      } else if (step.tool === "temporal_compare") {
-        completed.push({ label: t("Temporal graph comparison is running for the selected replay date."), state: "active" });
-        setAgentSteps([...completed]);
-        const result = await runAnalysis(true, consentOverride);
-        if (result === null) {
-          completed[completed.length - 1] = { label: t("Graph analysis is unavailable. Keep the source checks; no finding was created."), state: "error" };
-          recordedSteps.push({ tool: step.tool, reason: step.reason, state: "error" });
-          setAgentSteps([...completed]);
-          break;
-        }
-        analysisSummary = result;
-        completed[completed.length - 1] = { label: `${t("Graph analysis produced")} ${result.findings} ${t("findings")}. ${step.reason}`, state: "done" };
-        recordedSteps.push({ tool: step.tool, reason: step.reason, state: "done" });
-      } else if (step.tool === "human_handoff") {
-        const needsReview = analysisSummary?.needsReview ?? 0;
-        completed.push({ label: `${t("Human handoff prepared:")} ${needsReview} ${t("findings need human review")}. ${step.reason}`, state: needsReview ? "waiting" : "done" });
-        recordedSteps.push({ tool: step.tool, reason: step.reason, state: needsReview ? "waiting" : "done" });
-      }
-      setAgentSteps([...completed]);
-    }
-    if (!planPayload.steps.some((step) => step.tool === "human_handoff")) {
-      completed.push({ label: t("No review decision was made automatically. Open the review queue to resolve any flagged item."), state: "waiting" });
-      recordedSteps.push({ tool: "human_handoff", reason: "Not emitted by planner; review remains manual.", state: "waiting" });
-    }
-    setAgentSteps(completed);
-    setView("agent");
-    // Keep the cycle in the local workspace. The model only planned; the
-    // deterministic graph produced the findings and no review was decided here.
+  async function executeCycle(consentOverride: boolean, automatic: boolean) {
+    // Scheduled runs can start on another tab before the Agent UI has loaded.
+    const agent = agentUI ?? await import("./agent-activity");
+    const text = agent.agentCopy(locale);
+    const cycle = await agent.runFeedbackCycle({
+      workspace, objective: customGoal ?? text.goal, replayDate: asOfDate || null,
+      compare: () => runAnalysis(true, consentOverride),
+      readAnalyses: () => listAnalyses(5),
+      progress: setAgentSteps,
+    });
+    if (!cycle.ok) setError(text.stops[cycle.stop]);
+    else if (!cycle.cadenceComplete) setNotice(text.skippedGraph);
+    const cycleId = newId("cycle");
+    recordAudit("agent.cycle", agent.cycleAudit(cycleId, cycle, automatic));
+    const analysisSummary = cycle.graph;
+    const recordedSteps: AgentCycleRecord["steps"] = cycle.steps.map((step) => ({
+      tool: step.tool, state: step.state,
+      reason: [step.model ?? (step.stop ? text.guard : text.local), text.result(step), ...(step.details ?? []),
+        ...(step.pages ?? []).map((page) => `${page.documentId}:${page.page}`)].join(" · "),
+    }));
     try {
       await appendAgentCycle({
-        cycleId: newId("cycle"),
+        cycleId,
         at: new Date().toISOString(),
-        goal: agentGoal,
-        replayDate: asOfDate || null,
-        plannerModel: planPayload.model ?? null,
-        summary: planPayload.summary ?? "",
+        goal: cycle.objective,
+        replayDate: cycle.replayDate,
+        plannerModel: cycle.steps.find((step) => step.model)?.model ?? null,
+        summary: `${text.stops[cycle.stop]} ${text.calls}: ${cycle.calls}`,
         steps: recordedSteps,
         analysisResultId: analysisSummary?.savedId ?? null,
         analysisRequestId: analysisSummary?.requestId ?? null,
         source: analysisSummary?.source ?? null,
         engineVersion: analysisSummary?.engineVersion ?? null,
         findingCount: analysisSummary?.findings ?? 0,
-        needsHumanReview: (analysisSummary?.needsReview ?? 0) > 0,
+        needsHumanReview: cycle.needsReview,
       });
     } catch {
-      // A storage quota error must not turn a completed planner cycle into a crash.
+      setNotice(text.unsaved);
     }
-    return analysisSummary !== null && !recordedSteps.some((step) => step.state === "error");
+    return { cadenceComplete: cycle.cadenceComplete, pauseMessage: cycle.ok ? text.paused : undefined };
   }
 
   useEffect(() => {
@@ -2061,87 +2048,30 @@ export function ProductDesk() {
     }
   }
 
-  // A multi-claim comparison needs all its cited claims in the report scope.
-  const reportFindings = analysisStale ? [] : analysis?.result.findings.filter((finding) =>
-    finding.claimIds.length > 0 && finding.claimIds.every((id) =>
-      reportSelection.includes(id) && claims.some((claim) => claim.id === id)),
-  ) ?? [];
+  const reportLabels = reportText[locale];
+  const snapshot = analysis && storedAnalyses.find((row) => row.resultId === analysis.recordId);
+  const analysisCutoff = snapshot?.asOfDate !== undefined
+    ? snapshot.asOfDate : asOfDate || null;
+  const scope = reportScope(
+    workspace, claims, view === "report" ? reportAsOf || null : analysis ? analysisCutoff : null,
+    view === "report" ? reportSelection : null,
+    analysis && {
+      ...analysis,
+      cutoff: analysisCutoff,
+      stale: analysisStale || Boolean(snapshot && !snapshot.reviewHash && workspace.reviews.length),
+    },
+  );
+  const { eligible: reportClaims, selected, findings: reportFindings } = scope;
+  const reportProblem = !selected.length ? reportLabels.select
+    : selected.length > REPORT_MAX_CLAIMS ? reportLabels.max(REPORT_MAX_CLAIMS)
+    : reportFindings.length > REPORT_MAX_GRAPH_FINDINGS ? reportLabels.limit(REPORT_MAX_GRAPH_FINDINGS)
+    : "";
 
   async function generateReport() {
     if (!storageReady)
       throw new Error(t("Local storage is unavailable. Reload before generating a report."));
-    const selected = claims.filter((claim) => reportSelection.includes(claim.id));
-    if (!selected.length) throw new Error(t("Select at least one finding to generate a report."));
-    if (selected.length > REPORT_MAX_FINDINGS)
-      throw new Error(
-        `${t("Select at most")} ${REPORT_MAX_FINDINGS} ${t("findings for one report.")}`,
-      );
-    const findings: ReportFindingInput[] = selected.map((claim) => {
-      const doc = workspace.documents.find((row) => row.id === claim.documentId)!;
-      const review = latestReview(workspace, claim);
-      return {
-        claimId: claim.id,
-        text: claim.text,
-        eventType: claim.eventType,
-        scope: claim.scope,
-        scopeDescription: claim.scopeDescription,
-        basis: claim.basis,
-        reportingPeriod: claim.reportingPeriod,
-        metricName: claim.metricName,
-        valueRaw: claim.valueRaw,
-        unit: claim.unit,
-        uncertainty: claim.extractionUncertainty ?? null,
-        reviewDecision: review?.decision ?? null,
-        reviewReason: review?.reason ?? null,
-        reconciliation: (reconciliation.get(claim.id) ?? []).map((issue) => ({
-          code: issue.code,
-          severity: issue.severity,
-          message: issue.message,
-        })),
-        evidence: claim.evidenceIds.map((ref) => {
-          const evidence = workspace.evidence.find((row) => row.id === ref)!;
-          return {
-            documentTitle: doc.title,
-            documentType: doc.type,
-            publisher: doc.publisher,
-            publicationDate: doc.publicationDate,
-            page: evidence.page,
-            quote: evidence.quote,
-          };
-        }),
-      };
-    });
-    const request = {
-      title: reportTitle.trim() || "Green bond disclosure review",
-      asOfDate: reportAsOf || null,
-      findings,
-      ...(analysis && !analysisStale && reportFindings.length > 0
-        ? {
-            analysis: {
-              requestId: analysis.result.requestId,
-              source: analysis.source,
-              ...(analysis.result.engine ? { engine: analysis.result.engine } : {}),
-              findings: reportFindings.map((finding, index) => {
-                const state = findingState(workspace, finding);
-                return {
-                  findingId: finding.id,
-                  rule: /^F-([RG]+\d+)-/.exec(finding.id)?.[1] ?? `F${index + 1}`,
-                  claimIds: finding.claimIds,
-                  evidenceIds: finding.evidenceIds,
-                  status: finding.status,
-                  alertDecision: finding.alertDecision,
-                  reason: finding.reason,
-                  nextAction: finding.nextAction,
-                  effectiveStatus: state.status,
-                  effectiveAlertDecision: state.alertDecision,
-                  reviewDecision: state.review?.decision ?? null,
-                  reviewReason: state.review?.reason ?? null,
-                };
-              }),
-            },
-          }
-        : {}),
-    };
+    if (reportProblem) throw new Error(reportProblem);
+    const request = scopedReportRequest(workspace, reconciliation, scope, reportTitle, locale);
     const response = await fetch("/api/report", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -2152,20 +2082,20 @@ export function ProductDesk() {
       error?: string;
       model?: string;
       markdown?: string;
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
+      usage?: { prompt?: number; completion?: number; prompt_tokens?: number; completion_tokens?: number };
       promptVersion?: string;
       schemaVersion?: string;
     };
     if (!response.ok) throw new Error(result.error || t("The report could not be generated."));
     const markdown = String(result.markdown ?? "");
-    const check = validateReportOutput(markdown, findings, request.analysis);
-    if (!check.ok) throw new Error(`${t("The generated report was rejected:")} ${check.problem}`);
+    const check = validateGeneratedReport(markdown, request);
+    if (!check.ok) throw new Error(reportLabels.rejected);
     const model = result.model ?? "unknown";
-    const promptVersion = result.promptVersion ?? REPORT_PROMPT_VERSION;
+    const promptVersion = result.promptVersion ?? REPORT_GENERATION_VERSION;
     const schemaVersion = result.schemaVersion ?? SCHEMA_VERSION;
     const tokens: TokenUsage = {
-      prompt: result.usage?.prompt_tokens ?? 0,
-      completion: result.usage?.completion_tokens ?? 0,
+      prompt: result.usage?.prompt ?? result.usage?.prompt_tokens ?? 0,
+      completion: result.usage?.completion ?? result.usage?.completion_tokens ?? 0,
     };
     const inputHash = await sha256Hex(reportInputHash({ request, model, promptVersion }));
     const record: ReportRecord = {
@@ -2185,7 +2115,7 @@ export function ProductDesk() {
       engineVersion: request.analysis?.engine?.version ?? null,
     };
     await appendReport(record);
-    recordAudit("report.generate", `findings=${selected.length} model=${model}`);
+    recordAudit("report.generate", `claims=${selected.length} findings=${reportFindings.length} asOf=${scope.cutoff ?? "all"} analysis=${scope.state} model=${model}`);
     setReportOutput({
       markdown,
       model,
@@ -2197,26 +2127,28 @@ export function ProductDesk() {
       estimatedCostUsd: record.estimatedCostUsd,
     });
     setReportHistory(await listReports(15).catch(() => []));
-    setNotice(
-      `${t("Report generated from")} ${selected.length} ${t(selected.length === 1 ? "finding. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions." : "findings. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.")}`,
-    );
+    setNotice(reportLabels.generated(selected.length, reportFindings.length));
   }
 
   function switchView(value: View) {
     setView(value);
     if (value !== "documents") setReturnView(null);
     if (value === "report") {
-      setReportSelection(claims.map((claim) => claim.id));
+      setReportAsOf(analysisCutoff ?? "");
+      setReportSelection(null);
+      setReportOutput(null);
       listReports(15)
         .then(setReportHistory)
         .catch(() => setReportHistory([]));
     }
   }
 
-  function openDocument(documentId: string, page = 1) {
-    // Remember which tab the reader came from so "Back" returns to Findings
-    // (with its filters/state intact) instead of always landing on Documents.
-    if (view !== "documents") setReturnView(view);
+  function openDocument(documentId: string, page = 1, quote?: string) {
+    readerNavigation.remember();
+    if (view !== "documents" || !docId) {
+      setReturnView(view === "documents" ? null : view);
+      setCitation({ documentId, page, quote });
+    }
     setDocId(documentId);
     setPageNumber(page);
     setSelection("");
@@ -2225,8 +2157,10 @@ export function ProductDesk() {
   }
 
   function returnToPreviousView() {
+    readerNavigation.restore();
+    setCitation(null);
     setView(returnView ?? "documents");
-    if (returnView !== "documents") setDocId(null);
+    setDocId(null);
     setReturnView(null);
   }
 
@@ -2412,14 +2346,14 @@ export function ProductDesk() {
         </div>
       )}
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-5 py-5 lg:px-8">
+        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-6">
           <div className="flex items-center gap-3">
             <div className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface">
               <Leaf size={22} className="text-accent" />
             </div>
             <div>
               <h1 className="font-display text-3xl leading-none">VeriGreen</h1>
-              <p className="mt-1 text-xs text-muted">{t("Green bond disclosure workspace")}</p>
+              <p className="mt-1 text-xs text-muted">{locale === "vi" ? "Giám sát tài chính xanh và ESG" : locale === "zh" ? "綠色金融及 ESG 監察" : "Green finance & ESG monitoring"}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -2458,7 +2392,10 @@ export function ProductDesk() {
           onStepChange={changeGuideStep}
         />
       )}
+      <div className="product-layout mx-auto max-w-screen-2xl">
+        <aside className="product-sidebar flex min-w-0 flex-col border-b border-line lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:border-b-0 lg:border-r">
       {guide !== "steps" && (
+        <div className="order-last border-t border-line px-4 py-2 lg:py-3">
         <PassageHelper
           locale={locale}
           onDocumentAction={
@@ -2468,15 +2405,21 @@ export function ProductDesk() {
                 ? () => {
                     const first = documents[0];
                     const evidence = workspace.evidence.find((item) => item.documentId === first.id);
-                    openDocument(first.id, evidence?.page ?? 1);
+                    openDocument(first.id, evidence?.page ?? 1, evidence?.quote);
                   }
                 : undefined
           }
         />
+        </div>
       )}
-
-      <div className="product-layout mx-auto max-w-screen-2xl">
-        <aside className="product-sidebar border-b border-line p-5 lg:border-b-0 lg:border-r lg:p-6">
+        <div className="flex flex-wrap gap-2 px-4 pt-3 lg:hidden">
+          <Button aria-expanded={showLibrary || guide === "steps"} aria-controls="portfolio-nav" onClick={() => setShowLibrary(!showLibrary)}><FolderOpen size={16}/>{t("Watchlist")} · {workspace.bonds.length}</Button>
+          <Button onClick={() => { setDocId(null); switchView("monitor"); setShowLibrary(false); }}>SLL & ESG</Button>
+        </div>
+        <div id="portfolio-nav" className={`${showLibrary || guide === "steps" ? "block" : "hidden"} min-h-0 flex-1 p-4 lg:block lg:overflow-y-auto lg:p-5`}>
+          <Button className="mb-4 hidden w-full justify-start lg:inline-flex" data-monitor-open onClick={() => { setDocId(null); switchView("monitor"); }}>
+            <Leaf size={16} className="text-accent" />{locale === "vi" ? "Cam kết SLL và ESG" : locale === "zh" ? "SLL 與 ESG 承諾" : "SLL & ESG commitments"}
+          </Button>
           <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{t("Watchlist")}</p>
           <Button
             variant="ghost"
@@ -2484,6 +2427,8 @@ export function ProductDesk() {
             onClick={() => {
               setBondId("all");
               setDocId(null);
+              if (view === "monitor") switchView("documents");
+              setShowLibrary(false);
             }}
           >
             <span className="flex items-center gap-2">
@@ -2500,6 +2445,8 @@ export function ProductDesk() {
                 onClick={() => {
                   setBondId(bond.id);
                   setDocId(null);
+                  if (view === "monitor") switchView("documents");
+                  setShowLibrary(false);
                 }}
                 className={`h-auto w-full justify-start whitespace-normal text-left ${bondId === bond.id ? "bg-surface-2 text-fg" : ""}`}
               >
@@ -2512,7 +2459,7 @@ export function ProductDesk() {
               </Button>
             ))}
           </div>
-          <div className="mt-6 border-t border-line pt-5">
+          <div className="mt-4 border-t border-line pt-3">
             <p className="hidden text-xs font-medium text-fg lg:block">{t("Your browser workspace")}</p>
             <p className="mt-2 hidden text-xs leading-relaxed text-muted lg:block">
               {t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}
@@ -2604,38 +2551,36 @@ export function ProductDesk() {
               </details>
             )}
           </div>
+        </div>
         </aside>
 
-        <main className="min-w-0 p-5 lg:p-8">
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-accent">
-                {view === "agent" ? t("Agent-led monitoring") : t("Disclosure monitoring")}
-              </p>
-              <h2 className="mt-2 font-display text-4xl">
-                {view === "agent" ? t("Monitoring agent") : activeBond ? t("Bond workspace") : t("Evidence starts here.")}
+        <main className="min-w-0 p-4 lg:px-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="break-words font-display text-3xl leading-tight">
+                {view === "monitor" ? (locale === "vi" ? "Theo dõi cam kết" : locale === "zh" ? "承諾監察" : "Commitment monitoring") : view === "agent" ? t("Monitoring agent") : activeBond ? activeBond.name : workspace.documents.length ? t("Disclosure monitoring") : t("Evidence starts here.")}
               </h2>
-              <p className="mt-2 max-w-2xl text-sm text-muted">
-                {activeBond
-                  ? activeBond.name
-                  : view === "agent" ? t("Set a monitoring objective, then let the agent coordinate the available review tools.") : t("Collect source documents, capture what they say, and keep each review tied to its evidence.")}
-              </p>
             </div>
-            <Badge>{t(view === "agent" ? "Agent workspace" : "Document review")}</Badge>
+            {workspace.documents.length > 0 && !currentDoc && view !== "monitor" && (
+              <label className="relative w-full sm:w-72">
+                <Search size={15} className="absolute left-3 top-4 text-muted" />
+                <Input aria-label={t("Search workspace")} className="pl-9" placeholder={t("Search documents or claims")} value={query} onChange={(event) => setQuery(event.target.value)} />
+              </label>
+            )}
           </div>
-          {activeBond && (
-            <Panel className="mb-5">
-              <div className="flex flex-wrap items-center gap-3">
+          {activeBond && view !== "monitor" && (
+            <details className="mb-2 text-sm">
+              <summary className="cursor-pointer py-1.5 text-muted">
               <Badge accent>{t(pretty(activeBond.identityStatus))}</Badge>
-                <span className="break-words text-sm">
+                <span className="ml-2 break-words text-xs">
                   {activeBond.isin || t("ISIN not recorded")}
                 </span>
-              </div>
+              </summary>
               <p className="mt-3 break-words text-xs text-muted">{activeBond.identityNote}</p>
               <p className="mt-2 text-xs text-muted">
                 {t("Documents below belong to this issuer. Applicability to this bond needs its own source evidence.")}
               </p>
-            </Panel>
+            </details>
           )}
 
           <div aria-live="polite">
@@ -2648,7 +2593,7 @@ export function ProductDesk() {
             {notice && (
               <p
                 role="status"
-                className="mb-4 rounded-md border border-line bg-surface-2 p-3 text-sm"
+                className="mb-2 border-l-2 border-accent bg-surface px-3 py-2 text-sm"
               >
                 {t(notice)}
               </p>
@@ -2661,40 +2606,16 @@ export function ProductDesk() {
           )}
           {!ready ? (
             <Panel>{t("Restoring your workspace…")}</Panel>
-           ) : !workspace.documents.length && !currentDoc && view !== "agent" ? (
-             <Panel className="py-10">
-               <BookOpen size={28} className="mb-5 text-accent" />
-               <h3 className="text-xl">{t("Start with your own source.")}</h3>
-               <p className="mt-3 max-w-xl text-sm text-muted">
-                 {t("A DEV sample is optional. Add the issuer and bond you actually monitor, then import a source PDF. Claims and review decisions start empty until you capture evidence.")}
-               </p>
-               <div className="mt-6 flex flex-wrap gap-3">
-                 <Button variant="primary" disabled={disabled} onClick={startOwnDocuments}>
-                   <Plus size={16} />
-                   {t("Add my bond and source")}
-                 </Button>
-                 <Button disabled={disabled} data-tour="load-dev" onClick={importDevPack}>
-                   {t("Load DEV sample (AAHK 2023)")}
-                 </Button>
-                 <Button disabled={disabled} onClick={importPilot}>{t("Load AAHK pilot")}</Button>
-               </div>
-               <p className="mt-5 text-xs text-muted">
-                 {t("Your own source path: add bond → import PDF → capture or extract claims → run monitoring cycle")}
-               </p>
-            </Panel>
+           ) : !workspace.documents.length && !currentDoc && view !== "agent" && view !== "monitor" ? (
+            <StartReview locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot} monitor={() => switchView("monitor")} />
           ) : view === "documents" && currentDoc && currentPage ? (
             <>
-              <Button
-                variant="ghost"
-                className="mb-4 pl-0"
-                onClick={() => {
-                  if (returnView) returnToPreviousView();
-                  else setDocId(null);
-                }}
-              >
-                <ArrowLeft size={16} />
-                {returnView ? t("Back to previous view") : t("Back to library")}
-              </Button>
+              <div className="sticky top-0 z-20 mb-4 bg-bg py-1.5">
+                <Button variant="ghost" className="pl-0" onClick={returnToPreviousView}>
+                  <ArrowLeft size={16} />
+                  {returnView ? t("Back to previous view") : t("Back to library")}
+                </Button>
+              </div>
               <Panel>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -2794,7 +2715,7 @@ export function ProductDesk() {
               </Panel>
               <Panel className="mt-4">
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       aria-label={t("Previous page")}
                       disabled={pageNumber <= 1}
@@ -2805,11 +2726,11 @@ export function ProductDesk() {
                     >
                       <ArrowLeft size={15} />
                     </Button>
-                    <label className="flex items-center gap-2 text-sm">
+                    <label className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap">
                       {t("Page")}{" "}
                       <select
                         aria-label={t("PDF page")}
-                        className={`${inputClass} w-20`}
+                        className={`${inputClass} w-20!`}
                         value={pageNumber}
                         onChange={(event) => {
                           setPageNumber(Number(event.target.value));
@@ -2883,27 +2804,14 @@ export function ProductDesk() {
                 <p className="mb-4 text-xs text-muted">
                   {t("Select a passage before capturing a claim. Page text preserves source wording; use the PDF to check table layout and footnotes. Extract with AI opens a batch plan: choose pages, see the page budget and estimated cost before any call, and retry only failed pages. Every extracted claim is re-checked against the text and still needs review.")}
                 </p>
-                <div
-                  className="document-page whitespace-pre-wrap break-words text-sm leading-relaxed"
-                  data-explainable
-                  data-explain-kind="passage"
-                  data-explain-title={currentDoc.title}
-                  data-explain-page={pageNumber}
-                  onMouseUp={() => {
-                    const selected = window.getSelection();
-                    if (
-                      selected &&
-                      selected.anchorNode &&
-                      selected.focusNode &&
-                      document.querySelector(".document-page")?.contains(selected.anchorNode) &&
-                      document.querySelector(".document-page")?.contains(selected.focusNode)
-                    )
-                      setSelection(selected.toString());
-                  }}
-                >
-                  {currentPage.text ||
-                    t("No selectable text on this page. OCR is needed before capturing evidence.")}
-                </div>
+                <ReaderPage
+                  doc={currentDoc}
+                  page={currentPage}
+                  locale={locale}
+                  pdfUrl={pdfUrl}
+                  quote={citation?.documentId === currentDoc.id && citation.page === pageNumber ? citation.quote : undefined}
+                  onSelection={setSelection}
+                />
                 {currentPage.ocr && (
                   <p className="mt-3 text-xs text-muted" data-ocr-source={currentPage.ocr.needsReview ? "review" : "ok"}>
                     {t("OCR text")} · {currentPage.ocr.engine} · {t("confidence")} {currentPage.ocr.confidence}% ·{" "}
@@ -2990,7 +2898,7 @@ export function ProductDesk() {
             </>
           ) : (
             <Tabs.Root value={view} onValueChange={(value) => switchView(value as View)}>
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b border-line pb-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
                 <Tabs.List aria-label={t("Workspace sections")} className="flex flex-wrap gap-1">
                   {(
                     [
@@ -3000,51 +2908,48 @@ export function ProductDesk() {
                       ["reviews", t("Review queue"), pending.length],
                       ["findings", t("Findings"), analysis?.result.findings.length ?? 0],
                       ["report", t("Report"), reportHistory.length],
+                      ["monitor", "SLL & ESG", null],
                     ] as const
                   ).map(([key, label, count]) => (
                      <Tabs.Trigger
                        key={key}
                        value={key}
                         data-tour={key === "agent" ? "agent-tab" : key === "findings" ? "findings-tab" : key === "claims" ? "evidence-tab" : undefined}
-                       className="tab-trigger flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-muted"
+                       className="tab-trigger flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted"
                     >
                       {label}
-                      <span className="text-xs">{count}</span>
+                      {count !== null && <span className="text-xs tabular-nums">{count}</span>}
                     </Tabs.Trigger>
                   ))}
                 </Tabs.List>
-                <label className="relative">
-                  <Search size={15} className="absolute left-3 top-4 text-muted" />
-                  <Input
-                    aria-label={t("Search workspace")}
-                    className="pl-9"
-                    placeholder={t("Search documents or claims")}
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                </label>
               </div>
+              <Tabs.Content value="monitor">
+                <Suspense fallback={<Panel role="status">{t("Restoring your workspace…")}</Panel>}>
+                  {/* Live monitoring has its own Hong Kong cutoff; a historical bond replay must not hide new releases. */}
+                  <MonitoringHub locale={locale} workspace={workspace} storagePrefix={tenant.storagePrefix} asOfDate="" />
+                </Suspense>
+              </Tabs.Content>
               <Tabs.Content value="agent">
                 <Panel className="mb-4 border-accent/50">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="max-w-3xl">
                       <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-accent"><Sparkles size={15} />{t("Monitoring agent")}</p>
                       <h3 className="mt-2 font-display text-3xl">{t("What changed, and what needs attention?")}</h3>
-                      <p className="mt-2 text-sm text-muted">{t("The agent checks the saved source workspace, verifies evidence references, compares reporting periods with the graph tool, and routes uncertain items to a person.")}</p>
+                      <p className="mt-2 text-sm text-muted">{agentText?.intro}</p>
                     </div>
                     <Badge accent>{workspace.documents.length ? t("Ready for a review cycle") : t("Waiting for sources")}</Badge>
                   </div>
                   <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-                    <Field label={t("Monitoring objective")} hint={t("This objective is sent with workspace counts to the configured planning model. Source discovery is not connected in this prototype.")}>
-                      <Textarea data-tour="agent-objective" disabled={runningCycle} value={agentGoal} maxLength={500} onChange={(event) => setAgentGoal(event.target.value)} />
+                    <Field label={t("Monitoring objective")} hint={agentText?.privacy}>
+                      <Textarea data-tour="agent-objective" disabled={runningCycle || !agentUI} value={agentGoal} minLength={8} maxLength={500} aria-invalid={!!agentUI && agentGoal.trim().length < 8} onChange={(event) => setAgentGoal(event.target.value)} />
                     </Field>
                     <div className="flex flex-wrap gap-2">
                        {workspace.documents.length === 0 && <Button variant="primary" data-tour="source-start" disabled={disabled} onClick={startOwnDocuments}><FilePlus2 size={15} />{t("Add my bond and source")}</Button>}
                        {workspace.documents.length === 0 && <Button disabled={disabled} onClick={importDevPack}><Plus size={15} />{t("Load DEV sample (AAHK 2023)")}</Button>}
-                      <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || agentSteps.some((step) => step.state === "active") || !workspace.documents.length || !agentGoal.trim()} onClick={() => void runAgentCycle()}><Sparkles size={15} />{t("Run monitoring cycle")}</Button>
+                      <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || !agentUI || !workspace.documents.length || agentGoal.trim().length < 8} onClick={() => void runAgentCycle()}>{runningCycle ? <LoaderCircle size={15} className="motion-safe:animate-spin" /> : <Sparkles size={15} />}{t("Run monitoring cycle")}</Button>
                     </div>
                   </div>
-                  <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? t("Agent planner is connected. Each cycle makes one bounded model request.") : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")}</p>
+                  <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? agentText?.limits : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")} · {asOfDate || t("Document review")}</p>
                   <div className="mt-5 border-t border-line pt-4" data-monitor-schedule>
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <label className="flex flex-col gap-1 text-xs font-medium text-muted">
@@ -3120,9 +3025,11 @@ export function ProductDesk() {
                   <Panel>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h3 className="text-lg font-medium">{t("Agent activity")}</h3>
-                      {agentLastRun && <span className="text-xs text-muted">{t("Last run")} · {new Date(agentLastRun).toLocaleString()}</span>}
+                      {agentLastRun && <span className="text-xs text-muted">{agentText?.lastGraph} · {new Date(agentLastRun).toLocaleString()}</span>}
                     </div>
-                    {agentSteps.length ? <ol className="mt-5 flex flex-col gap-4">{agentSteps.map((step, index) => <li key={`${index}-${step.label}`} className="flex gap-3"><span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs ${step.state === "done" ? "border-accent text-accent" : step.state === "error" ? "border-rose-500 text-rose-400" : "border-line text-muted"}`}>{step.state === "done" ? <Check size={14} /> : step.state === "active" ? <LoaderCircle size={14} className="animate-spin" /> : index + 1}</span><p className={`text-sm ${step.state === "waiting" ? "text-muted" : "text-fg"}`}>{step.label}</p></li>)}</ol> : <p className="mt-4 text-sm text-muted">{t("Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.")}</p>}
+                    {agentUI && agentRun ? (
+                      <agentUI.AgentActivity cycle={agentRun} locale={locale} openPage={openDocument} disabled={disabled} />
+                    ) : <p className="mt-4 text-sm text-muted">{t("Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.")}</p>}
                   </Panel>
                   <div className="flex flex-col gap-4">
                     <Panel>
@@ -3131,20 +3038,21 @@ export function ProductDesk() {
                         <li><strong>{t("Source inventory")}</strong><span className="mt-1 block text-xs text-muted">{t("Counts documents and claims already in this workspace.")}</span></li>
                         <li><strong>{t("Evidence checks")}</strong><span className="mt-1 block text-xs text-muted">{t("Checks recorded values, units, periods and scopes against cited page text.")}</span></li>
                         <li><strong>{t("Temporal graph")}</strong><span className="mt-1 block text-xs text-muted">{t("Compares linked claims and returns validated, source-linked findings.")}</span></li>
+                        <li><strong>{agentText?.names.source_search}</strong><span className="mt-1 block text-xs text-muted">{agentText?.search}</span></li>
+                        <li><strong>{agentText?.names.draft_followup}</strong><span className="mt-1 block text-xs text-muted">{agentText?.followup}</span></li>
                         <li><strong>{t("Human review")}</strong><span className="mt-1 block text-xs text-muted">{t("Keeps uncertain cases in the review queue for a person to decide.")}</span></li>
                       </ul>
                     </Panel>
                     <Panel>
                       <h3 className="text-lg font-medium">{t("Current handoff")}</h3>
-                      <p className="mt-2 text-sm text-muted">{analysis ? `${analysis.result.findings.length} ${t("findings")} · ${analysis.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "YES").length} ${t("YES alerts")} · ${analysis.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length} ${t("need human review")}` : t("No graph result is attached to this cycle yet.")}</p>
-                      {analysis && <Button className="mt-4" onClick={() => setView("findings")}>{t("Open findings and review")}</Button>}
+                      <p className="mt-2 text-sm text-muted">{currentHandoff ? `${currentHandoff.result.findings.length} ${t("findings")} · ${currentHandoff.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "YES").length} ${t("YES alerts")} · ${currentHandoff.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length} ${t("need human review")}` : t("No graph result is attached to this cycle yet.")}</p>
+                      {currentHandoff && <Button className="mt-4" onClick={() => setView("findings")}>{t("Open findings and review")}</Button>}
                     </Panel>
                   </div>
                 </div>
               </Tabs.Content>
               <Tabs.Content value="findings">
-                <Panel className="mb-4">
-                  <div className="flex flex-wrap items-end gap-3">
+                <div className="mb-2 flex flex-wrap items-end gap-3">
                     <Field
                       label={t("Replay as-of date (optional)")}
                       hint={t("Unknown publication dates are excluded from historical replay.")}
@@ -3169,8 +3077,8 @@ export function ProductDesk() {
                       <Search size={15} />
                       {t("Run analysis")}
                     </Button>
-                  </div>
-                </Panel>
+                </div>
+                <div className="analysis-tools grid items-start gap-x-2">
                 <EngineStatusPanel
                   locale={locale}
                   agentPlannerReady={agentPlannerReady}
@@ -3179,6 +3087,13 @@ export function ProductDesk() {
                   workspace={workspace}
                   onCheck={() => void checkGraphConnection()}
                 />
+                {analysis && !analysisStale && <IssuerQuestions key={analysis.recordId ?? analysis.result.requestId}
+                  workspace={workspace} locale={locale} findings={analysis.result.findings}
+                  onExport={text => {
+                    download("verigreen-questions.txt", text, "text/plain;charset=utf-8");
+                    recordAudit("questions.export", `request=${analysis.result.requestId}`);
+                  }} />}
+                </div>
                 {analysis && analysisStale && (
                   <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
                     <Badge tone="warning">{t("Stale")}</Badge>
@@ -3188,7 +3103,7 @@ export function ProductDesk() {
                   </div>
                 )}
                 {storedAnalyses.length > 0 && (
-                  <details className="mb-4 rounded-xl border border-line bg-surface/40 px-4 py-3 text-sm">
+                  <details className="mb-2 text-sm">
                     <summary className="cursor-pointer text-muted">{t("Saved analysis history")} · {storedAnalyses.length}</summary>
                     <ul className="mt-3 flex flex-col gap-2">
                       {storedAnalyses.map((record) => (
@@ -3235,9 +3150,19 @@ export function ProductDesk() {
                 ) : (
                   <div className="flex flex-col gap-4">
                     {analysis.result.findings.length > 1 && (
-                      <p className="text-xs text-muted">
-                        {t("Machine proposals are ordered for triage: contradictions first, then items that need human review, then supported or no-alert findings. A human decision never changes this order.")}
-                      </p>
+                      <nav className="flex flex-wrap items-center gap-2" aria-label={t("Findings")}>
+                        {sortFindingsForTriage(analysis.result.findings).map(row => (
+                          <Button key={row.id} variant="ghost" className="border border-line px-2.5 text-xs" onClick={() => {
+                            const heading = document.getElementById(`finding-${row.id}`);
+                            heading?.focus({ preventScroll: true });
+                            heading?.scrollIntoView({ block: "start" });
+                          }}>
+                            {ruleOfFinding(row.id) || shortId(row.id)}
+                            {findingState(workspace, row).alertDecision !== "NO" && <AlertTriangle aria-label={t("Needs human review")} size={14} className="text-amber-300"/>}
+                          </Button>
+                        ))}
+                        <span className="text-xs text-muted">{t("Findings")} · {analysis.result.findings.length}</span>
+                      </nav>
                     )}
                     {sortFindingsForTriage(analysis.result.findings).map((finding) => {
                       const relatedClaims = finding.claimIds
@@ -3246,60 +3171,60 @@ export function ProductDesk() {
                       const relatedEvidence = finding.evidenceIds
                         .map((id) => workspace.evidence.find((item) => item.id === id))
                         .filter((item) => !!item);
-                      const { review, status: effectiveStatus, alertDecision: effectiveAlert } = findingState(workspace, finding);
+                      const { review } = findingState(workspace, finding);
+                      const { status: machineStatus, alertDecision: machineAlert } = finding;
                       return (
                         <Panel key={finding.id} data-finding-id={finding.id} data-machine-status={finding.status} data-machine-alert={finding.alertDecision} data-human-decision={review?.decision ?? "none"}>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="mr-auto text-lg font-medium">{finding.id}</h3>
+                            <h3 tabIndex={-1} id={`finding-${finding.id}`} title={finding.id} className="mr-auto scroll-mt-8 text-lg font-medium">{shortId(finding.id)}</h3>
                             {ruleOfFinding(finding.id) && (
                               <Badge accent>{ruleOfFinding(finding.id)}</Badge>
                             )}
+                            {previousRun && !analysisStale && repeatedSignal(finding, previousRun.result.findings) && (
+                              <Badge data-repeat-signal>{locale === "vi" ? "Không đổi so với lần trước" : locale === "zh" ? "與上次相同" : "Unchanged since prior run"}</Badge>
+                            )}
                             <Badge
-                              tone={review ? "neutral" : "warning"}
+                              tone="muted"
                               title={t("Machine proposal - the rule engine's status; not a human decision")}
                             >
                               {t("Machine proposal")}
                             </Badge>
                             <Badge
                               tone={
-                                effectiveStatus === "UNVERIFIED"
+                                machineStatus === "UNVERIFIED"
                                   ? "warning"
-                                  : effectiveStatus === "CONTRADICTED"
+                                  : machineStatus === "CONTRADICTED"
                                     ? "danger"
-                                    : effectiveStatus === "OUTDATED"
+                                    : machineStatus === "OUTDATED"
                                       ? "muted"
                                       : "neutral"
                               }
-                              accent={effectiveStatus === "SUPPORTED"}
+                              accent={false}
                               title={`${t("Machine signal")}: ${finding.status}`}
                               data-machine-status={finding.status}
                             >
-                              {t(statusLabel(effectiveStatus))}
-                              <span className="ml-1 font-mono text-[10px] opacity-60">{finding.status}</span>
+                              {machineStatus === "SUPPORTED" ? (locale === "vi" ? "Khớp theo quy tắc" : locale === "zh" ? "符合規則比對" : "Rule match") : statusLabel(machineStatus)}
                             </Badge>
                             <Badge
-                              tone={effectiveAlert === "YES" ? "danger" : effectiveAlert === "NEEDS_REVIEW" ? "warning" : "neutral"}
-                              accent={effectiveAlert === "NO"}
+                              tone={machineAlert === "YES" ? "danger" : machineAlert === "NEEDS_REVIEW" ? "warning" : "neutral"}
                               title={`${t("Machine signal")}: ${finding.alertDecision}`}
                               data-machine-alert={finding.alertDecision}
                             >
                               {t(
-                                effectiveAlert === "YES"
+                                machineAlert === "YES"
                                   ? "Alert raised"
-                                  : effectiveAlert === "NEEDS_REVIEW"
+                                  : machineAlert === "NEEDS_REVIEW"
                                     ? "Needs human review"
                                     : "No alert",
                               )}
-                              <span className="ml-1 font-mono text-[10px] opacity-60">{finding.alertDecision}</span>
                             </Badge>
                             {review && (
                               <Badge accent title={`${t("Human decision")}: ${review.decision}`} data-human-decision={review.decision}>
                                 {t("Human decision")}: {t(statusLabel(review.decision))}
-                                <span className="ml-1 font-mono text-[10px] opacity-60">{review.decision}</span>
                               </Badge>
                             )}
                           </div>
-                          {review && <p className="mt-2 text-xs text-muted">{t("Original automated result")}: <s>{finding.status} · {finding.alertDecision}</s> · {review.reason}</p>}
+                          {review && <p className="mt-2 break-words text-sm">{t("Human decision")}: {review.reason}</p>}
                           <p className="mt-2 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")}</p>
                             <p className="mt-4 text-sm leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>
                            <p className="mt-2 text-sm text-muted">{t("Next action:")} {" "}{translateFinding(locale, finding.nextAction)}</p>
@@ -3320,10 +3245,10 @@ export function ProductDesk() {
                                   key={claim.id}
                                   variant="ghost"
                                   className="border border-line"
-                                  onClick={() => openDocument(claim.documentId, source?.page ?? 1)}
+                                  onClick={() => openDocument(claim.documentId, source?.page ?? 1, source?.quote)}
                                 >
                                   <BookOpen size={14} />
-                                  {claim.id}
+                                  <span title={claim.id}>{shortId(claim.id)}</span>
                                 </Button>
                               );
                             })}
@@ -3333,9 +3258,9 @@ export function ProductDesk() {
                               key={item.id}
                               type="button"
                               className="mt-3 block w-full rounded-md border border-line bg-bg p-3 text-left text-sm text-muted hover:bg-surface-2"
-                              onClick={() => openDocument(item.documentId, item.page)}
+                              onClick={() => openDocument(item.documentId, item.page, item.quote)}
                             >
-                              <span className="mb-1 block text-xs font-medium">{item.documentId} · p.{item.page}</span>
+                              <span className="mb-1 block text-xs font-medium">{shortId(item.documentId)} · {pageLabel(locale, item.page)}</span>
                               “{item.quote}”
                             </button>
                           ))}
@@ -3350,7 +3275,7 @@ export function ProductDesk() {
                               <Field label={t("Claim to review")}>
                                 <select name="claimId" className={inputClass} defaultValue={relatedClaims[0].id}>
                                   {relatedClaims.map((claim) => (
-                                    <option key={claim.id} value={claim.id}>{claim.id}</option>
+                                    <option key={claim.id} value={claim.id}>{shortId(claim.id)}</option>
                                   ))}
                                 </select>
                               </Field>
@@ -3392,7 +3317,9 @@ export function ProductDesk() {
                   {!documents.length && (
                     <Empty text={t("No matching documents. Import a PDF or adjust your search.")} />
                   )}
-                  {documents.map((doc) => (
+                  {documents.map((doc) => {
+                    const claimCount = workspace.claims.filter((claim) => claim.documentId === doc.id).length;
+                    return (
                     <Panel key={doc.id}>
                       <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
                         <div className="min-w-0 flex-1">
@@ -3403,8 +3330,7 @@ export function ProductDesk() {
                           <h3 className="mt-3 text-lg font-medium">{doc.title}</h3>
                           <p className="mt-2 text-xs text-muted">
                             {doc.publisher} · {doc.pages.length} {" "}{t("pages ·")}{" "}
-                            {workspace.claims.filter((claim) => claim.documentId === doc.id).length}{" "}
-                            {t("claims")}
+                            {claimCount} {countLabel(claimCount, "claim", "claims")}
                           </p>
                         </div>
                         <Button
@@ -3418,7 +3344,7 @@ export function ProductDesk() {
                         </Button>
                       </div>
                     </Panel>
-                  ))}
+                  );})}
                 </div>
               </Tabs.Content>
               <Tabs.Content value="claims">
@@ -3427,17 +3353,21 @@ export function ProductDesk() {
                     {t("Manually captured claims with source evidence")}
                   </p>
                   <Button
-                    disabled={!claims.length}
+                    disabled={disabled || !scope.selected.length}
+                    data-evidence-report
+                    aria-label={t("Export report")}
+                    title={scope.cutoff ? reportLabels.export(scope.cutoff) : reportLabels.allDates}
                     onClick={() =>
                       download(
                         "sentinel-disclosure-review.md",
-                        renderReport({ ...workspace, claims }, reconciliation, analysisStale ? null : analysis),
+                        exportEvidenceReport(workspace, reconciliation, scope, locale),
                         "text/markdown",
                       )
                     }
                   >
                     <ArrowDownToLine size={14} />
                     {t("Export report")}
+                    {scope.cutoff && ` · ${scope.cutoff}`}
                   </Button>
                 </div>
                 <div className="flex flex-col gap-3">
@@ -3460,121 +3390,106 @@ export function ProductDesk() {
                 <p className="mb-4 text-sm text-muted">
                   {t("Human review · decisions keep their reason and history")}
                 </p>
-                <div className="flex flex-col gap-4">
-                  {!claims.length && (
-                    <Empty text={t("Captured claims will appear here for review. No analysis findings have been generated.")} />
-                  )}
-                  {claims.map((claim) => (
-                    <ClaimCard
-                      key={claim.id}
-                      claim={claim}
-                      workspace={workspace}
-                      issues={reconciliation.get(claim.id)}
-                      openDocument={openDocument}
-                    >
-                      <form
-                        className="mt-5 flex flex-col gap-4 border-t border-line pt-4"
-                        onSubmit={(event) => reviewClaim(event, claim)}
+                {!claims.length ? (
+                  <Empty text={t("Captured claims will appear here for review. No analysis findings have been generated.")} />
+                ) : (
+                  <ReviewQueue
+                    claims={claims}
+                    pending={pending}
+                    workspace={workspace}
+                    locale={locale}
+                    disabled={disabled}
+                    session={reviewSession}
+                    onReview={reviewClaim}
+                  >
+                    {(claim, form) => (
+                      <ClaimCard
+                        key={claim.id}
+                        claim={claim}
+                        workspace={workspace}
+                        issues={reconciliation.get(claim.id)}
+                        openDocument={openDocument}
                       >
-                        <Field label={t("Review decision")}>
-                          <select name="decision" className={inputClass} defaultValue="UNVERIFIED">
-                            <option value="UNVERIFIED">{t("Unverified — insufficient evidence")}</option>
-                            <option value="SUPPORTED">{t("Supported by the cited evidence")}</option>
-                            <option value="CONTRADICTED">
-                              {t("Contradicted — comparable counter-evidence")}
-                            </option>
-                            <option value="OUTDATED">
-                              {t("Outdated — explicit correction or replacement")}
-                            </option>
-                          </select>
-                        </Field>
-                        <Field
-                          label={t("Reason and source references")}
-                          hint={t("For contradiction or replacement, record the comparable sources and their locations.")}
-                        >
-                          <Textarea
-                            name="reason"
-                            required
-                            maxLength={5000}
-                            placeholder={t("Explain what the evidence establishes and any remaining uncertainty.")}
-                          />
-                        </Field>
-                        <Button disabled={disabled} type="submit" className="self-start">
-                          <Check size={15} />
-                          {t("Record human review")}
-                        </Button>
-                      </form>
-                    </ClaimCard>
-                  ))}
-                </div>
+                        {form}
+                      </ClaimCard>
+                    )}
+                  </ReviewQueue>
+                )}
               </Tabs.Content>
               <Tabs.Content value="report">
                 <div className="flex flex-col gap-4">
                   <Panel>
                     <h3 className="text-lg">{t("Generate report from selected claims and analysis findings")}</h3>
                     <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
-                      {t("The model writes only from the selected claims, their source quotes and — when present — the automated graph findings shown above. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A finding without human review stays pending and is never turned into a verification conclusion.")}
+                      {reportLabels.intro}
                     </p>
-                    {analysis && analysisStale && <p role="status" className="mt-3 text-sm text-muted">{t("Stale findings are excluded. Re-run analysis to include them.")}</p>}
-                    {analysis && !analysisStale && (
-                      <p className="mt-3 text-xs text-muted">
-                        {t("Only findings with all cited claims selected are included.")} {" "}
-                        {t("Attached analysis:")} {" "}{reportFindings.length} {" "}{t("findings")} ·{" "}
-                        {reportFindings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length}{" "}
-                        {t("pending human review")} ·{" "}{analysis.result.engine?.version ?? "—"} ·{" "}
-                        {analysis.source === "http" ? t("live graph service") : t("approved replay file")}
-                      </p>
-                    )}
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Field label={t("Report title")}>
                         <Input
                           value={reportTitle}
                           maxLength={200}
-                          onChange={(event) => setReportTitle(event.target.value)}
+                          disabled={disabled}
+                          onChange={(event) => {
+                            setReportTitle(event.target.value);
+                            setReportOutput(null);
+                          }}
                         />
                       </Field>
                       <Field
-                        label={t("Replay as-of date (optional)")}
-                        hint={t("A label for the report only; the findings selected below are what is sent.")}
+                        label={reportLabels.cutoff}
+                        hint={reportLabels.hint}
                       >
                         <Input
                           type="date"
+                          data-report-as-of
+                          disabled={disabled}
                           value={reportAsOf}
-                          onChange={(event) => setReportAsOf(event.target.value)}
+                          onChange={(event) => {
+                            setReportAsOf(event.target.value);
+                            setReportOutput(null);
+                          }}
                         />
                       </Field>
                     </div>
                     <div className="mt-4">
-                      <p
-                        data-report-selection-count
-                        className="text-sm font-medium"
-                      >
-                        {t("Findings ·")} {" "}{reportSelection.length} {" "}{t("of")} {" "}{claims.length} {" "}{t("selected")}
-                        {reportSelection.length > REPORT_MAX_FINDINGS
-                          ? ` (${t("max")} ${REPORT_MAX_FINDINGS})`
-                          : ""}
-                      </p>
+                      <div role="status" aria-atomic="true">
+                        <p data-report-selection-count className="text-sm font-medium">
+                          {reportLabels.selection(selected.length, reportClaims.length)}
+                        </p>
+                        <p data-report-analysis={scope.state} className="mt-1 text-sm text-muted">
+                          {scope.graph.analysis && (
+                            <span data-report-finding-count={reportFindings.length}>
+                              {t("Attached analysis:")} {reportFindings.length} {countLabel(reportFindings.length, "finding", "findings")} ·{" "}
+                              {scope.graph.analysis.findings.filter((row) => !row.reviewDecision).length} {t("pending human review")} ·{" "}
+                              {scope.graph.analysis.engine?.version && `${scope.graph.analysis.engine.version} · `}
+                              {scope.graph.analysis.source === "http" ? t("live graph service") : t("approved replay file")} ·{" "}
+                            </span>
+                          )}
+                          {reportLabels[scope.state]}
+                        </p>
+                        {reportClaims.length > 0 && reportProblem && <p className="mt-1 text-sm">{reportProblem}</p>}
+                      </div>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Button
-                          disabled={disabled || !claims.length}
-                          onClick={() => setReportSelection(claims.map((claim) => claim.id))}
+                          disabled={disabled || !reportClaims.length}
+                          onClick={() => { setReportSelection(null); setReportOutput(null); }}
                         >
                           {t("Select all shown")}
                         </Button>
                         <Button
-                          disabled={disabled || !reportSelection.length}
-                          onClick={() => setReportSelection([])}
+                          disabled={disabled || !selected.length}
+                          onClick={() => { setReportSelection([]); setReportOutput(null); }}
                         >
                           {t("Clear selection")}
                         </Button>
                       </div>
                       <div className="mt-3 flex max-h-72 flex-col gap-2 overflow-y-auto">
-                        {!claims.length && (
+                        {!reportClaims.length && (
                           <p className="text-xs text-muted">
-                            {t("No claims yet. Capture or extract claims first.")}
+                            {claims.length ? reportLabels.empty : t("No claims yet. Capture or extract claims first.")}
                           </p>
                         )}
-                        {claims.map((claim) => {
+                        {reportClaims.map((claim) => {
                           const review = latestReview(workspace, claim);
                           const issues = reconciliation.get(claim.id) ?? [];
                           return (
@@ -3584,16 +3499,15 @@ export function ProductDesk() {
                             >
                               <input
                                 type="checkbox"
+                                data-report-claim={claim.id}
                                 className="mt-1"
                                 disabled={disabled}
-                                checked={reportSelection.includes(claim.id)}
-                                onChange={(event) =>
-                                  setReportSelection((previous) =>
-                                    event.target.checked
-                                      ? Array.from(new Set([...previous, claim.id]))
-                                      : previous.filter((item) => item !== claim.id),
-                                  )
-                                }
+                                checked={reportSelection === null || reportSelection.includes(claim.id)}
+                                onChange={(event) => {
+                                  const ids = selected.map((row) => row.id);
+                                  setReportSelection(event.target.checked ? [...ids, claim.id] : ids.filter((id) => id !== claim.id));
+                                  setReportOutput(null);
+                                }}
                               />
                               <span className="min-w-0">
                                 <span className="block">{claim.text}</span>
@@ -3601,7 +3515,7 @@ export function ProductDesk() {
                                   {t(pretty(claim.basis))} ·{" "}
                                   {review ? t(pretty(review.decision)) : t("Review pending")} ·{" "}
                                   {claim.valueRaw
-                                    ? `${claim.valueRaw} ${claim.unit}`.trim()
+                                    ? localizedValue(locale, claim)
                                     : t("no figure")}
                                   {issues.length
                                     ? ` · ${issues.length} ${countLabel(issues.length, "reconciliation issue", "reconciliation issues")}`
@@ -3616,18 +3530,14 @@ export function ProductDesk() {
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       <Button
                         variant="primary"
-                        disabled={
-                          disabled ||
-                          !reportSelection.length ||
-                          reportSelection.length > REPORT_MAX_FINDINGS
-                        }
+                        disabled={disabled || Boolean(reportProblem)}
                         onClick={() => perform(t("Generating report…"), generateReport)}
                       >
                         <Sparkles size={14} />
                         {t("Generate report")}
                       </Button>
                       <span className="text-xs text-muted">
-                        {t("Report prompt")} {" "}{REPORT_PROMPT_VERSION} {" "}{t("· server model · snapshot saved with input hash and output time")}
+                        {t("Report prompt")} {" "}{REPORT_GENERATION_VERSION} {" "}{t("· server model · snapshot saved with input hash and output time")}
                       </span>
                     </div>
                   </Panel>
@@ -3708,7 +3618,7 @@ export function ProductDesk() {
           <footer className="mt-8 flex items-start gap-2 border-t border-line pt-4 text-xs text-muted">
             <ShieldCheck size={15} className="shrink-0" />
             <p>
-              {t("Claims stay unverified until reviewed — including claims proposed by the model, whose quotes are re-checked against the page. Automated analysis runs only when the graph service answers; an empty result is shown as empty. A publication date is required for historical replay.")}
+              {locale === "vi" ? "Thông tin chờ người rà soát. Kết quả đến từ dịch vụ đồ thị hoặc tệp mẫu đã duyệt. Phân tích lịch sử yêu cầu ngày công bố." : locale === "zh" ? "陳述須經人工覆核。分析結果來自圖譜服務或已核准的重播檔案。歷史分析須有發布日期。" : "Claims await human review. Findings come from the graph service or an approved replay file. Historical analysis requires a publication date."}
             </p>
           </footer>
         </main>
@@ -3798,6 +3708,12 @@ export function ProductDesk() {
                     </Button>
                   </div>
                 </div>
+                <PageSuggestions
+                  pages={currentDoc.pages}
+                  locale={locale}
+                  disabled={batchStatus === "RUNNING"}
+                  onSelect={setExtractPages}
+                />
                 <div className="mt-2 flex max-h-56 flex-col gap-1 overflow-y-auto rounded-md border border-line p-2">
                   {currentDoc.pages.map((page) => {
                     const state = pageStates[page.number];
@@ -3817,7 +3733,7 @@ export function ProductDesk() {
                           onChange={(event) =>
                             setExtractPages((previous) =>
                               event.target.checked
-                                ? Array.from(new Set([...previous, page.number])).sort((a, b) => a - b)
+                                ? Array.from(new Set([...previous, page.number]))
                                 : previous.filter((item) => item !== page.number),
                             )
                           }
@@ -4290,7 +4206,7 @@ function ClaimCard({
 }: {
   claim: Claim;
   workspace: Workspace;
-  openDocument: (id: string, page: number) => void;
+  openDocument: (id: string, page: number, quote?: string) => void;
   issues?: ReconciliationIssue[];
   children?: ReactNode;
   evidenceTourTarget?: string;
@@ -4300,10 +4216,10 @@ function ClaimCard({
   const review = latestReview(workspace, claim);
   const history = workspace.reviews.filter((row) => row.claimId === claim.id);
   return (
-    <Panel>
+    <Panel data-reader-claim={claim.id}>
       <div className="flex flex-wrap gap-2">
         <Badge accent={!review}>{review ? t(pretty(review.decision)) : t("Review pending")}</Badge>
-        <Badge>{claim.scope}</Badge>
+        <Badge>{locale === "en" ? claim.scope : t(pretty(claim.scope))}</Badge>
         <Badge>{t(pretty(claim.basis))}</Badge>
         <Badge
           title={
@@ -4380,11 +4296,11 @@ function ClaimCard({
               variant="ghost"
               className="mt-2 h-auto justify-start px-0 text-left"
               data-tour={evidenceTourTarget}
-              onClick={() => openDocument(doc.id, evidence.page)}
+              onClick={() => openDocument(doc.id, evidence.page, evidence.quote)}
             >
               <FileText size={14} />
               <span>
-                {doc.title} · p.{evidence.page}
+                {doc.title} · {pageLabel(locale, evidence.page)}
               </span>
             </Button>
           </div>

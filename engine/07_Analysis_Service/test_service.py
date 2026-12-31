@@ -495,6 +495,7 @@ def main() -> int:
     expect(len(g9s) == 1, f"expected one G9 informational finding, got {len(g9s)}")
     expect(g9s[0]["status"] == "SUPPORTED" and g9s[0]["alertDecision"] == "NO", "G9 must be SUPPORTED / NO")
     expect("%" in g9s[0]["reason"] and "thay đổi" in g9s[0]["reason"], "G9 must report an informational change")
+    expect(": -20 tCO2e (-4.00%)" in g9s[0]["reason"], "G9 must use the displayed tonne scale")
     expect(not any(f["alertDecision"] == "YES" for f in ch_result["findings"]), "G9 must never raise YES")
     # Moving from an earlier to a later period is not a contradiction (G6).
     expect(not any("-G6-" in f["id"] for f in ch_result["findings"]), "period change must not fire G6")
