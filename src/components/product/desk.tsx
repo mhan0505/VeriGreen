@@ -4058,7 +4058,9 @@ export function ProductDesk() {
                 setGraphConsent(true);
                 try { localStorage.setItem(graphConsentKey, "allowed"); } catch { /* session consent still applies */ }
                 setConsentDialog(false);
-                void runAnalysis(false, true);
+                // Keep the agent view: the guided cycle continues on this tab,
+                // and the findings remain reachable through the tour's next step.
+                void runAnalysis(true, true);
               }}
             >
               {t("I understand — allow graph analysis")}

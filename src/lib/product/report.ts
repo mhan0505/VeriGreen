@@ -169,10 +169,10 @@ const REPORT_RULES = [
   "Use only the supplied findings, evidence and graph findings. Never add outside knowledge, numbers, dates or conclusions.",
   "Cite every factual statement with the exact citation form [Doc: <document title>, p.<page>] taken from the finding's evidence. Never cite a document or page that was not supplied.",
   "Label each finding's basis: REPORTED_ACTUAL = reported fact, COMMITMENT = commitment, ESTIMATE = estimate, REVIEW_OPINION = reviewer opinion. Do not merge different bases.",
-  "A claim with reviewDecision null is pending human review and not verified. Never call it verified, supported, confirmed, contradicted or outdated, and never turn it into a verification conclusion.",
-  "A claim with a reviewDecision may state 'Human review: <decision> - <reason>'. Never upgrade, soften or invent a review decision.",
+  "A claim with reviewDecision null is pending human review and not verified. Never call it verified, supported, confirmed, contradicted or outdated, and never turn it into a verification conclusion. Do not use the review-state tokens SUPPORTED, CONTRADICTED, OUTDATED or UNVERIFIED for such a claim, not even in a sentence that lists them to deny them; write 'Human review: PENDING (not verified)' instead.",
+  "A claim with a reviewDecision may state 'Human review: <decision> - <reason>'. Never upgrade, soften or invent a review decision. Do not use a review-state token (SUPPORTED, CONTRADICTED, OUTDATED, UNVERIFIED) unless a selected finding was supplied with that exact decision.",
   "Automated graph findings are machine signals, not human verification. State their rule ID, automated signal, alert and any human decision exactly as supplied; never describe an automated SUPPORTED signal as independently verified.",
-  "Include reconciliation issues as open items for human review; do not resolve them yourself.",
+  "Include reconciliation issues as open items for human review; do not resolve them yourself. Quote an issue's code and message in its own bullet without adding numbers, units or dates that the issue message does not contain.",
   "Never conclude greenwashing, fraud, breach, compliance or give investment, legal or financial advice. Do not use the words greenwashing, fraud or breach anywhere in the report, not even in a disclaimer; say 'the report makes no findings on such matters' instead.",
   "Structure: a title, '## Scope and sources', '## Automated graph findings and human decisions', '## Findings', '## Open items for human review', '## Limitations'. If no graph analysis is supplied, explicitly state that automated graph analysis has not been run; otherwise distinguish live graph service from approved replay file.",
   "Return Markdown only. No code fences, no JSON.",
@@ -320,7 +320,11 @@ export function validateReportOutput(
     for (const item of finding.evidence)
       allowed.add(`${normalizeReportTitle(item.documentTitle)}::${item.page}`);
 
-  const citations = [...text.matchAll(/\[Doc:\s*(.+?),\s*p\.\s*(\d+)\]/g)];
+  // A citation may list several supplied pages of one document:
+  // [Doc: Title, p.6, p.10, p.22]. The title ends at the first ", p." and each
+  // following ", p.N" is a page; every page must have been supplied.
+  const citationPattern = /\[Doc:\s*(.+?),\s*p\.\s*(\d+(?:\s*,\s*p\.\s*\d+)*)\]/g;
+  const citations = [...text.matchAll(citationPattern)];
   if (findings.length && !citations.length)
     return { ok: false, problem: "The report contains no source citations." };
   // A report may use source labels in prose, but only bracketed [Doc: title, p.N]
@@ -328,9 +332,12 @@ export function validateReportOutput(
   if (/\(Doc:/i.test(text))
     return { ok: false, problem: "The report uses a non-canonical (Doc: ...) citation." };
   for (const match of citations) {
-    const key = `${normalizeReportTitle(match[1])}::${Number(match[2])}`;
-    if (!allowed.has(key))
-      return { ok: false, problem: `The report cites a source that was not supplied: ${match[0]}` };
+    const title = normalizeReportTitle(match[1]);
+    const pages = [...match[2].matchAll(/\d+/g)].map((row) => Number(row[0]));
+    for (const page of pages) {
+      if (!allowed.has(`${title}::${page}`))
+        return { ok: false, problem: `The report cites a source that was not supplied: ${match[0]}` };
+    }
   }
 
   // Ground every number/date in the prose against the supplied claim fields,
@@ -349,6 +356,7 @@ export function validateReportOutput(
     addNumbers(item.metricName);
     addNumbers(item.valueRaw);
     addNumbers(item.unit);
+    addNumbers(item.scopeDescription);
     addNumbers(item.reviewReason ?? "");
     for (const issue of item.reconciliation) addNumbers(issue.message);
     for (const evidence of item.evidence) {
@@ -365,12 +373,30 @@ export function validateReportOutput(
     for (const claimId of item.claimIds) addNumbers(claimId);
     for (const evidenceId of item.evidenceIds) addNumbers(evidenceId);
   }
-  for (const sentence of proseSentences(text)) {
+  for (const { sentence, bullet } of proseSentences(text)) {
     const numbers = sentence.match(/\d[\d,.]*\d|\d/g) ?? [];
     if (!numbers.length) continue;
-    if (!/\[Doc:\s*.+?,\s*p\.\s*\d+\]/.test(sentence) && !/^[-*]\s/.test(sentence.trim()))
-      return { ok: false, problem: "A sentence with a figure has no source citation." };
-    for (const token of numbers) {
+    // A reference to the report's own numbered items ("Findings 5, 6", "rule
+    // G6", "Section 2") is structural, not a figure: strip those and test what
+    // is left. Real figures still need a citation and must be supplied.
+    const withoutRefs = sentence
+      .replace(/\b(?:findings?|claims?|evidence|items?|rules?|sections?|steps?|pages?|documents?)\s*(?:#\s*)?(?:\d+[a-z]?(?:\s*(?:,|and|&|–|-|to)\s*)?)+/gi, " ")
+      .replace(/\(\s*(?:applies to|see|from|in)\b[^)]*\)/gi, " ")
+      // Claim / evidence / finding identifiers (C014, F-G8-B001) name supplied
+      // rows; they are references, never reported figures.
+      .replace(/\b[A-Z]{1,4}-?[A-Z]?\d{2,}[A-Z]?\b/g, " ")
+      .replace(/\b[A-Z]-\d+[A-Z]?-\d+\b/g, " ");
+    const figures = withoutRefs.match(/\d[\d,.]*\d|\d/g) ?? [];
+    if (!figures.length) continue;
+    if (!/\[Doc:\s*.+?,\s*p\.\s*\d+\]/.test(sentence) && !bullet) {
+      // Name the sentence: the model can only fix what the retry prompt quotes.
+      const excerpt = sentence.length > 160 ? `${sentence.slice(0, 160)}…` : sentence;
+      return {
+        ok: false,
+        problem: `A sentence with a figure has no source citation: ${excerpt}`,
+      };
+    }
+    for (const token of figures) {
       const parsed = parseReportNumber(token);
       if (parsed !== null && !allowedNumbers.has(parsed))
         return { ok: false, problem: `The report states a figure or date that was not supplied: ${token}.` };
@@ -395,10 +421,33 @@ export function validateReportOutput(
       ...(analysis?.findings.flatMap((row) => [row.status, row.effectiveStatus, row.reviewDecision]) ?? []),
     ].filter((value): value is string => typeof value === "string"),
   );
+  // "only partly supported by the cited text" quotes a reconciliation message
+  // (UNIT_NOT_FOUND) — ordinary English about grounding, not a review result.
+  const isGroundingPhrase = (match: RegExpMatchArray) => {
+    const around = clauseAround(text, match.index ?? 0, match[0].length).toLowerCase();
+    return (
+      /\b(only )?partly\b[^.]{0,40}\b(supported|confirmed)\b/.test(around) ||
+      /\bby the (cited |supplied )?(text|evidence|source|quote|page)\b/.test(around)
+    );
+  };
+  // A sentence that lists the states only to deny them ("no claim is verified,
+  // supported, confirmed, contradicted or outdated") is a disclaimer, not a
+  // status; the word is its own clause there because of the commas.
+  const deniedStates = (index: number, length: number) => {
+    const clause = clauseAround(text, index, length).toLowerCase();
+    if (/\b(not|never|no|nor|neither|without|none|cannot|pending)\b/.test(clause)) return true;
+    const sentence = sentenceAround(text, index, length).toLowerCase();
+    return /\b(not|never|no|none)\b[^.]{0,160}\b(verified|supported|confirmed|contradicted|outdated)\b[^.]{0,120}\b(verified|supported|confirmed|contradicted|outdated)\b/.test(
+      sentence,
+    );
+  };
+
   for (const token of decisionTokens) {
     const tokenPattern = new RegExp(`\\b(${token})\\b`, "gi");
     for (const match of text.matchAll(tokenPattern)) {
       if (present.has(token)) continue;
+      if (isGroundingPhrase(match)) continue;
+      if (deniedStates(match.index ?? 0, match[0].length)) continue;
       return {
         ok: false,
         problem: `The report states a review decision (${token}) that no selected finding has.`,
@@ -411,14 +460,12 @@ export function validateReportOutput(
   const hasPending = findings.some((row) => !row.reviewDecision);
   if (hasPending) {
     for (const match of text.matchAll(/\b(verified|confirmed|supported|contradicted|outdated)\b/gi)) {
-      const index = match.index ?? 0;
-      const clause = clauseAround(text, index, match[0].length).toLowerCase();
-      const negated = /\b(not|never|no|nor|neither|without|none|cannot|pending)\b/.test(clause);
-      if (!negated)
-        return {
-          ok: false,
-          problem: `The report calls an unreviewed finding "${match[1]}".`,
-        };
+      if (isGroundingPhrase(match)) continue;
+      if (deniedStates(match.index ?? 0, match[0].length)) continue;
+      return {
+        ok: false,
+        problem: `The report calls an unreviewed finding "${match[1]}".`,
+      };
     }
   }
   return { ok: true };
@@ -431,8 +478,8 @@ function parseReportNumber(token: string): string | null {
   return String(value);
 }
 
-function proseSentences(text: string): string[] {
-  const out: string[] = [];
+function proseSentences(text: string): { sentence: string; bullet: boolean }[] {
+  const out: { sentence: string; bullet: boolean }[] = [];
   for (const block of text.split(/\n\s*\n/)) {
     const trimmed = block.trim();
     if (!trimmed || trimmed.startsWith("#") || trimmed.startsWith("|")) continue;
@@ -440,8 +487,11 @@ function proseSentences(text: string): string[] {
     const lines = trimmed.split("\n");
     for (const line of lines) {
       if (!line.trim() || line.trim().startsWith("#") || /^\s*\|/.test(line)) continue;
+      // A list item keeps its bullet status for every sentence it contains;
+      // otherwise the second sentence of a bullet would look like loose prose.
+      const bullet = /^[-*]\s/.test(line.trim());
       for (const sentence of line.split(/(?<=[.!?。！？])\s+/)) {
-        if (sentence.trim()) out.push(sentence.trim());
+        if (sentence.trim()) out.push({ sentence: sentence.trim(), bullet });
       }
     }
   }

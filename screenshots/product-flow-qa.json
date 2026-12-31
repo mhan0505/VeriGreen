@@ -26,6 +26,7 @@
     "Report is generated from selected findings, cites document and page, keeps unreviewed claims pending and exports with its prompt version",
     "Report snapshot survives a reload and the report tab fits a 390px viewport",
     "PDF.js extracts a real uploaded PDF and persists both page text and original PDF bytes across reload",
+    "Audit log records the document import and exports as verigreen-audit-v1 JSON",
     "Duplicate PDF copies and malformed uploads are rejected without replacing stored sources",
     "First-run prompt appears in EN/VI/ZH-HK; the language choice persists across reload",
     "Step 6 retargets the guide to the PDF reader link, which opens the same cited PDF page as Open PDF",
@@ -43,22 +44,6 @@
   ],
   "applicationErrors": [],
   "expectedProviderErrors": [
-    {
-      "url": "http://127.0.0.1:8787/analyze",
-      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
-    },
-    {
-      "url": "http://127.0.0.1:8787/analyze",
-      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
-    },
-    {
-      "url": "http://127.0.0.1:8787/analyze",
-      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
-    },
-    {
-      "url": "http://127.0.0.1:8787/analyze",
-      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
-    },
     {
       "url": "http://127.0.0.1:8787/analyze",
       "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"

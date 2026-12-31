@@ -59,15 +59,20 @@ async function exported(page, button) {
  * Click "Run analysis". The first run in a fresh browser profile shows the
  * graph-consent dialog; allow it once so the rest of the flow can continue.
  */
-async function runAnalysis(page) {
-  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
-  const allow = page.getByRole("button", { name: "I understand — allow graph analysis", exact: true });
+async function allowGraphConsent(page, timeout = 1500) {
+  // The button uses an em dash; accept a hyphen too so copy edits don't break QA.
+  const allow = page.getByRole("button", { name: /^I understand\s*[-—]\s*allow graph analysis$/, exact: false });
   try {
-    await allow.waitFor({ state: "visible", timeout: 1500 });
+    await allow.waitFor({ state: "visible", timeout });
     await allow.click();
   } catch {
     /* No consent dialog: consent was remembered from an earlier run. */
   }
+}
+
+async function runAnalysis(page) {
+  await page.getByRole("button", { name: "Run analysis", exact: true }).click();
+  await allowGraphConsent(page);
 }
 
 try {
@@ -527,7 +532,7 @@ try {
     assert.match(reportPanel, /not verified|PENDING/i);
     const reportBody = await extract.locator("body").innerText();
     assert.match(reportBody, /Input hash/);
-    assert.match(reportBody, /report-v1/);
+    assert.match(reportBody, /report-v\d+/);
     const generated = await exported(
       extract,
       extract.getByRole("button", { name: "Export Markdown", exact: true }),
@@ -714,8 +719,18 @@ try {
   await assertAnchored(4, "bottom");
   assert.equal(await nextButton().isEnabled(), false, "Next must be locked before the agent cycle is started");
   await guide.locator('[data-tour="run-agent-cycle"]').click();
+  // The guided cycle runs graph comparison, which asks for graph consent on a
+  // fresh profile before the plan is shown. Allow it, then re-focus the tour.
+  await allowGraphConsent(guide, 8000);
   await guide.getByText(/Agent plan ·/).waitFor({ timeout: 30000 });
   await guide.waitForTimeout(700);
+  // After consent, the analysis usually opens the Findings tab. When the
+  // guided cycle started with a consent prompt, go back to Agent and re-measure
+  // the step-4 control so the tour stays anchored to it.
+  if (!(await guide.locator('[data-tour="run-agent-cycle"]').isVisible())) {
+    await guide.locator('[data-tour="agent-tab"]').first().click();
+    await guide.waitForTimeout(400);
+  }
   await assertAnchored(4, "bottom");
   assert.equal(await nextButton().isEnabled(), true);
 
@@ -852,7 +867,7 @@ try {
     await guide.waitForFunction(
       () => {
         const answer = document.querySelector("[data-helper-answer]");
-        const busy = document.querySelector('aside[data-passage-helper] [role="status"]');
+        const busy = document.querySelector("[data-helper-pending]");
         return Boolean(answer) && !busy;
       },
       undefined,
@@ -886,8 +901,10 @@ try {
   }
   await guide.getByRole("button", { name: "Close passage helper", exact: true }).click();
 
-  // Step 6 opens the cited source page in the reader; return to the workspace tabs first.
-  const backToLibrary = guide.getByRole("button", { name: "Back to library", exact: true });
+  // Step 6 opened the cited source page in the reader; go back to the
+  // workspace tabs first. In a guided cycle the reader remembers the tab it
+  // came from, so the button reads "Back to previous view".
+  const backToLibrary = guide.getByRole("button", { name: /Back to (previous view|library)/ });
   if (await backToLibrary.isVisible().catch(() => false)) {
     await backToLibrary.click();
     await guide.waitForTimeout(400);

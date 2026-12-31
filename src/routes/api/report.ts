@@ -94,8 +94,61 @@ export const Route = createFileRoute("/api/report")({
           usage?: Record<string, number>;
           model?: string;
         } | null;
-        const markdown = (payload?.choices?.[0]?.message?.content ?? "").trim();
-        const check = validateReportOutput(markdown, parsed.findings, parsed.analysis);
+        let markdown = (payload?.choices?.[0]?.message?.content ?? "").trim();
+        let check = validateReportOutput(markdown, parsed.findings, parsed.analysis);
+        let usage = {
+          prompt: payload?.usage?.prompt_tokens ?? 0,
+          completion: payload?.usage?.completion_tokens ?? 0,
+        };
+        // One bounded repair round: the validator names what it rejected (a
+        // citation-less figure, an unsupplied source, a prohibited conclusion),
+        // and the model is asked to rewrite without adding new facts. A second
+        // failure is still rejected — the gate never loosens.
+        if (!check.ok) {
+          try {
+            const repair = await fetch(`${config.baseUrl}/chat/completions`, {
+              method: "POST",
+              headers: {
+                authorization: `Bearer ${config.apiKey}`,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                model,
+                messages: [
+                  ...buildReportMessages(parsed),
+                  { role: "assistant", content: markdown },
+                  {
+                    role: "user",
+                    content:
+                      `The report was rejected by the output check: ${check.problem}\n` +
+                      "Rewrite the whole report so every figure is either removed or carries its [Doc: title, p.N] citation from the supplied evidence, every supplied fact stays exactly as given, and no new facts or conclusions are added. " +
+                      "Do not use bold run-in headings or standalone sentence fragments (such as '(Applies to Findings 5-10)' or 'Do not treat this as a separately verified 2023-only certificate.'). " +
+                      "Put every figure in a sentence that ends with its [Doc: title, p.N] citation, and keep any note about a limitation inside the '## Limitations' section without repeating a figure.",
+                  },
+                ],
+                temperature: 0,
+                ...(/^Qwen/i.test(model) ? { enable_thinking: false } : {}),
+                max_tokens: 6_000,
+              }),
+              signal: AbortSignal.timeout(120_000),
+            });
+            if (repair.ok) {
+              const second = (await repair.json().catch(() => null)) as typeof payload;
+              const retried = (second?.choices?.[0]?.message?.content ?? "").trim();
+              const retriedCheck = validateReportOutput(retried, parsed.findings, parsed.analysis);
+              if (retriedCheck.ok) {
+                markdown = retried;
+                check = retriedCheck;
+                usage = {
+                  prompt: (second?.usage?.prompt_tokens ?? 0) + usage.prompt,
+                  completion: (second?.usage?.completion_tokens ?? 0) + usage.completion,
+                };
+              }
+            }
+          } catch {
+            // The first rejection below is still returned.
+          }
+        }
         if (!check.ok) {
           return json(
             {
@@ -105,10 +158,6 @@ export const Route = createFileRoute("/api/report")({
             502,
           );
         }
-        const usage = {
-          prompt: payload?.usage?.prompt_tokens ?? 0,
-          completion: payload?.usage?.completion_tokens ?? 0,
-        };
         return json({
           model: payload?.model ?? model,
           markdown,

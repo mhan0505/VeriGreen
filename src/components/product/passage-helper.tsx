@@ -421,7 +421,7 @@ export function PassageHelper({
           <MessageCircle size={18} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
           <div className="min-w-0">
           <h2 className="font-semibold text-fg">{t("Passage helper")}</h2>
-          <p className="mt-1 text-xs text-muted" role="status" aria-live="polite">
+          <p className="mt-1 text-xs text-muted" data-helper-availability>
             {server === null
               ? t("Checking helper availability.")
               : server.configured
@@ -536,7 +536,7 @@ export function PassageHelper({
         )}
 
         {pending && (
-          <p role="status" className="mt-4 text-xs text-muted">
+          <p role="status" data-helper-pending className="mt-4 text-xs text-muted">
             {t("Checking scope and requesting one bounded explanation.")}
           </p>
         )}
