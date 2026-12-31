@@ -1,7 +1,9 @@
 export const locales = { en: "English", vi: "Tiếng Việt", zh: "繁體中文（香港）" };
 export type Locale = keyof typeof locales;
 
-const rows = `Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
+const rows = `Resolved|Đã xử lý|已解決
+Original automated result|Kết quả tự động ban đầu|原始自動分析結果
+Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
 Add bond|Thêm trái phiếu|新增債券
 Import PDF|Nhập PDF|匯入 PDF
 Watchlist|Danh sách theo dõi|監察清單

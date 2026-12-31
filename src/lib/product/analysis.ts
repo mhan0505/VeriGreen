@@ -1,4 +1,4 @@
-import type { AnalysisFinding, AnalysisResult, Workspace } from "./contracts.ts";
+import type { AnalysisFinding, AnalysisResult, Claim, Workspace } from "./contracts.ts";
 
 const reviewStatuses = new Set(["SUPPORTED", "CONTRADICTED", "UNVERIFIED", "OUTDATED"]);
 const alertDecisions = new Set(["YES", "NO", "NEEDS_REVIEW"]);
@@ -114,3 +114,40 @@ function engineOf(value: unknown): AnalysisResult["engine"] | undefined {
     engine.graphEdges = raw.graphEdges;
   return engine;
 }
+export function findingReview(workspace: Workspace, finding: AnalysisFinding) {
+  const direct = workspace.reviews.filter((review) => review.findingId === finding.id && (!review.findingReason || review.findingReason === finding.reason) && finding.claimIds.includes(review.claimId)).at(-1);
+  if (direct) return direct;
+  // Legacy claim reviews apply only when every cited claim has the same latest
+  // decision. Supporting one claim cannot dismiss a multi-claim contradiction.
+  const reviews = finding.claimIds.map((id) => workspace.reviews.filter((review) => review.claimId === id && !review.findingId).at(-1));
+  if (!reviews.length || reviews.some((review) => !review || review.decision !== reviews[0]?.decision)) return undefined;
+  return reviews.at(-1);
+}
+
+export function findingState(workspace: Workspace, finding: AnalysisFinding) {
+  const review = findingReview(workspace, finding);
+  const status = review?.decision ?? finding.status;
+  const alertDecision = review
+    ? status === "CONTRADICTED" ? "YES" : status === "UNVERIFIED" ? "NEEDS_REVIEW" : "NO"
+    : finding.alertDecision;
+  return { review, status, alertDecision };
+}
+
+export function findingScope(text: string, claims: Claim[], locale: string): string {
+  const scopes = [...new Set(claims.map((claim) => claim.scope))];
+  if (!scopes.length || scopes.includes("BOND")) return text;
+  const labels: Record<string, string[]> = {
+    PORTFOLIO: ["Portfolio scope", "Phạm vi danh mục", "投資組合範圍"],
+    ISSUER: ["Issuer scope", "Phạm vi tổ chức phát hành", "發行人範圍"],
+    PROJECT: ["Project scope", "Phạm vi dự án", "項目範圍"],
+    PROGRAMME: ["Programme scope", "Phạm vi chương trình", "計劃範圍"],
+    UNKNOWN: ["Unknown scope", "Phạm vi chưa xác định", "範圍未確定"],
+  };
+  const index = locale === "vi" ? 1 : locale === "zh" ? 2 : 0;
+  const scope = scopes.map((value) => labels[value]?.[index] ?? value).join(" / ");
+  for (const bondId of new Set(claims.map((claim) => claim.bondId).filter(Boolean))) {
+    text = text.replaceAll(`bond ${bondId}`, scope).replaceAll(`債券 ${bondId}`, scope);
+  }
+  return text;
+}
+

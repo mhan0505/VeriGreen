@@ -16,6 +16,7 @@
     "Document–bond applicability is a source-backed proposal, pending confirmation",
     "Report retains exact PDF page, unknown publication date and pending review status",
     "Human review history and captured claim survive a full reload",
+    "Finding review updates badges, conclusion and queue, keeps automated audit and isolates other rules on the same claim",
     "Record-pack restore returns the workspace and pinned PDF page after clearing IndexedDB",
     "Evidence export includes history; analysis exports exclude human decisions and gate replay by publication date",
     "Library, source reader and claim dialog fit a 390px mobile viewport",
@@ -64,6 +65,14 @@
     }
   ],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"

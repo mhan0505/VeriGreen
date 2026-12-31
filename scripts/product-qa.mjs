@@ -275,6 +275,53 @@ try {
   await page.getByText("Review history (2)", { exact: true }).waitFor();
   checks.push("Human review history and captured claim survive a full reload");
 
+  // Separate workspace: resolve a finding without silently dismissing another
+  // rule on the same claim. Automated output stays available in the audit UI.
+  const reviewContext = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const reviewPage = await reviewContext.newPage();
+  observe(reviewPage);
+  const reviewPack = structuredClone(devPack);
+  reviewPack.claims = reviewPack.claims.slice(0, 1).map((claim) => ({ ...claim, scope: "PORTFOLIO", scopeDescription: "Eligible investments" }));
+  const reviewClaimId = reviewPack.claims[0].id;
+  const reviewEvidence = reviewPack.claims[0].evidenceIds;
+  reviewPack.evidence = reviewPack.evidence.filter((item) => reviewEvidence.includes(item.id));
+  const fakeFindings = ["G6", "G7"].map((rule) => ({
+    id: `F-${rule}-review-regression`, claimIds: [reviewClaimId], evidenceIds: reviewEvidence,
+    status: "CONTRADICTED", alertDecision: "YES",
+    reason: `Metric (bond ${reviewPack.claims[0].bondId}) requires a review.`, nextAction: "Check the source.",
+  }));
+  await reviewPage.route("**/analyze", async (route) => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ contractVersion: "sentinel-analysis-v1", requestId: route.request().postDataJSON().requestId, findings: fakeFindings }),
+  }));
+  await reviewPage.goto(baseUrl);
+  await reviewPage.getByRole("button", { name: "No, go to workspace", exact: true }).click();
+  await reviewPage.locator('input[type="file"][accept=".json,application/json"]').setInputFiles({
+    name: "review-regression.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(reviewPack)),
+  });
+  await reviewPage.getByRole("tab", { name: "Evidence 1", exact: true }).waitFor();
+  await reviewPage.getByRole("tab", { name: "Findings 0", exact: true }).click();
+  await reviewPage.getByRole("button", { name: "Run analysis", exact: true }).click();
+  const firstFinding = reviewPage.getByRole("heading", { name: fakeFindings[0].id, exact: true }).locator("../..");
+  await reviewPage.getByRole("heading", { name: fakeFindings[0].id, exact: true }).waitFor();
+  assert.match(await firstFinding.innerText(), /Portfolio scope/);
+  const record = async (card) => {
+    await card.locator("select[name=decision]").selectOption("SUPPORTED");
+    await card.locator("textarea[name=reason]").fill("QA: source reviewed; alert dismissed with evidence.");
+    await card.getByRole("button", { name: "Record human review", exact: true }).click();
+    await card.getByText("Resolved: SUPPORTED", { exact: true }).waitFor();
+  };
+  await record(firstFinding);
+  await reviewPage.getByRole("tab", { name: "Review queue 1", exact: true }).waitFor();
+  assert.match(await firstFinding.innerText(), /Original automated result/);
+  const secondFinding = reviewPage.getByRole("heading", { name: fakeFindings[1].id, exact: true }).locator("../..");
+  assert.equal(await secondFinding.getByText("YES", { exact: true }).count(), 1);
+  await record(secondFinding);
+  await reviewPage.getByRole("tab", { name: "Review queue 0", exact: true }).waitFor();
+  await reviewPage.screenshot({ path: join(output, `${prefix}-resolved-findings.png`), fullPage: true });
+  checks.push("Finding review updates badges, conclusion and queue, keeps automated audit and isolates other rules on the same claim");
+  await reviewContext.close();
+
   const records = JSON.parse(
     await exported(page, page.getByRole("button", { name: "Export records", exact: true })),
   );

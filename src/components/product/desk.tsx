@@ -3,6 +3,7 @@ import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { pdfReaderHref } from "@/lib/product/links";
+import { findingReview, findingScope, findingState } from "@/lib/product/analysis";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
@@ -380,14 +381,19 @@ function FindingDetails({
   const delta = comparable ? end - start : null;
   const pct = comparable && start !== 0 && delta !== null ? (delta / Math.abs(start)) * 100 : null;
   const formatValue = (claim: Claim) => `${claim.valueRaw}${claim.unit ? ` ${claim.unit}` : ""}`;
+  const state = findingState(workspace, finding);
   const conclusion =
-    finding.alertDecision === "YES"
+    state.review?.decision === "SUPPORTED"
+      ? `${t("Resolved")}: SUPPORTED`
+      : state.review?.decision === "OUTDATED"
+        ? `${t("Resolved")}: OUTDATED`
+        : state.alertDecision === "YES"
       ? t("Contradiction — alert raised")
-      : finding.alertDecision === "NEEDS_REVIEW"
+      : state.alertDecision === "NEEDS_REVIEW"
         ? t("Uncertain — human review required")
         : t("Status update — no alert");
   const decisions = workspace.reviews
-    .filter((review) => finding.claimIds.includes(review.claimId))
+    .filter((review) => review.findingId === finding.id || (!review.findingId && finding.claimIds.includes(review.claimId)))
     .sort((left, right) => (left.reviewedAt < right.reviewedAt ? -1 : left.reviewedAt > right.reviewedAt ? 1 : 0));
   const latest = decisions[decisions.length - 1];
   const lastClaim = last;
@@ -716,7 +722,13 @@ export function ProductDesk() {
           (!claim.bondId || claim.bondId === activeBond.id))) &&
       `${claim.text} ${claim.scopeDescription}`.toLowerCase().includes(query.toLowerCase()),
   );
-  const pending = claims.filter((claim) => !latestReview(workspace, claim));
+  const pending = claims.filter((claim) => {
+    const related = analysis?.result.findings.filter((finding) => finding.claimIds.includes(claim.id)) ?? [];
+    if (related.length && related.every((finding) => findingReview(workspace, finding) && findingState(workspace, finding).alertDecision === "NO")) return false;
+    if (related.some((finding) => findingState(workspace, finding).alertDecision !== "NO")) return true;
+    const review = latestReview(workspace, claim);
+    return !review || review.decision === "UNVERIFIED";
+  });
   const reconciliation = useMemo(() => workspaceReconciliation(workspace), [workspace]);
   const budgetUsd = Number(budgetInput);
   const budgetValid = Number.isFinite(budgetUsd) && budgetUsd >= 0;
@@ -1968,6 +1980,7 @@ export function ProductDesk() {
       const review: Workspace["reviews"][number] = {
         id: newId("review"),
         claimId: claim.id,
+        ...(field(data, "findingId") ? { findingId: field(data, "findingId"), findingReason: field(data, "findingReason") } : {}),
         decision: field(data, "decision") as Workspace["reviews"][number]["decision"],
         reason: field(data, "reason"),
         reviewedAt: new Date().toISOString(),
@@ -2530,7 +2543,7 @@ export function ProductDesk() {
                     </Panel>
                     <Panel>
                       <h3 className="text-lg font-medium">{t("Current handoff")}</h3>
-                      <p className="mt-2 text-sm text-muted">{analysis ? `${analysis.result.findings.length} ${t("findings")} · ${analysis.result.findings.filter((finding) => finding.alertDecision === "YES").length} ${t("YES alerts")} · ${analysis.result.findings.filter((finding) => finding.alertDecision === "NEEDS_REVIEW").length} ${t("need human review")}` : t("No graph result is attached to this cycle yet.")}</p>
+                      <p className="mt-2 text-sm text-muted">{analysis ? `${analysis.result.findings.length} ${t("findings")} · ${analysis.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "YES").length} ${t("YES alerts")} · ${analysis.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length} ${t("need human review")}` : t("No graph result is attached to this cycle yet.")}</p>
                       {analysis && <Button className="mt-4" onClick={() => setView("findings")}>{t("Open findings and review")}</Button>}
                     </Panel>
                   </div>
@@ -2585,6 +2598,7 @@ export function ProductDesk() {
                       const relatedEvidence = finding.evidenceIds
                         .map((id) => workspace.evidence.find((item) => item.id === id))
                         .filter((item) => !!item);
+                      const { review, status: effectiveStatus, alertDecision: effectiveAlert } = findingState(workspace, finding);
                       return (
                         <Panel key={finding.id}>
                           <div className="flex flex-wrap items-center gap-2">
@@ -2594,27 +2608,28 @@ export function ProductDesk() {
                             )}
                             <Badge
                               tone={
-                                finding.status === "UNVERIFIED"
+                                effectiveStatus === "UNVERIFIED"
                                   ? "warning"
-                                  : finding.status === "CONTRADICTED"
+                                  : effectiveStatus === "CONTRADICTED"
                                     ? "danger"
-                                    : finding.status === "OUTDATED"
+                                    : effectiveStatus === "OUTDATED"
                                       ? "muted"
                                       : "neutral"
                               }
-                              accent={finding.status === "SUPPORTED"}
+                              accent={effectiveStatus === "SUPPORTED"}
                             >
-                              {finding.status}
+                              {review && effectiveAlert === "NO" ? `${t("Resolved")}: ` : ""}{effectiveStatus}
                             </Badge>
                             <Badge
-                              tone={finding.alertDecision === "YES" ? "danger" : finding.alertDecision === "NEEDS_REVIEW" ? "warning" : "neutral"}
-                              accent={finding.alertDecision === "NO"}
+                              tone={effectiveAlert === "YES" ? "danger" : effectiveAlert === "NEEDS_REVIEW" ? "warning" : "neutral"}
+                              accent={effectiveAlert === "NO"}
                             >
-                              {finding.alertDecision}
+                              {effectiveAlert}
                             </Badge>
                           </div>
+                          {review && <p className="mt-2 text-xs text-muted">{t("Original automated result")}: <s>{finding.status} · {finding.alertDecision}</s> · {review.reason}</p>}
                           <p className="mt-2 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")}</p>
-                           <p className="mt-4 text-sm leading-relaxed">{translateFinding(locale, finding.reason)}</p>
+                            <p className="mt-4 text-sm leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>
                            <p className="mt-2 text-sm text-muted">{t("Next action:")} {" "}{translateFinding(locale, finding.nextAction)}</p>
                           <FindingDetails
                             finding={finding}
@@ -2657,6 +2672,8 @@ export function ProductDesk() {
                               className="mt-5 flex flex-col gap-4 border-t border-line pt-4"
                               onSubmit={(event) => reviewClaim(event)}
                             >
+                              <input type="hidden" name="findingId" value={finding.id} />
+                              <input type="hidden" name="findingReason" value={finding.reason} />
                               <p className="text-xs text-muted">{t("Record a human decision for a claim in this finding.")}</p>
                               <Field label={t("Claim to review")}>
                                 <select name="claimId" className={inputClass} defaultValue={relatedClaims[0].id}>

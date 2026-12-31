@@ -108,3 +108,11 @@ The 31 December cut updates the facts (engine 1.2.0, G1–G8, 81 tests, 37 QA, 4
 - No greenwashing, fraud, breach or compliance conclusion; no investment, legal or financial advice. No `YES` alert is asserted in the DEV pilot.
 - The demo does not show AI extraction, report generation or the passage helper's live `/api/explain` call (paid SCNet calls); Product QA covers extraction, report drafting, the glossary, the off-topic gate, one scoped model answer and explicit no-key degradation separately. The graph engine runs both locally (:8787) and hosted (verigreen-analysis.vercel.app); the recording uses the local instance.
 - Not OCR, not live/scheduled ingestion, not server-side multi-user storage. State lives in the demo browser’s IndexedDB.
+# Current correction (31 December 2026)
+
+Engine 1.2.1: MTR's rounded narrative and precise table total do not contradict
+each other. Expect G1 + G5 only; no G6/YES. Historical script sections below
+that demonstrate G6 on this pair must be replaced when recording. Finding
+reviews now resolve the displayed alert and queue while keeping automated
+output in the audit. Portfolio/Issuer claims display their actual scope.
+

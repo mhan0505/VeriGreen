@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateAnalysisResult } from "./analysis.ts";
+import { validateAnalysisResult, findingState, findingScope } from "./analysis.ts";
 import { validateWorkspace } from "./workspace.ts";
 
 const packUrl = new URL("../../../../FinGraph_GreenBond_Data/05_Product_Bridge/workspace_dev.json", import.meta.url);
@@ -27,6 +27,31 @@ test("valid findings are accepted with their request ID", () => {
 
 test("empty findings are valid", () => {
   assert.deepEqual(validateAnalysisResult({ ...valid, findings: [] }, workspace).findings, []);
+});
+
+test("finding review resolves only the selected alert and retains the engine result", () => {
+  const input = structuredClone(workspace);
+  const finding = validateAnalysisResult(valid, input).findings[0];
+  finding.status = "CONTRADICTED";
+  finding.alertDecision = "YES";
+  input.reviews.push({ id: "review-1", claimId: finding.claimIds[0], findingId: finding.id,
+    findingReason: finding.reason, decision: "SUPPORTED", reason: "Rounded values agree", reviewedAt: "2026-12-31T12:00:00.000Z" });
+  assert.equal(findingState(input, finding).status, "SUPPORTED");
+  assert.equal(findingState(input, finding).alertDecision, "NO");
+  assert.equal(findingState(input, { ...finding, id: "another-finding" }).alertDecision, "YES");
+  assert.equal(finding.status, "CONTRADICTED");
+  assert.equal(findingState(input, { ...finding, reason: "A new conflict" }).alertDecision, "YES");
+  input.reviews.push({ ...input.reviews.at(-1)!, id: "review-2", decision: "UNVERIFIED" });
+  assert.equal(findingState(input, finding).alertDecision, "NEEDS_REVIEW");
+  assert.equal(validateWorkspace(input).reviews.at(-1)?.findingId, finding.id);
+});
+
+test("finding wording uses portfolio or issuer scope without changing bond-scoped claims", () => {
+  const claim = { ...workspace.claims[0], bondId: "B001", scope: "PORTFOLIO" as const };
+  assert.equal(findingScope("Metric (bond B001)", [claim], "en"), "Metric (Portfolio scope)");
+  assert.equal(findingScope("Metric (bond B001)", [{ ...claim, scope: "ISSUER" }], "vi"), "Metric (Phạm vi tổ chức phát hành)");
+  assert.equal(findingScope("指標（債券 B001）", [claim], "zh"), "指標（投資組合範圍）");
+  assert.equal(findingScope("Metric (bond B001)", [{ ...claim, scope: "BOND" }], "en"), "Metric (bond B001)");
 });
 
 test("unknown claim references name the finding and claim", () => {

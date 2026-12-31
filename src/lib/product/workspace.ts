@@ -87,7 +87,7 @@ export function validateWorkspace(input: unknown): Workspace {
 }
 
 export function latestReview(workspace: Workspace, claim: Claim): ClaimReview | undefined {
-  return workspace.reviews.filter((row) => row.claimId === claim.id).at(-1);
+  return workspace.reviews.filter((row) => row.claimId === claim.id && !row.findingId).at(-1);
 }
 
 /** A date-only publication is available after that entire calendar day in replay. */

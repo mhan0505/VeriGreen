@@ -93,6 +93,8 @@ const evidenceSchema = z.object({
 const reviewSchema = z.object({
   id,
   claimId: id,
+  findingId: id.optional(),
+  findingReason: z.string().optional(),
   decision: z.enum(["SUPPORTED", "CONTRADICTED", "UNVERIFIED", "OUTDATED"]),
   reason: z.string().min(1),
   reviewedAt: z.iso.datetime(),
