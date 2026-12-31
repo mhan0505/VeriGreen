@@ -3,6 +3,7 @@ import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { pdfReaderHref } from "@/lib/product/links";
+import { ocrConfidenceBand, ocrNeedsReview, ocrPdfPage } from "@/lib/product/ocr";
 import { findingReview, findingScope, findingState, validateAnalysisResult } from "@/lib/product/analysis";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
@@ -622,6 +623,16 @@ export function ProductDesk() {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [claimScope, setClaimScope] = useState<Claim["scope"]>("UNKNOWN");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [ocrBusy, setOcrBusy] = useState("");
+  const [ocrError, setOcrError] = useState("");
+  const [ocrPreview, setOcrPreview] = useState<{
+    documentId: string;
+    page: number;
+    text: string;
+    confidence: number;
+    engine: string;
+    needsReview: boolean;
+  } | null>(null);
   const [runs, setRuns] = useState<ExtractionRun[]>([]);
   const [extractPages, setExtractPages] = useState<number[]>([]);
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
@@ -960,6 +971,74 @@ export function ProductDesk() {
     } finally {
       setBusy("");
     }
+  }
+
+  /** Run opt-in OCR on the current page; the result is shown for confirmation
+   *  first and is never written into the workspace automatically. */
+  async function runOcrOnCurrentPage() {
+    if (!currentDoc || !pdfUrl || ocrBusy) return;
+    setOcrError("");
+    setOcrPreview(null);
+    setOcrBusy(t("Running OCR on this device…"));
+    try {
+      const result = await ocrPdfPage(pdfUrl, pageNumber, setOcrBusy);
+      if (!result.text.trim()) {
+        setOcrError(t("OCR found no readable text on this page. Try a clearer scan or enter the passage manually."));
+        return;
+      }
+      setOcrPreview({
+        documentId: currentDoc.id,
+        page: pageNumber,
+        text: result.text,
+        confidence: result.confidence,
+        engine: result.engine,
+        needsReview: ocrNeedsReview(result),
+      });
+    } catch (reason) {
+      setOcrError(
+        `${t("OCR could not run in this browser.")} ${messageOf(reason)}`,
+      );
+    } finally {
+      setOcrBusy("");
+    }
+  }
+
+  async function acceptOcrPreview() {
+    if (!ocrPreview) return;
+    const preview = ocrPreview;
+    await perform(t("Saving OCR text…"), async () => {
+      const next: Workspace = {
+        ...workspace,
+        documents: workspace.documents.map((doc) =>
+          doc.id === preview.documentId
+            ? {
+                ...doc,
+                pages: doc.pages.map((page) =>
+                  page.number === preview.page
+                    ? {
+                        ...page,
+                        text: preview.text,
+                        ocr: {
+                          engine: preview.engine,
+                          confidence: preview.confidence,
+                          at: new Date().toISOString(),
+                          needsReview: preview.needsReview,
+                        },
+                      }
+                    : page,
+                ),
+              }
+            : doc,
+        ),
+      };
+      await commit(next);
+      setOcrPreview(null);
+      setNotice(
+        preview.needsReview
+          ? t("OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims.")
+          : t("OCR text saved. Check it against the PDF before capturing claims."),
+      );
+    });
   }
 
   async function importPilot() {
@@ -2619,6 +2698,61 @@ export function ProductDesk() {
                   {currentPage.text ||
                     t("No selectable text on this page. OCR is needed before capturing evidence.")}
                 </div>
+                {currentPage.ocr && (
+                  <p className="mt-3 text-xs text-muted" data-ocr-source={currentPage.ocr.needsReview ? "review" : "ok"}>
+                    {t("OCR text")} · {currentPage.ocr.engine} · {t("confidence")} {currentPage.ocr.confidence}% ·{" "}
+                    {currentPage.ocr.needsReview ? t("flagged for review — check against the PDF") : t("check against the PDF")}
+                  </p>
+                )}
+                <section className="mt-4 border-t border-line pt-4" aria-label={t("OCR for scanned pages")}>
+                  {!currentPage.text.trim() && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        disabled={disabled || !pdfUrl || !!ocrBusy}
+                        onClick={() => void runOcrOnCurrentPage()}
+                      >
+                        <Sparkles size={14} />
+                        {ocrBusy ? ocrBusy : t("OCR this page")}
+                      </Button>
+                      <p className="text-xs text-muted">
+                        {t("Runs on this device only. The OCR text is shown for your confirmation before it is saved.")}
+                      </p>
+                    </div>
+                  )}
+                  {ocrError && (
+                    <p role="alert" className="mt-2 text-xs text-amber-300">
+                      {ocrError}
+                    </p>
+                  )}
+                  {ocrPreview && ocrPreview.documentId === currentDoc.id && ocrPreview.page === pageNumber && (
+                    <div
+                      className="mt-3 rounded-md border border-line bg-surface-2 p-3"
+                      data-ocr-preview
+                      data-ocr-band={ocrConfidenceBand(ocrPreview.confidence)}
+                    >
+                      <p className="text-xs font-medium">
+                        {t("OCR preview")} · {t("confidence")} {ocrPreview.confidence}% · {ocrPreview.engine}
+                        {ocrPreview.needsReview && (
+                          <span className="ml-2 text-amber-300">{t("Low confidence — review carefully")}</span>
+                        )}
+                      </p>
+                      <pre className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-line bg-bg p-3 text-xs leading-relaxed">
+                        {ocrPreview.text}
+                      </pre>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        <Button variant="primary" disabled={disabled} onClick={() => void acceptOcrPreview()}>
+                          {t("Use this OCR text")}
+                        </Button>
+                        <Button variant="ghost" className="border border-line" onClick={() => setOcrPreview(null)}>
+                          {t("Discard")}
+                        </Button>
+                      </div>
+                      <p className="mt-2 text-xs text-muted">
+                        {t("OCR text is machine-generated and is not verified evidence. Confirm it against the PDF before capturing claims.")}
+                      </p>
+                    </div>
+                  )}
+                </section>
               </Panel>
             </>
           ) : (

@@ -234,6 +234,23 @@ ISIN not recorded|Chưa ghi ISIN|尚未記錄 ISIN
 not recorded|chưa ghi nhận|未記錄
 no model|không có mô hình|無模型
 No selectable text on this page. OCR is needed before capturing evidence.|Trang này không có văn bản để chọn. Cần OCR trước khi ghi nhận bằng chứng.|此頁無可選取文字。擷取證據前須先進行 OCR。
+OCR this page|OCR trang này|對此頁執行 OCR
+OCR text|Văn bản OCR|OCR 文字
+confidence|độ tin cậy|信心度
+flagged for review — check against the PDF|được đánh dấu cần rà soát — đối chiếu với PDF|已標記待覆核 — 請對照 PDF
+check against the PDF|đối chiếu với PDF|對照 PDF
+OCR for scanned pages|OCR cho trang quét|掃描頁面 OCR
+Runs on this device only. The OCR text is shown for your confirmation before it is saved.|Chỉ chạy trên thiết bị này. Văn bản OCR được hiển thị để bạn xác nhận trước khi lưu.|僅在此裝置上執行。儲存前會先顯示 OCR 文字供你確認。
+OCR preview|Xem trước OCR|OCR 預覽
+Low confidence — review carefully|Độ tin cậy thấp — hãy rà soát kỹ|信心度低 — 請仔細覆核
+Use this OCR text|Dùng văn bản OCR này|使用此 OCR 文字
+Discard|Bỏ qua|捨棄
+OCR text is machine-generated and is not verified evidence. Confirm it against the PDF before capturing claims.|Văn bản OCR do máy tạo ra và không phải bằng chứng đã xác minh. Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字由機器產生，並非已核實證據。擷取陳述前請對照 PDF。
+OCR found no readable text on this page. Try a clearer scan or enter the passage manually.|OCR không tìm thấy văn bản đọc được trên trang này. Hãy thử bản quét rõ hơn hoặc nhập đoạn văn thủ công.|此頁 OCR 找不到可讀文字。請嘗試更清晰的掃描檔或手動輸入段落。
+OCR could not run in this browser.|Không thể chạy OCR trong trình duyệt này.|此瀏覽器無法執行 OCR。
+Saving OCR text…|Đang lưu văn bản OCR…|正在儲存 OCR 文字…
+OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims.|Đã lưu văn bản OCR với cờ rà soát (độ tin cậy thấp). Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字已以覆核旗標儲存（低信心度）。擷取陳述前請對照 PDF。
+OCR text saved. Check it against the PDF before capturing claims.|Đã lưu văn bản OCR. Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字已儲存。擷取陳述前請對照 PDF。
 Review pending|Chờ rà soát|待覆核
 Batch stopped:|Đã dừng lô:|批次已停止：
 Accepted claims from finished pages were saved.|Các phát biểu đã chấp nhận từ những trang hoàn tất đã được lưu.|已完成頁面所接受的陳述已儲存。

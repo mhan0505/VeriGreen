@@ -57,7 +57,21 @@ const bondSchema = z.object({
   identityStatus: z.enum(["CONFIRMED", "NEEDS_REVIEW"]),
   identityNote: z.string(),
 });
-const pageSchema = z.object({ number: z.number().int().positive(), text: z.string() });
+const pageSchema = z.object({
+  number: z.number().int().positive(),
+  text: z.string(),
+  // Present only when the page text came from opt-in OCR. `source` stays
+  // "PDF_TEXT" for native text; OCR pages carry engine and confidence so the
+  // UI can flag uncertain text and the graph never treats it as verified.
+  ocr: z
+    .object({
+      engine: z.string().max(60),
+      confidence: z.number().int().min(0).max(100),
+      at: z.iso.datetime(),
+      needsReview: z.boolean(),
+    })
+    .optional(),
+});
 const documentSchema = z.object({
   id,
   issuerId: id,
