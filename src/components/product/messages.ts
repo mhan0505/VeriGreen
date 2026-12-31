@@ -264,6 +264,7 @@ Next reminder|Nhắc tiếp theo|下次提醒
 Reminders are off.|Đang tắt nhắc.|提醒已關閉。
 Run one cycle to start the reminder clock.|Chạy một chu kỳ để bắt đầu đếm nhắc.|執行一次循環以開始計算提醒。
 This is a local reminder, not a background job: nothing is sent anywhere until you press Run monitoring cycle.|Đây là nhắc cục bộ, không phải tác vụ chạy nền: không có gì được gửi đi cho đến khi bạn nhấn Chạy chu kỳ giám sát.|這只是本機提醒，並非背景工作：按下執行監察循環前不會傳送任何內容。
+Sign in to open and save your workspace. Sign-in is enabled for this deployment, so a signed-out browser cannot read or change review records.|Hãy đăng nhập để mở và lưu không gian làm việc. Bản triển khai này đã bật đăng nhập, nên trình duyệt chưa đăng nhập không thể đọc hay thay đổi hồ sơ rà soát.|請登入以開啟並儲存工作區。此部署已啟用登入，未登入的瀏覽器無法讀取或更改覆核紀錄。
 no figure|không có số liệu|無數值
 Generating report…|Đang tạo báo cáo…|正在產生報告…
 unknown model|chưa rõ mô hình|模型不明

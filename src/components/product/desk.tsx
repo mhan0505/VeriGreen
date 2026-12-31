@@ -4,6 +4,9 @@ import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { pdfReaderHref } from "@/lib/product/links";
 import { ocrConfidenceBand, ocrNeedsReview, ocrPdfPage } from "@/lib/product/ocr";
+import { authEnabled } from "@/lib/auth/client";
+import { useCurrentUser } from "@/lib/auth/use-current-user";
+import { resolveTenant } from "@/lib/product/tenant";
 import {
   loadSchedule,
   markCycleCompleted,
@@ -71,6 +74,7 @@ import {
   validateWorkspace,
 } from "@/lib/product/workspace";
 import {
+  configureStorageTenant,
   loadPdf,
   hasMatchingPdf,
   loadWorkspace,
@@ -606,6 +610,13 @@ export function ProductDesk() {
   const [guide, setGuide] = useState<"ask" | "steps" | null>(null);
   const guideButton = useRef<HTMLButtonElement>(null);
   const runsLoadRef = useRef(0);
+  const currentUser = useCurrentUser();
+  // Auth is OFF by default (VITE_AUTH_ENABLED=false) → local tenant, unchanged
+  // storage. When a deployment turns sign-in on, records are scoped per user.
+  const tenant = useMemo(
+    () => resolveTenant({ authEnabled, user: currentUser }),
+    [currentUser],
+  );
   const t = (text: string) => translate(locale, text);
   const statusLabel = (status: string) =>
     status === "SUPPORTED"
@@ -730,6 +741,17 @@ export function ProductDesk() {
 
   useEffect(() => {
     let active = true;
+    configureStorageTenant(tenant);
+    if (tenant.anonymous) {
+      // Sign-in is enabled but nobody is signed in: do not read a previous
+      // user's records and do not pretend the workspace is empty.
+      setWorkspace(emptyWorkspace);
+      setStoredAnalyses([]);
+      setAnalysis(null);
+      setStorageReady(false);
+      setReady(true);
+      return () => { active = false; };
+    }
     loadWorkspace()
       .then((saved) => {
         if (!active) return;
@@ -776,7 +798,9 @@ export function ProductDesk() {
     return () => {
       active = false;
     };
-  }, []);
+    // Re-scope storage whenever the tenant changes (sign-in/out or user switch).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant.tenantKey, tenant.anonymous]);
 
   const activeBond = workspace.bonds.find((bond) => bond.id === bondId);
   const documents = useMemo(
@@ -2244,6 +2268,13 @@ export function ProductDesk() {
   return (
     <LocaleContext.Provider value={locale}>
     <div className="min-h-screen bg-bg text-fg">
+      {tenant.anonymous && (
+        <div role="alert" data-anonymous-tenant className="border-b border-amber-500/40 bg-amber-500/10 px-5 py-3 text-sm text-amber-200 lg:px-8">
+          <span className="mx-auto block max-w-screen-2xl">
+            {t("Sign in to open and save your workspace. Sign-in is enabled for this deployment, so a signed-out browser cannot read or change review records.")}
+          </span>
+        </div>
+      )}
       <header className="border-b border-line">
         <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-4 px-5 py-5 lg:px-8">
           <div className="flex items-center gap-3">

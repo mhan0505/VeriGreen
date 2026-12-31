@@ -14,9 +14,35 @@ const ANALYSES_STORE = "analyses";
 const AGENT_CYCLES_STORE = "agent_cycles";
 const DB_VERSION = 4;
 
+/**
+ * Optional tenant namespace (feature-flagged, see tenant.ts). Default is the
+ * shared single-user database with no prefix, so existing local data is
+ * unchanged. A signed-in tenant gets its own database name.
+ */
+let activeTenant: { databaseName: string; anonymous: boolean } = {
+  databaseName: DB_NAME,
+  anonymous: false,
+};
+
+export function configureStorageTenant(
+  tenant: { enabled: boolean; anonymous: boolean; tenantKey: string } | null,
+): void {
+  if (!tenant || !tenant.enabled || tenant.anonymous) {
+    // Single-user mode (and the anonymous auth-on state) both use the base
+    // database; the UI blocks workspace writes while anonymous.
+    activeTenant = { databaseName: DB_NAME, anonymous: Boolean(tenant?.anonymous) };
+    return;
+  }
+  activeTenant = { databaseName: `${DB_NAME}::${tenant.tenantKey}`, anonymous: false };
+}
+
+export function isAnonymousTenant(): boolean {
+  return activeTenant.anonymous;
+}
+
 async function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = indexedDB.open(activeTenant.databaseName, DB_VERSION);
     request.onupgradeneeded = () => {
       // Preserve data saved under older schemas: only create stores that are
       // missing. v2 added runs; v3 adds the extraction cache and report snapshots.
@@ -65,6 +91,8 @@ export async function saveWorkspace(
   workspace: Workspace,
   pdf?: { documentId: string; file: Blob },
 ): Promise<void> {
+  if (isAnonymousTenant())
+    throw new Error("Sign in to save this workspace. Signed-out browsers cannot write local records while sign-in is enabled.");
   const checked = validateWorkspace(workspace);
   const db = await openDatabase();
   try {
@@ -87,6 +115,8 @@ export async function replaceWorkspace(
   workspace: Workspace,
   retainedPdfIds: ReadonlySet<string> = new Set(),
 ): Promise<void> {
+  if (isAnonymousTenant())
+    throw new Error("Sign in to restore a workspace. Signed-out browsers cannot write local records while sign-in is enabled.");
   const checked = validateWorkspace(workspace);
   const db = await openDatabase();
   try {
