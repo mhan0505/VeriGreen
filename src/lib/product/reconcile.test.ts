@@ -2,7 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import type { Claim, Workspace } from "./contracts.ts";
 import { emptyWorkspace } from "./workspace.ts";
-import { reconcileClaim, workspaceReconciliation } from "./reconcile.ts";
+import {
+  decimalChange,
+  formatDecimalLocalized,
+  parseDecimalValue,
+  reconcileClaim,
+  workspaceReconciliation,
+} from "./reconcile.ts";
 
 /** Synthetic reconciliation cases, not financial evidence. */
 function claim(overrides: Partial<Claim> = {}): Claim {
@@ -153,4 +159,31 @@ test("workspaceReconciliation maps issues per claim using its own evidence and p
   const map = workspaceReconciliation(workspace);
   assert.deepEqual(map.get("claim-1"), []);
   assert.ok(map.get("claim-2")?.some((issue) => issue.code === "VALUE_NOT_ON_PAGE"));
+});
+
+test("decimal display arithmetic is exact and rejects non-numeric text", () => {
+  assert.equal(parseDecimalValue("881,474.236")?.units, 881474236n);
+  assert.equal(parseDecimalValue("881,474.236")?.scale, 3);
+  assert.equal(parseDecimalValue("29.1")?.units, 291n);
+  assert.equal(parseDecimalValue("fully allocated"), null);
+  assert.equal(parseDecimalValue("12,34"), null);
+  // The engine's G9 example: 903,722,000 -> 881,474,236 kgCO2e.
+  assert.deepEqual(decimalChange("903,722,000", "881,474,236"), {
+    delta: "-22247764",
+    percent: "-2.46",
+  });
+  // No binary floating-point residue for a value like 0.1 + 0.2.
+  assert.deepEqual(decimalChange("0.1", "0.3"), { delta: "0.2", percent: "200" });
+  assert.deepEqual(decimalChange("1.25", "1.25"), { delta: "0", percent: "0" });
+  assert.equal(decimalChange("1.25", "1.25")?.percent, "0");
+  assert.deepEqual(decimalChange("0", "5"), { delta: "5", percent: null });
+  assert.equal(decimalChange("not numeric", "5"), null);
+});
+
+test("localized decimal formatting keeps every digit and the locale grouping", () => {
+  assert.equal(formatDecimalLocalized("903722000", "en", { signed: true }), "903,722,000");
+  assert.equal(formatDecimalLocalized("-22247764", "en"), "-22,247,764");
+  assert.equal(formatDecimalLocalized("+126", "en", { signed: true }), "+126");
+  assert.equal(formatDecimalLocalized("881474.236", "vi"), "881.474,236");
+  assert.equal(formatDecimalLocalized("123456789012345678901234567890", "en"), "123,456,789,012,345,678,901,234,567,890");
 });

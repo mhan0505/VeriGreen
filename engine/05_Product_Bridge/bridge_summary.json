@@ -1,0 +1,76 @@
+{
+  "built_at": "2026-12-26T17:41:46.643Z",
+  "schema_version": "green-bond-v2",
+  "as_of_date": "2025-12-31",
+  "usage": "DEV integration pack; not evaluation gold and not a verified absence/presence conclusion.",
+  "counts": {
+    "issuers": 1,
+    "bonds": 1,
+    "documents": 5,
+    "claims": 16,
+    "evidence": 16,
+    "document_bond_links": 4,
+    "reviews": 0
+  },
+  "documents": [
+    {
+      "doc_id": "D001",
+      "filename": "D001_AAHK_Framework.pdf",
+      "publication_date": "2022-01-03",
+      "precision": "DAY",
+      "time_basis": "DIRECT_DOCUMENT_RELEASE",
+      "sha256": "aabc6700bc9682d9bfb1a29e5f329ca351bf785d8f1f6314e3a22847c24a0f32"
+    },
+    {
+      "doc_id": "D002",
+      "filename": "D002_AAHK_SecondPartyOpinion.pdf",
+      "publication_date": "2021-11-29",
+      "precision": "DAY",
+      "time_basis": "DIRECT_DOCUMENT_RELEASE",
+      "sha256": "22ca3118f282052677a4a5fffe7c7e718d15105f6af05e9f7cd74aa3aa02f76f"
+    },
+    {
+      "doc_id": "D003",
+      "filename": "D003_AAHK_Report_2024_25.pdf",
+      "publication_date": "2025-08-29",
+      "precision": "DAY",
+      "time_basis": "REPORT_PACKAGE_RELEASE",
+      "sha256": "a0f39eb7cfcd1c2ae1496838b651194f3ffb99c92e9c609af508ac7cdcc247db"
+    },
+    {
+      "doc_id": "D004",
+      "filename": "D004_AAHK_Report_2023_24.pdf",
+      "publication_date": "2024-08-30",
+      "precision": "DAY",
+      "time_basis": "REPORT_PACKAGE_RELEASE",
+      "sha256": "bfa1679d1ddf85f8f0d357c1bbb2b5d6b0849a592ba0a9dab6cb56e59b011cec"
+    },
+    {
+      "doc_id": "D005",
+      "filename": "D005_AAHK_Report_2022_23.pdf",
+      "publication_date": "2023-09-04",
+      "precision": "DAY",
+      "time_basis": "REPORT_PACKAGE_RELEASE",
+      "sha256": "687d9f25aed77d40ae03750751c91682513d361eada865a238ea56b4a5dbe53b"
+    }
+  ],
+  "replay": {
+    "as_of": "2025-12-31",
+    "included_documents": [
+      "D001",
+      "D002",
+      "D003",
+      "D004",
+      "D005"
+    ],
+    "claims": 16
+  },
+  "checks": [
+    "source SHA-256 matches the pinned manifests",
+    "page counts match the pinned manifests",
+    "every evidence and link quote occurs on its cited PDF page",
+    "each publication date cites a saved web evidence snapshot in web_evidence/manifest.json (the date itself is stated in verified_documents.csv)",
+    "claim and link IDs are unique and references resolve",
+    "human reviews are empty; this pack is not gold"
+  ]
+}

@@ -415,7 +415,10 @@ export type AnalysisRecord = {
   resultId: string;
   at: string;
   source: string;
+  /** SHA-256 of the canonical workspace snapshot the analysis was run on. */
   inputHash: string;
+  /** SHA-256 of the human review-decisions snapshot at run time (newer records). */
+  reviewHash?: string;
   requestId: string;
   result: AnalysisResult;
 };
@@ -478,8 +481,14 @@ export type AgentCycleRecord = {
   summary: string;
   steps: { tool: string; reason: string; state: string }[];
   analysisResultId: string | null;
+  /** Graph request that produced the findings, when a comparison step ran. */
+  analysisRequestId?: string | null;
+  /** "http" for the live graph service, "file" for the approved DEV replay. */
+  source?: string | null;
   engineVersion: string | null;
   findingCount: number;
+  /** True when the cycle ended with findings awaiting a human decision. */
+  needsHumanReview?: boolean;
 };
 
 export async function appendAgentCycle(record: AgentCycleRecord): Promise<void> {

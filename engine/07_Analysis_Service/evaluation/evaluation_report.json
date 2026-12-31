@@ -1,0 +1,3811 @@
+{
+  "suite": "verigreen-synthetic-evaluation",
+  "generatedAt": "2026-12-31T20:22:45+00:00",
+  "disclaimer": "Hand-built evaluation suite — not an accuracy claim on real-world or issuer data. Most cases are synthetic; the real_data_mtr family is hand-labelled from verified quotes of the real MTR Sustainable Finance Report 2024 (see demo_claims_candidates.md). Figures describe this suite only.",
+  "service": {
+    "healthHttpStatus": 200,
+    "health": {
+      "status": "ok",
+      "engine": "verigreen-graph",
+      "version": "1.2.2",
+      "contract": "sentinel-analysis-v1",
+      "graphSchema": "sentinel-graph-v1",
+      "domainRules": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "genericRules": [
+        "G1",
+        "G2",
+        "G3",
+        "G4",
+        "G5",
+        "G6",
+        "G7",
+        "G8",
+        "G9"
+      ]
+    },
+    "engine": "verigreen-graph",
+    "version": "1.2.2",
+    "contract": "sentinel-analysis-v1",
+    "transport": "in-process FastAPI TestClient (GET /health, POST /analyze)"
+  },
+  "metricDefinitions": {
+    "findingMatching": "Each predicted finding from every analysis run is matched one-to-one to an expected finding by rule id prefix (R1-R4, G1-G9) and exact claim-id set (plus exact finding id where the contract fixes it); unmatched predictions are false positives and unmatched expectations are false negatives.",
+    "precisionRecallF1": "Precision = TP/(TP+FP), Recall = TP/(TP+FN), F1 = 2PR/(P+R), measured at finding level over all analysis runs. Synthetic suite figures only.",
+    "falseYesAlerts": "Predicted findings with alertDecision YES that do not match an expected finding whose expected alertDecision is YES (target 0).",
+    "evidenceTraceCoverage": "Share of predicted findings whose claimIds all exist in the request workspace, whose evidenceIds all exist in the workspace, and where every evidenceId is listed on at least one cited claim (target 100%).",
+    "schemaViolationsCaught": "Invalid payloads rejected with a 4xx HTTP status divided by all invalid payloads sent (target 100%).",
+    "determinism": "Repeated identical HTTP requests (same JSON body: 3x on the rich live workspace, 2x on the mixed replay workspace) returning byte-identical response bodies (target: identical).",
+    "expectedFindings": "Expectations are derived from the pipeline rule logic (R1-R4 in run_rules.py, G1-G9 in generic_rules.py) and the sentinel-analysis-v1 contract; the report is regenerated from the actual run results each time this script executes."
+  },
+  "headline": {
+    "casesPassed": 41,
+    "casesTotal": 41,
+    "casesPassRate": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "findingLevel": {
+      "truePositives": 46,
+      "falsePositives": 0,
+      "falseNegatives": 0,
+      "predictedFindings": 46,
+      "expectedFindings": 46,
+      "analysisRunsWithResults": 33
+    },
+    "falseYesAlerts": 0,
+    "falseYesTarget": 0,
+    "evidenceTraceCoverage": 1.0,
+    "evidenceTraceCoveredFindings": 48,
+    "evidenceTraceTotalFindings": 48,
+    "findingsWithZeroEvidenceIds": 1,
+    "schemaViolationsCaught": {
+      "rejected": 9,
+      "total": 9,
+      "rate": 1.0
+    },
+    "determinism": {
+      "repeatedRunsIdentical": true,
+      "checks": [
+        {
+          "case": "replay_id_skips_generic_keeps_domain",
+          "label": "replay-mixed",
+          "repeatCount": 2,
+          "identical": true,
+          "responseSha256": "6fe8216c93e4e82052387bb725b94fff0b5080946296cbc35985f5594aa16fa4"
+        },
+        {
+          "case": "repeated_live_requests_byte_identical",
+          "label": "rich-live-3x",
+          "repeatCount": 3,
+          "identical": true,
+          "responseSha256": "64aeb700bbbcdd1ad2463d18121b6490ed3876d98e7e81cf055018802b6a99c8"
+        }
+      ]
+    }
+  },
+  "perFamily": {
+    "domain_findings": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "cases": [
+        "r2_increase_6051_to_6177",
+        "r2_decrease_needs_review",
+        "r1_allocation_status_change",
+        "r3_emissions_drop_flat_energy",
+        "r4_missing_latest_financing_ratio"
+      ]
+    },
+    "generic_findings": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "cases": [
+        "g1_unit_change",
+        "g2_scope_change",
+        "g3_basis_change",
+        "g6_same_period_contradiction",
+        "rich_workspace_live_fires_G1_G2_G3_G5_G6"
+      ]
+    },
+    "negative_no_finding": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "cases": [
+        "r2_same_value_two_periods_no_finding",
+        "unrelated_metric_change_no_findings",
+        "identical_same_period_duplicates_no_g6"
+      ]
+    },
+    "replay_determinism": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "cases": [
+        "replay_id_skips_generic_keeps_domain",
+        "repeated_live_requests_byte_identical"
+      ]
+    },
+    "multi_bond_isolation": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "cases": [
+        "same_metric_period_two_bonds_no_g6",
+        "per_bond_r2_chains_not_merged",
+        "per_bond_g1_chains_own_claims"
+      ]
+    },
+    "unknown_pub_date_replay": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "cases": [
+        "undated_claims_only_in_g5_finding",
+        "historical_replay_dated_r2_and_undated_g5_separate"
+      ]
+    },
+    "metric_normalization": {
+      "total": 3,
+      "passed": 3,
+      "failed": 0,
+      "cases": [
+        "fuzzy_metric_spellings_join_one_chain_g1",
+        "word_order_variant_g6_still_fires",
+        "distinct_metrics_never_merge"
+      ]
+    },
+    "server_quote_verification": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "cases": [
+        "quote_not_on_page_fires_g7",
+        "clean_quotes_no_g7"
+      ]
+    },
+    "commitment_gap": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "cases": [
+        "commitment_gap_fires_g8_not_g6",
+        "commitment_met_no_g8"
+      ]
+    },
+    "real_data_mtr": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "cases": [
+        "mtr_real_page10_claims_g5_only",
+        "mtr_real_rounding_pair_g1_g5_no_false_g6"
+      ]
+    },
+    "schema_violations": {
+      "total": 9,
+      "passed": 9,
+      "failed": 0,
+      "cases": [
+        "missing_evidence_reference",
+        "unsupported_contract_version",
+        "invalid_json_body",
+        "non_dict_json_body",
+        "unknown_bond_reference",
+        "unknown_document_reference",
+        "duplicate_claim_id",
+        "invalid_scope_enum",
+        "invalid_event_type_enum"
+      ]
+    },
+    "contract_echo": {
+      "total": 2,
+      "passed": 2,
+      "failed": 0,
+      "cases": [
+        "contract_echo_rich_live",
+        "contract_echo_replay_domain_finding"
+      ]
+    },
+    "gap_probes": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "cases": [
+        "g4_reachable_via_empty_evidence_ids"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "r2_increase_6051_to_6177",
+      "family": "domain_findings",
+      "description": "AAHK-like T2 Concourse allocation rises 6,051 -> 6,177 HK$ million across dated reports; expect F-R2 SUPPORTED / NO with the +126 (+2.1%) reason.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r2-inc",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "id": "F-R2-B-EVAL-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "reasonContains": [
+                "6,051 → 6,177 HK$ million",
+                "+126 (+2.1%)",
+                "từ 2024-03-31 đến 2025-03-31"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r2-inc",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R2-B-EVAL-1",
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-EVAL-1): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "r2_decrease_needs_review",
+      "family": "domain_findings",
+      "description": "T2 Concourse allocation falls 6,177 -> 6,051 HK$ million; a decrease is UNVERIFIED / NEEDS_REVIEW.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r2-dec",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "id": "F-R2-B-EVAL-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "reasonContains": [
+                "6,177 → 6,051 HK$ million",
+                "giảm -126 (-2%)",
+                "từ 2024-03-31 đến 2025-03-31"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r2-dec",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R2-B-EVAL-1",
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-EVAL-1): 6,177 → 6,051 HK$ million, giảm -126 (-2%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "r1_allocation_status_change",
+      "family": "domain_findings",
+      "description": "Allocation status moves Partially allocated -> Fully allocated across two periods; expect F-R1 SUPPORTED / NO.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r1",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R1",
+              "claimIds": [
+                "C-R1-1",
+                "C-R1-2"
+              ],
+              "id": "F-R1-B-EVAL-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-R1-1",
+                "EV-C-R1-2"
+              ],
+              "reasonContains": [
+                "Partially allocated (tại 2024-06-30) sang Fully allocated (tại 2025-06-30)",
+                "không phải mâu thuẫn"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r1",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R1-B-EVAL-1",
+              "rule": "R1",
+              "claimIds": [
+                "C-R1-1",
+                "C-R1-2"
+              ],
+              "evidenceIds": [
+                "EV-C-R1-1",
+                "EV-C-R1-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Trạng thái vốn của B-EVAL-1 cập nhật từ Partially allocated (tại 2024-06-30) sang Fully allocated (tại 2025-06-30). Đây là cập nhật trạng thái, không phải mâu thuẫn."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "r3_emissions_drop_flat_energy",
+      "family": "domain_findings",
+      "description": "Estimated emissions fall 5,000 -> 4,000 tCO2e/year while estimated energy stays at 12,000 MWh.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r3",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R3",
+              "claimIds": [
+                "C-R3-E1",
+                "C-R3-E2",
+                "C-R3-M1",
+                "C-R3-M2"
+              ],
+              "id": "F-R3-B-EVAL-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-R3-E1",
+                "EV-C-R3-E2",
+                "EV-C-R3-M1",
+                "EV-C-R3-M2"
+              ],
+              "reasonContains": [
+                "12,000 MWh",
+                "5,000 → 4,000 tCO2e/year (-1,000, -20%)",
+                "từ 2024-06-30 đến 2025-06-30"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r3",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 14,
+            "graphEdges": 25,
+            "quotesChecked": 4,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R3-B-EVAL-1",
+              "rule": "R3",
+              "claimIds": [
+                "C-R3-E1",
+                "C-R3-E2",
+                "C-R3-M1",
+                "C-R3-M2"
+              ],
+              "evidenceIds": [
+                "EV-C-R3-E1",
+                "EV-C-R3-E2",
+                "EV-C-R3-M1",
+                "EV-C-R3-M2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Điện tiết kiệm ước tính giữ nguyên 12,000 MWh; CO₂e tránh được ước tính 5,000 → 4,000 tCO2e/year (-1,000, -20%) từ 2024-06-30 đến 2025-06-30. Các claim này chưa đủ khẳng định nguyên nhân duy nhất hay hiệu quả thực đo giảm."
+            },
+            {
+              "id": "F-G9-B-EVAL-1-1",
+              "rule": "G9",
+              "claimIds": [
+                "C-R3-M1",
+                "C-R3-M2"
+              ],
+              "evidenceIds": [
+                "EV-C-R3-M1",
+                "EV-C-R3-M2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Metric \"Estimated annual avoided emissions\" (bond B-EVAL-1) thay đổi từ 5,000 tCO2e/year (FY2024) sang 4,000 tCO2e/year (FY2025): -1000000 tCO2e/year (-20.00%). Đây là thông tin thay đổi theo kỳ, không phải mâu thuẫn."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "r4_missing_latest_financing_ratio",
+      "family": "domain_findings",
+      "description": "Financing-ratio claim is dated 2024-06-30 but allocation runs to 2025-06-30; expect F-R4 UNVERIFIED / NEEDS_REVIEW.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r4",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R4",
+              "claimIds": [
+                "C-R4-FIN",
+                "C-R4-ALLOC"
+              ],
+              "id": "F-R4-B-EVAL-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-R4-FIN",
+                "EV-C-R4-ALLOC"
+              ],
+              "reasonContains": [
+                "2024-06-30 (45)",
+                "cập nhật đến 2025-06-30",
+                "tỷ lệ ở kỳ 2025-06-30"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-r4",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 15,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R4-B-EVAL-1",
+              "rule": "R4",
+              "claimIds": [
+                "C-R4-FIN",
+                "C-R4-ALLOC"
+              ],
+              "evidenceIds": [
+                "EV-C-R4-FIN",
+                "EV-C-R4-ALLOC"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ được ghi tại 2024-06-30 (45), còn claim phân bổ của B-EVAL-1 cập nhật đến 2025-06-30. Gói này không có claim xác nhận tỷ lệ ở kỳ 2025-06-30; điều đó chưa chứng minh báo cáo gốc không có thông tin ấy."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "g1_unit_change",
+      "family": "generic_findings",
+      "description": "Consecutive claims of one metric switch HK$ million -> HK$ thousand; expect G1 UNVERIFIED / NEEDS_REVIEW.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g1",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-G1-1",
+                "C-G1-2"
+              ],
+              "id": "F-G1-B-EVAL-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-G1-1",
+                "EV-C-G1-2"
+              ],
+              "reasonContains": [
+                "đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g1",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-EVAL-1-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-G1-1",
+                "C-G1-2"
+              ],
+              "evidenceIds": [
+                "EV-C-G1-1",
+                "EV-C-G1-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds allocated\" (bond B-EVAL-1) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "g2_scope_change",
+      "family": "generic_findings",
+      "description": "Community investment appears under PROJECT and BOND scopes for the same bond; expect G2 UNVERIFIED / NEEDS_REVIEW.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g2",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G2",
+              "claimIds": [
+                "C-G2-1",
+                "C-G2-2"
+              ],
+              "id": "F-G2-B-EVAL-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-G2-1",
+                "EV-C-G2-2"
+              ],
+              "reasonContains": [
+                "Metric \"Community investment\" của bond B-EVAL-1 xuất hiện ở nhiều phạm vi: BOND, PROJECT."
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g2",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 8,
+            "graphEdges": 12,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G2-B-EVAL-1-1",
+              "rule": "G2",
+              "claimIds": [
+                "C-G2-1",
+                "C-G2-2"
+              ],
+              "evidenceIds": [
+                "EV-C-G2-1",
+                "EV-C-G2-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Metric \"Community investment\" của bond B-EVAL-1 xuất hiện ở nhiều phạm vi: BOND, PROJECT. So sánh theo thời gian có thể nối sai phạm vi."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "g3_basis_change",
+      "family": "generic_findings",
+      "description": "Consecutive claims change basis ESTIMATE -> REPORTED_ACTUAL; expect G3 SUPPORTED / NO.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g3",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G3",
+              "claimIds": [
+                "C-G3-1",
+                "C-G3-2"
+              ],
+              "id": "F-G3-B-EVAL-1-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-G3-1",
+                "EV-C-G3-2"
+              ],
+              "reasonContains": [
+                "đổi từ ESTIMATE sang REPORTED_ACTUAL giữa 2024-06-30 và 2025-06-30"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g3",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G3-B-EVAL-1-1",
+              "rule": "G3",
+              "claimIds": [
+                "C-G3-1",
+                "C-G3-2"
+              ],
+              "evidenceIds": [
+                "EV-C-G3-1",
+                "EV-C-G3-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Cơ sở số liệu của metric \"Waste diverted\" (bond B-EVAL-1) đổi từ ESTIMATE sang REPORTED_ACTUAL giữa 2024-06-30 và 2025-06-30. Số ước tính và số thực đo không so sánh trực tiếp."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "g6_same_period_contradiction",
+      "family": "generic_findings",
+      "description": "Two dated claims for the same metric/scope/period report 150 vs 155; expect G6 CONTRADICTED / YES.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g6",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G6",
+              "claimIds": [
+                "C-G6-1",
+                "C-G6-2"
+              ],
+              "id": "F-G6-B-EVAL-1-1",
+              "status": "CONTRADICTED",
+              "alert": "YES",
+              "evidenceIds": [
+                "EV-C-G6-1",
+                "EV-C-G6-2"
+              ],
+              "reasonContains": [
+                "cùng kỳ FY2024",
+                "150 HK$ million",
+                "155 HK$ million"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-g6",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G6-B-EVAL-1-1",
+              "rule": "G6",
+              "claimIds": [
+                "C-G6-1",
+                "C-G6-2"
+              ],
+              "evidenceIds": [
+                "EV-C-G6-1",
+                "EV-C-G6-2"
+              ],
+              "status": "CONTRADICTED",
+              "alertDecision": "YES",
+              "reason": "Hai claim cùng kỳ FY2024 của metric \"Proceeds allocated\" (bond B-EVAL-1) ghi giá trị khác nhau: 150 HK$ million (tại 2024-06-30) và 155 HK$ million (tại 2024-09-30)."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "rich_workspace_live_fires_G1_G2_G3_G5_G6",
+      "family": "generic_findings",
+      "description": "Non-AAHK workspace with a chain, a basis change, a scope clash, an undated document and a same-period contradiction fires exactly G1, G2, G3, G5, G6 with stable ids and verdicts.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "rich-live",
+          "requestId": "run-live-eval-rich",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "id": "F-G1-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "reasonContains": [
+                "đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30"
+              ]
+            },
+            {
+              "rule": "G2",
+              "claimIds": [
+                "C-RICH-3",
+                "C-RICH-5"
+              ],
+              "id": "F-G2-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-3",
+                "EV-C-RICH-5"
+              ],
+              "reasonContains": [
+                "nhiều phạm vi: BOND, PROJECT"
+              ]
+            },
+            {
+              "rule": "G3",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "id": "F-G3-B-RICH-1-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "reasonContains": [
+                "đổi từ REPORTED_ACTUAL sang ESTIMATE giữa 2023-06-30 và 2024-06-30"
+              ]
+            },
+            {
+              "rule": "G5",
+              "claimIds": [
+                "C-RICH-3"
+              ],
+              "id": "F-G5-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-3"
+              ],
+              "reasonContains": [
+                "các claim C-RICH-3 (bond B-RICH-1)"
+              ]
+            },
+            {
+              "rule": "G6",
+              "claimIds": [
+                "C-RICH-1",
+                "C-RICH-4"
+              ],
+              "id": "F-G6-B-RICH-1-1",
+              "status": "CONTRADICTED",
+              "alert": "YES",
+              "evidenceIds": [
+                "EV-C-RICH-1",
+                "EV-C-RICH-4"
+              ],
+              "reasonContains": [
+                "cùng kỳ FY2023",
+                "100 HK$ million",
+                "150 HK$ million"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "rich-live",
+          "requestId": "run-live-eval-rich",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 16,
+            "graphEdges": 29,
+            "quotesChecked": 5,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-RICH-1-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds allocated\" (bond B-RICH-1) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            },
+            {
+              "id": "F-G2-B-RICH-1-1",
+              "rule": "G2",
+              "claimIds": [
+                "C-RICH-3",
+                "C-RICH-5"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-3",
+                "EV-C-RICH-5"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Metric \"Avoided emissions\" của bond B-RICH-1 xuất hiện ở nhiều phạm vi: BOND, PROJECT. So sánh theo thời gian có thể nối sai phạm vi."
+            },
+            {
+              "id": "F-G3-B-RICH-1-1",
+              "rule": "G3",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Cơ sở số liệu của metric \"Proceeds allocated\" (bond B-RICH-1) đổi từ REPORTED_ACTUAL sang ESTIMATE giữa 2023-06-30 và 2024-06-30. Số ước tính và số thực đo không so sánh trực tiếp."
+            },
+            {
+              "id": "F-G5-B-RICH-1-1",
+              "rule": "G5",
+              "claimIds": [
+                "C-RICH-3"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-3"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Tài liệu nguồn của các claim C-RICH-3 (bond B-RICH-1) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử."
+            },
+            {
+              "id": "F-G6-B-RICH-1-1",
+              "rule": "G6",
+              "claimIds": [
+                "C-RICH-1",
+                "C-RICH-4"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-1",
+                "EV-C-RICH-4"
+              ],
+              "status": "CONTRADICTED",
+              "alertDecision": "YES",
+              "reason": "Hai claim cùng kỳ FY2023 của metric \"Proceeds allocated\" (bond B-RICH-1) ghi giá trị khác nhau: 100 HK$ million (tại 2023-06-30) và 150 HK$ million (tại 2023-06-30)."
+            }
+          ],
+          "matchedExpectedCount": 5,
+          "expectedCount": 5
+        }
+      ]
+    },
+    {
+      "name": "r2_same_value_two_periods_no_finding",
+      "family": "negative_no_finding",
+      "description": "T2 Concourse metric is identical (6,051) in two periods; no change finding may be produced.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-neg-same",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-neg-same",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [],
+          "matchedExpectedCount": 0,
+          "expectedCount": 0
+        }
+      ]
+    },
+    {
+      "name": "unrelated_metric_change_no_findings",
+      "family": "negative_no_finding",
+      "description": "Unrelated metric changes 1,200 -> 1,800 hours across periods; no domain or generic rule applies.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-neg-unrelated",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-neg-unrelated",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [],
+          "matchedExpectedCount": 0,
+          "expectedCount": 0
+        }
+      ]
+    },
+    {
+      "name": "identical_same_period_duplicates_no_g6",
+      "family": "negative_no_finding",
+      "description": "Two same-period claims report the identical value 150; G6 must not treat duplicates as a contradiction.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-neg-dup",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-neg-dup",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [],
+          "matchedExpectedCount": 0,
+          "expectedCount": 0
+        }
+      ]
+    },
+    {
+      "name": "replay_id_skips_generic_keeps_domain",
+      "family": "replay_determinism",
+      "description": "Same mixed workspace: live request returns R2 + G6; requestId prefixed run-dev-replay- returns only R2 with engine.genericApplied=false and identical repeated bytes.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live-mixed",
+          "requestId": "run-live-eval-mixed",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "id": "F-R2-B-MIX-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "reasonContains": [
+                "6,051 → 6,177 HK$ million",
+                "+126 (+2.1%)",
+                "Không cộng số của lô khác."
+              ]
+            },
+            {
+              "rule": "G6",
+              "claimIds": [
+                "C-G6-1",
+                "C-G6-2"
+              ],
+              "id": "F-G6-B-MIX-1-1",
+              "status": "CONTRADICTED",
+              "alert": "YES",
+              "evidenceIds": [
+                "EV-C-G6-1",
+                "EV-C-G6-2"
+              ],
+              "reasonContains": [
+                "cùng kỳ FY2024",
+                "150 HK$ million",
+                "155 HK$ million"
+              ]
+            }
+          ],
+          "postCount": 1
+        },
+        {
+          "label": "replay-mixed",
+          "requestId": "run-dev-replay-eval-mixed",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "id": "F-R2-B-MIX-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "reasonContains": [
+                "6,051 → 6,177 HK$ million",
+                "+126 (+2.1%)",
+                "Không cộng số của lô khác."
+              ]
+            }
+          ],
+          "postCount": 2
+        }
+      ],
+      "actual": [
+        {
+          "label": "live-mixed",
+          "requestId": "run-live-eval-mixed",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 18,
+            "graphEdges": 31,
+            "quotesChecked": 4,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R2-B-MIX-1",
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-MIX-1): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            },
+            {
+              "id": "F-G6-B-MIX-1-1",
+              "rule": "G6",
+              "claimIds": [
+                "C-G6-1",
+                "C-G6-2"
+              ],
+              "evidenceIds": [
+                "EV-C-G6-1",
+                "EV-C-G6-2"
+              ],
+              "status": "CONTRADICTED",
+              "alertDecision": "YES",
+              "reason": "Hai claim cùng kỳ FY2024 của metric \"Proceeds allocated\" (bond B-MIX-1) ghi giá trị khác nhau: 150 HK$ million (tại 2024-06-30) và 155 HK$ million (tại 2024-09-30)."
+            }
+          ],
+          "matchedExpectedCount": 2,
+          "expectedCount": 2
+        },
+        {
+          "label": "replay-mixed",
+          "requestId": "run-dev-replay-eval-mixed",
+          "httpStatus": 200,
+          "repeatCount": 2,
+          "repeatedResponsesByteIdentical": true,
+          "responseSha256": "6fe8216c93e4e82052387bb725b94fff0b5080946296cbc35985f5594aa16fa4",
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [],
+            "genericApplied": false,
+            "graphNodes": 18,
+            "graphEdges": 31
+          },
+          "findings": [
+            {
+              "id": "F-R2-B-MIX-1",
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-MIX-1): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "repeated_live_requests_byte_identical",
+      "family": "replay_determinism",
+      "description": "The rich live workspace is posted three times with the same request; raw response bytes and findings must be identical.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "rich-live-3x",
+          "requestId": "run-live-eval-determinism",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "id": "F-G1-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "reasonContains": [
+                "đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30"
+              ]
+            },
+            {
+              "rule": "G2",
+              "claimIds": [
+                "C-RICH-3",
+                "C-RICH-5"
+              ],
+              "id": "F-G2-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-3",
+                "EV-C-RICH-5"
+              ],
+              "reasonContains": [
+                "nhiều phạm vi: BOND, PROJECT"
+              ]
+            },
+            {
+              "rule": "G3",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "id": "F-G3-B-RICH-1-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "reasonContains": [
+                "đổi từ REPORTED_ACTUAL sang ESTIMATE giữa 2023-06-30 và 2024-06-30"
+              ]
+            },
+            {
+              "rule": "G5",
+              "claimIds": [
+                "C-RICH-3"
+              ],
+              "id": "F-G5-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-3"
+              ],
+              "reasonContains": [
+                "các claim C-RICH-3 (bond B-RICH-1)"
+              ]
+            },
+            {
+              "rule": "G6",
+              "claimIds": [
+                "C-RICH-1",
+                "C-RICH-4"
+              ],
+              "id": "F-G6-B-RICH-1-1",
+              "status": "CONTRADICTED",
+              "alert": "YES",
+              "evidenceIds": [
+                "EV-C-RICH-1",
+                "EV-C-RICH-4"
+              ],
+              "reasonContains": [
+                "cùng kỳ FY2023",
+                "100 HK$ million",
+                "150 HK$ million"
+              ]
+            }
+          ],
+          "postCount": 3
+        }
+      ],
+      "actual": [
+        {
+          "label": "rich-live-3x",
+          "requestId": "run-live-eval-determinism",
+          "httpStatus": 200,
+          "repeatCount": 3,
+          "repeatedResponsesByteIdentical": true,
+          "responseSha256": "64aeb700bbbcdd1ad2463d18121b6490ed3876d98e7e81cf055018802b6a99c8",
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 16,
+            "graphEdges": 29,
+            "quotesChecked": 5,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-RICH-1-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds allocated\" (bond B-RICH-1) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            },
+            {
+              "id": "F-G2-B-RICH-1-1",
+              "rule": "G2",
+              "claimIds": [
+                "C-RICH-3",
+                "C-RICH-5"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-3",
+                "EV-C-RICH-5"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Metric \"Avoided emissions\" của bond B-RICH-1 xuất hiện ở nhiều phạm vi: BOND, PROJECT. So sánh theo thời gian có thể nối sai phạm vi."
+            },
+            {
+              "id": "F-G3-B-RICH-1-1",
+              "rule": "G3",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Cơ sở số liệu của metric \"Proceeds allocated\" (bond B-RICH-1) đổi từ REPORTED_ACTUAL sang ESTIMATE giữa 2023-06-30 và 2024-06-30. Số ước tính và số thực đo không so sánh trực tiếp."
+            },
+            {
+              "id": "F-G5-B-RICH-1-1",
+              "rule": "G5",
+              "claimIds": [
+                "C-RICH-3"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-3"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Tài liệu nguồn của các claim C-RICH-3 (bond B-RICH-1) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử."
+            },
+            {
+              "id": "F-G6-B-RICH-1-1",
+              "rule": "G6",
+              "claimIds": [
+                "C-RICH-1",
+                "C-RICH-4"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-1",
+                "EV-C-RICH-4"
+              ],
+              "status": "CONTRADICTED",
+              "alertDecision": "YES",
+              "reason": "Hai claim cùng kỳ FY2023 của metric \"Proceeds allocated\" (bond B-RICH-1) ghi giá trị khác nhau: 100 HK$ million (tại 2023-06-30) và 150 HK$ million (tại 2023-06-30)."
+            }
+          ],
+          "matchedExpectedCount": 5,
+          "expectedCount": 5
+        }
+      ]
+    },
+    {
+      "name": "same_metric_period_two_bonds_no_g6",
+      "family": "multi_bond_isolation",
+      "description": "Two bonds of the same issuer report the same metric and period with different values (100 vs 200); they must not be merged into one G6 contradiction.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "two-bonds-same-period",
+          "requestId": "run-eval-mb-nog6",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "two-bonds-same-period",
+          "requestId": "run-eval-mb-nog6",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 15,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [],
+          "matchedExpectedCount": 0,
+          "expectedCount": 0
+        }
+      ]
+    },
+    {
+      "name": "per_bond_r2_chains_not_merged",
+      "family": "multi_bond_isolation",
+      "description": "Bond A (6,051 -> 6,177) and Bond B (300 -> 250) each have their own T2 Concourse chain in the same periods; expect two separate F-R2 findings, each citing only its own claims, with no G6.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "two-bonds-r2",
+          "requestId": "run-eval-mb-r2",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-A1",
+                "C-A2"
+              ],
+              "id": "F-R2-B-A",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-A1",
+                "EV-C-A2"
+              ],
+              "reasonContains": [
+                "6,051 → 6,177 HK$ million",
+                "+126 (+2.1%)",
+                "Không cộng số của lô khác."
+              ]
+            },
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-B1",
+                "C-B2"
+              ],
+              "id": "F-R2-B-B",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-B1",
+                "EV-C-B2"
+              ],
+              "reasonContains": [
+                "300 → 250 HK$ million",
+                "giảm -50 (-16.7%)",
+                "Không cộng số của lô khác."
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "two-bonds-r2",
+          "requestId": "run-eval-mb-r2",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 17,
+            "graphEdges": 30,
+            "quotesChecked": 4,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R2-B-A",
+              "rule": "R2",
+              "claimIds": [
+                "C-A1",
+                "C-A2"
+              ],
+              "evidenceIds": [
+                "EV-C-A1",
+                "EV-C-A2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-A): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            },
+            {
+              "id": "F-R2-B-B",
+              "rule": "R2",
+              "claimIds": [
+                "C-B1",
+                "C-B2"
+              ],
+              "evidenceIds": [
+                "EV-C-B1",
+                "EV-C-B2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-B): 300 → 250 HK$ million, giảm -50 (-16.7%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            }
+          ],
+          "matchedExpectedCount": 2,
+          "expectedCount": 2
+        }
+      ]
+    },
+    {
+      "name": "per_bond_g1_chains_own_claims",
+      "family": "multi_bond_isolation",
+      "description": "Both bonds have their own unit-change chain; expect two G1 findings with per-bond claim ids and the global G-rule suffix counter (F-G1-B-A-1, F-G1-B-B-2).",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "two-bonds-g1",
+          "requestId": "run-eval-mb-g1",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-A1",
+                "C-A2"
+              ],
+              "id": "F-G1-B-A-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-A1",
+                "EV-C-A2"
+              ]
+            },
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-B1",
+                "C-B2"
+              ],
+              "id": "F-G1-B-B-2",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-B1",
+                "EV-C-B2"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "two-bonds-g1",
+          "requestId": "run-eval-mb-g1",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 17,
+            "graphEdges": 30,
+            "quotesChecked": 4,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-A-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-A1",
+                "C-A2"
+              ],
+              "evidenceIds": [
+                "EV-C-A1",
+                "EV-C-A2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds allocated\" (bond B-A) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            },
+            {
+              "id": "F-G1-B-B-2",
+              "rule": "G1",
+              "claimIds": [
+                "C-B1",
+                "C-B2"
+              ],
+              "evidenceIds": [
+                "EV-C-B1",
+                "EV-C-B2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds allocated\" (bond B-B) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            }
+          ],
+          "matchedExpectedCount": 2,
+          "expectedCount": 2
+        }
+      ]
+    },
+    {
+      "name": "undated_claims_only_in_g5_finding",
+      "family": "unknown_pub_date_replay",
+      "description": "Undated document carries C-U1/C-U2 while dated document carries C-D1; G5 must list only the undated claims, UNVERIFIED / NEEDS_REVIEW.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "undated-with-dated",
+          "requestId": "run-eval-g5",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G5",
+              "claimIds": [
+                "C-U1",
+                "C-U2"
+              ],
+              "id": "F-G5-B-EVAL-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-U1",
+                "EV-C-U2"
+              ],
+              "reasonContains": [
+                "các claim C-U1, C-U2 (bond B-EVAL-1)"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "undated-with-dated",
+          "requestId": "run-eval-g5",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 12,
+            "graphEdges": 19,
+            "quotesChecked": 3,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G5-B-EVAL-1-1",
+              "rule": "G5",
+              "claimIds": [
+                "C-U1",
+                "C-U2"
+              ],
+              "evidenceIds": [
+                "EV-C-U1",
+                "EV-C-U2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Tài liệu nguồn của các claim C-U1, C-U2 (bond B-EVAL-1) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "historical_replay_dated_r2_and_undated_g5_separate",
+      "family": "unknown_pub_date_replay",
+      "description": "HISTORICAL_REPLAY request containing a dated R2 chain and an undated-document claim: R2 cites only dated claims, G5 reports only the undated claim with alert NEEDS_REVIEW, and no finding mixes them.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "historical-replay",
+          "requestId": "run-historical-eval-1",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "id": "F-R2-B-HIST-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "reasonContains": [
+                "6,051 → 6,177 HK$ million",
+                "Không cộng số của lô khác."
+              ]
+            },
+            {
+              "rule": "G5",
+              "claimIds": [
+                "C-HIST-U"
+              ],
+              "id": "F-G5-B-HIST-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-HIST-U"
+              ],
+              "reasonContains": [
+                "các claim C-HIST-U (bond B-HIST-1)"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "historical-replay",
+          "requestId": "run-historical-eval-1",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 14,
+            "graphEdges": 23,
+            "quotesChecked": 3,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-R2-B-HIST-1",
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-HIST-1): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            },
+            {
+              "id": "F-G5-B-HIST-1-1",
+              "rule": "G5",
+              "claimIds": [
+                "C-HIST-U"
+              ],
+              "evidenceIds": [
+                "EV-C-HIST-U"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Tài liệu nguồn của các claim C-HIST-U (bond B-HIST-1) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử."
+            }
+          ],
+          "matchedExpectedCount": 2,
+          "expectedCount": 2
+        }
+      ]
+    },
+    {
+      "name": "fuzzy_metric_spellings_join_one_chain_g1",
+      "family": "metric_normalization",
+      "description": "The same metric spelled 'Proceeds Allocated' and 'allocated_proceeds' must join one temporal chain and fire G1 (unit change), not be treated as unrelated metrics.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-fuzzy-g1",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-FZ-1",
+                "C-FZ-2"
+              ],
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "reasonContains": [
+                "đổi từ \"HK$ million\" sang \"HK$ thousand\""
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-fuzzy-g1",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-EVAL-1-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-FZ-1",
+                "C-FZ-2"
+              ],
+              "evidenceIds": [
+                "EV-C-FZ-1",
+                "EV-C-FZ-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds Allocated\" (bond B-EVAL-1) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "word_order_variant_g6_still_fires",
+      "family": "metric_normalization",
+      "description": "Word-order variants of one metric ('Proceeds allocated' vs 'allocated_proceeds') reporting two values for one period must still be grouped into one G6 contradiction.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-fuzzy-g6",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G6",
+              "claimIds": [
+                "C-FZ-1",
+                "C-FZ-2"
+              ],
+              "status": "CONTRADICTED",
+              "alert": "YES",
+              "reasonContains": [
+                "cùng kỳ FY2024",
+                "100 HK$ million",
+                "150 HK$ million"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-fuzzy-g6",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G6-B-EVAL-1-1",
+              "rule": "G6",
+              "claimIds": [
+                "C-FZ-1",
+                "C-FZ-2"
+              ],
+              "evidenceIds": [
+                "EV-C-FZ-1",
+                "EV-C-FZ-2"
+              ],
+              "status": "CONTRADICTED",
+              "alertDecision": "YES",
+              "reason": "Hai claim cùng kỳ FY2024 của metric \"Proceeds allocated\" (bond B-EVAL-1) ghi giá trị khác nhau: 100 HK$ million (tại 2024-06-30) và 150 HK$ million (tại 2024-06-30)."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "distinct_metrics_never_merge",
+      "family": "metric_normalization",
+      "description": "'Proceeds allocated' and 'Total proceeds allocated' are different token sets and must stay separate metrics: two same-period values (100 vs 150) produce no finding.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-distinct",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-distinct",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 8,
+            "graphEdges": 12,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [],
+          "matchedExpectedCount": 0,
+          "expectedCount": 0
+        }
+      ]
+    },
+    {
+      "name": "quote_not_on_page_fires_g7",
+      "family": "server_quote_verification",
+      "description": "An evidence quote that does not occur on the cited page text (payload bypassing client validation) is caught server-side: G7 UNVERIFIED / NEEDS_REVIEW and engine quote counts.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-quote-mismatch",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G7",
+              "claimIds": [
+                "C-QV-1"
+              ],
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "reasonContains": [
+                "C-QV-1",
+                "không tìm thấy trong văn bản của trang đã trích"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-quote-mismatch",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 6,
+            "graphEdges": 8,
+            "quotesChecked": 1,
+            "quotesMismatched": 1,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G7-B-EVAL-1-1",
+              "rule": "G7",
+              "claimIds": [
+                "C-QV-1"
+              ],
+              "evidenceIds": [
+                "EV-C-QV-1"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Trích dẫn bằng chứng của các cặp claim ← evidence sau (bond B-EVAL-1) không tìm thấy trong văn bản của trang đã trích: C-QV-1 ← EV-C-QV-1 (trang 1). Trích dẫn có thể bị lỗi trích xuất hoặc đã bị thay đổi sau khi chụp."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "clean_quotes_no_g7",
+      "family": "server_quote_verification",
+      "description": "On a workspace whose quotes all match their pages, no G7 fires and engine.quotesMismatched stays 0 while quotesChecked counts every evidence record.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-quotes-clean",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-G1-1",
+                "C-G1-2"
+              ],
+              "id": "F-G1-B-EVAL-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-G1-1",
+                "EV-C-G1-2"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-quotes-clean",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-EVAL-1-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-G1-1",
+                "C-G1-2"
+              ],
+              "evidenceIds": [
+                "EV-C-G1-1",
+                "EV-C-G1-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds allocated\" (bond B-EVAL-1) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "commitment_gap_fires_g8_not_g6",
+      "family": "commitment_gap",
+      "description": "A COMMITMENT claim (100) and a REPORTED_ACTUAL claim (80) for the same metric/period fire the G8 commitment-gap (UNVERIFIED / NEEDS_REVIEW); the mixed-basis group must not fire G6, and the informational G3 basis-change is expected.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-gap-80",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G3",
+              "claimIds": [
+                "C-COMMIT",
+                "C-ACTUAL"
+              ],
+              "status": "SUPPORTED",
+              "alert": "NO"
+            },
+            {
+              "rule": "G8",
+              "claimIds": [
+                "C-COMMIT",
+                "C-ACTUAL"
+              ],
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "reasonContains": [
+                "Cam kết",
+                "là 100",
+                "chỉ là 80"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-gap-80",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G3-B-EVAL-1-1",
+              "rule": "G3",
+              "claimIds": [
+                "C-ACTUAL",
+                "C-COMMIT"
+              ],
+              "evidenceIds": [
+                "EV-C-ACTUAL",
+                "EV-C-COMMIT"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Cơ sở số liệu của metric \"Proceeds allocated to solar projects\" (bond B-EVAL-1) đổi từ REPORTED_ACTUAL sang COMMITMENT giữa 2025-06-30 và 2025-06-30. Số ước tính và số thực đo không so sánh trực tiếp."
+            },
+            {
+              "id": "F-G8-B-EVAL-1-1",
+              "rule": "G8",
+              "claimIds": [
+                "C-COMMIT",
+                "C-ACTUAL"
+              ],
+              "evidenceIds": [
+                "EV-C-COMMIT",
+                "EV-C-ACTUAL"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Cam kết \"Proceeds allocated to solar projects\" (bond B-EVAL-1, kỳ FY2025) là 100 HK$ million nhưng số báo cáo thực tế cùng kỳ chỉ là 80 HK$ million. Khoảng cách cam kết – thực tế cần người thẩm định."
+            }
+          ],
+          "matchedExpectedCount": 2,
+          "expectedCount": 2
+        }
+      ]
+    },
+    {
+      "name": "commitment_met_no_g8",
+      "family": "commitment_gap",
+      "description": "When the reported actual (110) meets the commitment (100), G8 must stay silent; only the informational G3 basis-change fires.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-gap-met",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G3",
+              "claimIds": [
+                "C-COMMIT",
+                "C-ACTUAL"
+              ],
+              "status": "SUPPORTED",
+              "alert": "NO"
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-gap-met",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 10,
+            "graphEdges": 16,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G3-B-EVAL-1-1",
+              "rule": "G3",
+              "claimIds": [
+                "C-ACTUAL",
+                "C-COMMIT"
+              ],
+              "evidenceIds": [
+                "EV-C-ACTUAL",
+                "EV-C-COMMIT"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Cơ sở số liệu của metric \"Proceeds allocated to solar projects\" (bond B-EVAL-1) đổi từ REPORTED_ACTUAL sang COMMITMENT giữa 2025-06-30 và 2025-06-30. Số ước tính và số thực đo không so sánh trực tiếp."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "mtr_real_page10_claims_g5_only",
+      "family": "real_data_mtr",
+      "description": "Hand-labelled real-document case: C1-C4 use the verified MTR Sustainable Finance Report 2024 page-10 quotes (GHG 903,722,000 -> 881,474,236 kgCO2e; passenger-km 18,770,795,518 -> 19,601,961,573). With the report undated and the listing notice dated 2024-09-20, the expected engine output is exactly one G5 finding citing the four report claims.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-mtr-c1c4",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G5",
+              "claimIds": [
+                "C-MTR-C1",
+                "C-MTR-C2",
+                "C-MTR-C3",
+                "C-MTR-C4"
+              ],
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "reasonContains": [
+                "các claim C-MTR-C1, C-MTR-C3, C-MTR-C2, C-MTR-C4 (bond B-MTR-2034)"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-mtr-c1c4",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 14,
+            "graphEdges": 25,
+            "quotesChecked": 4,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G5-B-MTR-2034-1",
+              "rule": "G5",
+              "claimIds": [
+                "C-MTR-C1",
+                "C-MTR-C3",
+                "C-MTR-C2",
+                "C-MTR-C4"
+              ],
+              "evidenceIds": [
+                "EV-C-MTR-C1",
+                "EV-C-MTR-C3",
+                "EV-C-MTR-C2",
+                "EV-C-MTR-C4"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Tài liệu nguồn của các claim C-MTR-C1, C-MTR-C3, C-MTR-C2, C-MTR-C4 (bond B-MTR-2034) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử."
+            },
+            {
+              "id": "F-G9-B-MTR-2034-1",
+              "rule": "G9",
+              "claimIds": [
+                "C-MTR-C1",
+                "C-MTR-C2"
+              ],
+              "evidenceIds": [
+                "EV-C-MTR-C1",
+                "EV-C-MTR-C2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Metric \"Total GHG emissions from railway operation\" (bond B-MTR-2034) thay đổi từ 903,722,000 kgCO2e (2023) sang 881,474,236 kgCO2e (2024): -22247764 kgCO2e (-2.46%). Đây là thông tin thay đổi theo kỳ, không phải mâu thuẫn."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "mtr_real_rounding_pair_g1_g5_no_false_g6",
+      "family": "real_data_mtr",
+      "description": "Hand-labelled real-document case: MTR narrative rounding (HKD29.1 billion, p.2) against the table total (HKD 29,075,744,705, p.3) for the same 2024 period fires G1 (unit change), and G5 (undated report). Unit conversion and displayed precision suppress the false G6 contradiction.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "live",
+          "requestId": "run-eval-mtr-a1a2",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-MTR-A1",
+                "C-MTR-A2"
+              ],
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "reasonContains": [
+                "đổi từ \"HKD billion\" sang \"HKD\""
+              ]
+            },
+            {
+              "rule": "G5",
+              "claimIds": [
+                "C-MTR-A1",
+                "C-MTR-A2"
+              ],
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW"
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "live",
+          "requestId": "run-eval-mtr-a1a2",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 8,
+            "graphEdges": 13,
+            "quotesChecked": 2,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-MTR-2034-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-MTR-A1",
+                "C-MTR-A2"
+              ],
+              "evidenceIds": [
+                "EV-C-MTR-A1",
+                "EV-C-MTR-A2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Sustainable finance proceeds allocated to Eligible Investments\" (bond B-MTR-2034) đổi từ \"HKD billion\" sang \"HKD\" giữa 2024-12-31 và 2024-12-31. Cần rà soát trước khi so sánh số liệu."
+            },
+            {
+              "id": "F-G5-B-MTR-2034-1",
+              "rule": "G5",
+              "claimIds": [
+                "C-MTR-A1",
+                "C-MTR-A2"
+              ],
+              "evidenceIds": [
+                "EV-C-MTR-A1",
+                "EV-C-MTR-A2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Tài liệu nguồn của các claim C-MTR-A1, C-MTR-A2 (bond B-MTR-2034) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử."
+            }
+          ],
+          "matchedExpectedCount": 2,
+          "expectedCount": 2
+        }
+      ]
+    },
+    {
+      "name": "missing_evidence_reference",
+      "family": "schema_violations",
+      "description": "Claim cites an evidence id that does not exist in the workspace.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          422
+        ],
+        "rejected": true,
+        "violation": "unknown evidence reference on claim"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "error": "Invalid AnalysisRequest: Node C-R2-1 references missing evidence 'EV-DOES-NOT-EXIST'."
+        },
+        "requestId": "run-eval-bad-evidence"
+      }
+    },
+    {
+      "name": "unsupported_contract_version",
+      "family": "schema_violations",
+      "description": "contractVersion is not sentinel-analysis-v1.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          422
+        ],
+        "rejected": true,
+        "violation": "unsupported contractVersion"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "error": "Invalid AnalysisRequest: contractVersion must be sentinel-analysis-v1."
+        },
+        "requestId": "run-eval-bad-contract"
+      }
+    },
+    {
+      "name": "invalid_json_body",
+      "family": "schema_violations",
+      "description": "Request body is truncated, syntactically invalid JSON.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          400,
+          422
+        ],
+        "rejected": true,
+        "violation": "invalid JSON syntax"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "detail": [
+            {
+              "type": "json_invalid",
+              "loc": [
+                "body",
+                57
+              ],
+              "msg": "JSON decode error",
+              "input": {},
+              "ctx": {
+                "error": "Expecting value"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "non_dict_json_body",
+      "family": "schema_violations",
+      "description": "Request body is a JSON array instead of an AnalysisRequest object.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          400,
+          422
+        ],
+        "rejected": true,
+        "violation": "non-object JSON body"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "detail": [
+            {
+              "type": "dict_type",
+              "loc": [
+                "body"
+              ],
+              "msg": "Input should be a valid dictionary",
+              "input": [
+                {
+                  "contractVersion": "sentinel-analysis-v1",
+                  "requestId": "run-eval-array"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "unknown_bond_reference",
+      "family": "schema_violations",
+      "description": "Claim references a bond id that is not defined in the workspace.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          422
+        ],
+        "rejected": true,
+        "violation": "unknown bondId on claim"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "error": "Invalid AnalysisRequest: Node C-R2-1 references missing node 'B-DOES-NOT-EXIST' via bondId."
+        },
+        "requestId": "run-eval-bad-bond"
+      }
+    },
+    {
+      "name": "unknown_document_reference",
+      "family": "schema_violations",
+      "description": "Claim references a document id that is not defined in the workspace.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          422
+        ],
+        "rejected": true,
+        "violation": "unknown documentId on claim"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "error": "Invalid AnalysisRequest: Node C-R2-1 references missing node 'D-DOES-NOT-EXIST' via documentId."
+        },
+        "requestId": "run-eval-bad-doc"
+      }
+    },
+    {
+      "name": "duplicate_claim_id",
+      "family": "schema_violations",
+      "description": "Two claims share the same id (duplicate graph node id).",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          422
+        ],
+        "rejected": true,
+        "violation": "duplicate node id"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "error": "Invalid AnalysisRequest: Duplicate node id C-R2-2."
+        },
+        "requestId": "run-eval-dup-claim"
+      }
+    },
+    {
+      "name": "invalid_scope_enum",
+      "family": "schema_violations",
+      "description": "Claim scope uses an out-of-enum value (SPACESHIP); the service now enforces the client-side scope enum server-side.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          422
+        ],
+        "rejected": true,
+        "violation": "scope outside allowed enum"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "error": "Invalid AnalysisRequest: Claim C-R2-1 has scope 'SPACESHIP' outside the allowed enum ['BOND', 'ISSUER', 'PORTFOLIO', 'PROGRAMME', 'PROJECT', 'UNKNOWN']."
+        },
+        "requestId": "run-eval-bad-scope"
+      }
+    },
+    {
+      "name": "invalid_event_type_enum",
+      "family": "schema_violations",
+      "description": "Claim eventType uses an out-of-enum value (TEA_BREAK); rejected server-side.",
+      "kind": "invalid_payload",
+      "pass": true,
+      "failures": [],
+      "expected": {
+        "httpStatus": [
+          422
+        ],
+        "rejected": true,
+        "violation": "eventType outside allowed enum"
+      },
+      "actual": {
+        "httpStatus": 422,
+        "rejected": true,
+        "body": {
+          "error": "Invalid AnalysisRequest: Claim C-R2-1 has eventType 'TEA_BREAK' outside the allowed enum ['COMMITMENT_CHANGE_INCONSISTENCY', 'PROCEEDS_ALLOCATION', 'REPORTING_EVIDENCE']."
+        },
+        "requestId": "run-eval-bad-event"
+      }
+    },
+    {
+      "name": "contract_echo_rich_live",
+      "family": "contract_echo",
+      "description": "Full contract echo and traceability check on the five-finding rich live workspace: requestId echoed, ids unique, enums valid, every claim/evidence id resolves and evidence belongs to a cited claim.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "rich-contract-live",
+          "requestId": "run-live-eval-contract-rich",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G1",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "id": "F-G1-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "reasonContains": [
+                "đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30"
+              ]
+            },
+            {
+              "rule": "G2",
+              "claimIds": [
+                "C-RICH-3",
+                "C-RICH-5"
+              ],
+              "id": "F-G2-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-3",
+                "EV-C-RICH-5"
+              ],
+              "reasonContains": [
+                "nhiều phạm vi: BOND, PROJECT"
+              ]
+            },
+            {
+              "rule": "G3",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "id": "F-G3-B-RICH-1-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "reasonContains": [
+                "đổi từ REPORTED_ACTUAL sang ESTIMATE giữa 2023-06-30 và 2024-06-30"
+              ]
+            },
+            {
+              "rule": "G5",
+              "claimIds": [
+                "C-RICH-3"
+              ],
+              "id": "F-G5-B-RICH-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [
+                "EV-C-RICH-3"
+              ],
+              "reasonContains": [
+                "các claim C-RICH-3 (bond B-RICH-1)"
+              ]
+            },
+            {
+              "rule": "G6",
+              "claimIds": [
+                "C-RICH-1",
+                "C-RICH-4"
+              ],
+              "id": "F-G6-B-RICH-1-1",
+              "status": "CONTRADICTED",
+              "alert": "YES",
+              "evidenceIds": [
+                "EV-C-RICH-1",
+                "EV-C-RICH-4"
+              ],
+              "reasonContains": [
+                "cùng kỳ FY2023",
+                "100 HK$ million",
+                "150 HK$ million"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "rich-contract-live",
+          "requestId": "run-live-eval-contract-rich",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 16,
+            "graphEdges": 29,
+            "quotesChecked": 5,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G1-B-RICH-1-1",
+              "rule": "G1",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Đơn vị đo của metric \"Proceeds allocated\" (bond B-RICH-1) đổi từ \"HK$ million\" sang \"HK$ thousand\" giữa 2023-06-30 và 2024-06-30. Cần rà soát trước khi so sánh số liệu."
+            },
+            {
+              "id": "F-G2-B-RICH-1-1",
+              "rule": "G2",
+              "claimIds": [
+                "C-RICH-3",
+                "C-RICH-5"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-3",
+                "EV-C-RICH-5"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Metric \"Avoided emissions\" của bond B-RICH-1 xuất hiện ở nhiều phạm vi: BOND, PROJECT. So sánh theo thời gian có thể nối sai phạm vi."
+            },
+            {
+              "id": "F-G3-B-RICH-1-1",
+              "rule": "G3",
+              "claimIds": [
+                "C-RICH-4",
+                "C-RICH-2"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-4",
+                "EV-C-RICH-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Cơ sở số liệu của metric \"Proceeds allocated\" (bond B-RICH-1) đổi từ REPORTED_ACTUAL sang ESTIMATE giữa 2023-06-30 và 2024-06-30. Số ước tính và số thực đo không so sánh trực tiếp."
+            },
+            {
+              "id": "F-G5-B-RICH-1-1",
+              "rule": "G5",
+              "claimIds": [
+                "C-RICH-3"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-3"
+              ],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Tài liệu nguồn của các claim C-RICH-3 (bond B-RICH-1) chưa xác định ngày công bố nên bị loại khỏi phát lại lịch sử."
+            },
+            {
+              "id": "F-G6-B-RICH-1-1",
+              "rule": "G6",
+              "claimIds": [
+                "C-RICH-1",
+                "C-RICH-4"
+              ],
+              "evidenceIds": [
+                "EV-C-RICH-1",
+                "EV-C-RICH-4"
+              ],
+              "status": "CONTRADICTED",
+              "alertDecision": "YES",
+              "reason": "Hai claim cùng kỳ FY2023 của metric \"Proceeds allocated\" (bond B-RICH-1) ghi giá trị khác nhau: 100 HK$ million (tại 2023-06-30) và 150 HK$ million (tại 2023-06-30)."
+            }
+          ],
+          "matchedExpectedCount": 5,
+          "expectedCount": 5
+        }
+      ]
+    },
+    {
+      "name": "contract_echo_replay_domain_finding",
+      "family": "contract_echo",
+      "description": "Replay request (run-dev-replay-...) on the mixed workspace echoes requestId, returns only F-R2-B-MIX-1, and reports engine.genericApplied=false with engine.genericRules=[].",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "replay-contract",
+          "requestId": "run-dev-replay-contract-mixed",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "id": "F-R2-B-MIX-1",
+              "status": "SUPPORTED",
+              "alert": "NO",
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "reasonContains": [
+                "6,051 → 6,177 HK$ million",
+                "+126 (+2.1%)",
+                "Không cộng số của lô khác."
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "replay-contract",
+          "requestId": "run-dev-replay-contract-mixed",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [],
+            "genericApplied": false,
+            "graphNodes": 18,
+            "graphEdges": 31
+          },
+          "findings": [
+            {
+              "id": "F-R2-B-MIX-1",
+              "rule": "R2",
+              "claimIds": [
+                "C-R2-1",
+                "C-R2-2"
+              ],
+              "evidenceIds": [
+                "EV-C-R2-1",
+                "EV-C-R2-2"
+              ],
+              "status": "SUPPORTED",
+              "alertDecision": "NO",
+              "reason": "Phân bổ cho T2 Concourse (riêng B-MIX-1): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    },
+    {
+      "name": "g4_reachable_via_empty_evidence_ids",
+      "family": "gap_probes",
+      "description": "Server-side gap probe: a claim with evidenceIds: [] violates the client schema (min 1) but is accepted by the service (HTTP 200) and triggers G4 UNVERIFIED / NEEDS_REVIEW with empty evidenceIds. G4 is therefore unreachable on schema-valid workspaces.",
+      "kind": "analysis",
+      "pass": true,
+      "failures": [],
+      "expected": [
+        {
+          "label": "g4-empty-evidence",
+          "requestId": "run-eval-g4-probe",
+          "expectedHttpStatus": 200,
+          "expectedFindings": [
+            {
+              "rule": "G4",
+              "claimIds": [
+                "C-G4-1"
+              ],
+              "id": "F-G4-B-EVAL-1-1",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
+              "evidenceIds": [],
+              "reasonContains": [
+                "chưa có bản ghi bằng chứng: C-G4-1"
+              ]
+            }
+          ],
+          "postCount": 1
+        }
+      ],
+      "actual": [
+        {
+          "label": "g4-empty-evidence",
+          "requestId": "run-eval-g4-probe",
+          "httpStatus": 200,
+          "engine": {
+            "name": "verigreen-graph",
+            "version": "1.2.2",
+            "graphSchema": "sentinel-graph-v1",
+            "domainRules": [
+              "R1",
+              "R2",
+              "R3",
+              "R4"
+            ],
+            "genericRules": [
+              "G1",
+              "G2",
+              "G3",
+              "G4",
+              "G5",
+              "G6",
+              "G7",
+              "G8",
+              "G9"
+            ],
+            "genericApplied": true,
+            "graphNodes": 5,
+            "graphEdges": 6,
+            "quotesChecked": 0,
+            "quotesMismatched": 0,
+            "quotesUnchecked": 0
+          },
+          "findings": [
+            {
+              "id": "F-G4-B-EVAL-1-1",
+              "rule": "G4",
+              "claimIds": [
+                "C-G4-1"
+              ],
+              "evidenceIds": [],
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
+              "reason": "Các claim sau của bond B-EVAL-1 chưa có bản ghi bằng chứng: C-G4-1."
+            }
+          ],
+          "matchedExpectedCount": 1,
+          "expectedCount": 1
+        }
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "name": "missing_evidenceIds_field",
+      "description": "Claim omits the required evidenceIds key (client schema requires it); the service catches the KeyError path and answers 422 instead of 500.",
+      "httpStatus": 422,
+      "findings": []
+    },
+    {
+      "name": "evidence_quote_not_on_page",
+      "description": "Evidence quote does not occur on the cited document page; since engine 1.2.0 the service re-checks quotes itself and reports the mismatch as a G7 finding.",
+      "httpStatus": 200,
+      "findings": [
+        {
+          "id": "F-R2-B-EVAL-1",
+          "rule": "R2",
+          "claimIds": [
+            "C-R2-1",
+            "C-R2-2"
+          ],
+          "evidenceIds": [
+            "EV-C-R2-1",
+            "EV-C-R2-2"
+          ],
+          "status": "SUPPORTED",
+          "alertDecision": "NO",
+          "reason": "Phân bổ cho T2 Concourse (riêng B-EVAL-1): 6,051 → 6,177 HK$ million, tăng +126 (+2.1%) từ 2024-03-31 đến 2025-03-31. Không cộng số của lô khác."
+        },
+        {
+          "id": "F-G7-B-EVAL-1-1",
+          "rule": "G7",
+          "claimIds": [
+            "C-R2-1"
+          ],
+          "evidenceIds": [
+            "EV-C-R2-1"
+          ],
+          "status": "UNVERIFIED",
+          "alertDecision": "NEEDS_REVIEW",
+          "reason": "Trích dẫn bằng chứng của các cặp claim ← evidence sau (bond B-EVAL-1) không tìm thấy trong văn bản của trang đã trích: C-R2-1 ← EV-C-R2-1 (trang 1). Trích dẫn có thể bị lỗi trích xuất hoặc đã bị thay đổi sau khi chụp."
+        }
+      ]
+    }
+  ],
+  "anomalies": [
+    "G4 (missing-evidence) is defensive/unreachable on schema-valid workspaces: the client validateWorkspace requires every claim to carry at least one evidenceId, so a client-valid payload cannot reach G4. The service's build_graph does not enforce that min(1) rule: case 'g4_reachable_via_empty_evidence_ids' posted a claim with evidenceIds: [] and received HTTP 200 with findings [{\"id\": \"F-G4-B-EVAL-1-1\", \"status\": \"UNVERIFIED\", \"alertDecision\": \"NEEDS_REVIEW\", \"evidenceIds\": []}]. G4 is therefore reachable only through payloads that the client schema rejects.",
+    "Server validation note: a claim missing the required evidenceIds key returns HTTP 422 (the KeyError path in build_graph is caught and mapped to a 422 invalid-request response, never a 500).",
+    "Quote verification is enforced server-side since engine 1.2.0 (rule G7): the quote-not-on-page probe returned HTTP 200 with findings ['G7', 'R2']. It still fires only for payloads that bypass the client's validateWorkspace, which rejects such workspaces before the request is sent.",
+    "asOfDate is carried in the request but the engine does not filter documents by it; exclusion of undated documents from historical replay is a client-side step (createAnalysisRequest). The service flags undated-document claims with G5 (alert NEEDS_REVIEW) when they are present in the submitted workspace."
+  ],
+  "healthOk": true
+}

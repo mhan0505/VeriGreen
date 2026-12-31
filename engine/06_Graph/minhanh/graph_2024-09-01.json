@@ -1,0 +1,607 @@
+{
+  "schemaVersion": "sentinel-graph-v1",
+  "contractVersion": "sentinel-analysis-v1",
+  "requestId": "run-dev-replay-2024-09-01",
+  "asOfDate": "2024-09-01",
+  "nodes": [
+    {
+      "id": "I001",
+      "type": "Issuer",
+      "label": "Airport Authority"
+    },
+    {
+      "id": "B001",
+      "type": "Bond",
+      "label": "Green Bond 2023 - US$1bn 4.750% due 2028",
+      "issuerId": "I001",
+      "isin": "US00946AAG94 / USY000AKAF44",
+      "identityStatus": "CONFIRMED"
+    },
+    {
+      "id": "D001",
+      "type": "Document",
+      "label": "Airport Authority Sustainable Finance Framework (November 2021 version)",
+      "issuerId": "I001",
+      "docType": "FRAMEWORK",
+      "publicationDate": "2022-01-03",
+      "reportingPeriod": ""
+    },
+    {
+      "id": "D002",
+      "type": "Document",
+      "label": "Airport Authority Sustainable Finance Framework - Second-Party Opinion",
+      "issuerId": "I001",
+      "docType": "EXTERNAL_REVIEW",
+      "publicationDate": "2021-11-29",
+      "reportingPeriod": ""
+    },
+    {
+      "id": "D004",
+      "type": "Document",
+      "label": "Sustainable Finance Transactions Annual Report 2023/24",
+      "issuerId": "I001",
+      "docType": "COMBINED_REPORT",
+      "publicationDate": "2024-08-30",
+      "reportingPeriod": "FY2023/24 (1 April 2023 - 31 March 2024)"
+    },
+    {
+      "id": "D005",
+      "type": "Document",
+      "label": "Sustainable Finance Transactions Annual Report 2022/23",
+      "issuerId": "I001",
+      "docType": "COMBINED_REPORT",
+      "publicationDate": "2023-09-04",
+      "reportingPeriod": "FY2022/23 (1 April 2022 - 31 March 2023)"
+    },
+    {
+      "id": "L002",
+      "type": "Link",
+      "label": "D004 REPORT_COVERS B001",
+      "documentId": "D004",
+      "bondId": "B001",
+      "relationship": "REPORT_COVERS",
+      "status": "CONFIRMED",
+      "page": 6,
+      "quote": "2023 Green Bond AAHK issued multi-tranche US$ Bonds in January 2023"
+    },
+    {
+      "id": "L003",
+      "type": "Link",
+      "label": "D005 REPORT_COVERS B001",
+      "documentId": "D005",
+      "bondId": "B001",
+      "relationship": "REPORT_COVERS",
+      "status": "CONFIRMED",
+      "page": 6,
+      "quote": "2023 Green Bond AAHK issued multi-tranche US$ Bonds in January 2023"
+    },
+    {
+      "id": "L004",
+      "type": "Link",
+      "label": "D001 FRAMEWORK_APPLIES_TO B001",
+      "documentId": "D001",
+      "bondId": "B001",
+      "relationship": "FRAMEWORK_APPLIES_TO",
+      "status": "NEEDS_REVIEW",
+      "page": 8,
+      "quote": "The proceeds of a Green Bond/Loan under the SFF will be allocated to projects that fall under the Eligible Project Categories"
+    },
+    {
+      "id": "C003",
+      "type": "Claim",
+      "label": "As of 31 March 2024 the 2023 Green Bond was fully allocated or earmarked.",
+      "documentId": "D004",
+      "issuerId": "I001",
+      "bondId": "B001",
+      "scope": "BOND",
+      "scopeDescription": "2023 Green Bond (B001): US$1bn 4.750% notes due 12 January 2028",
+      "basis": "REPORTED_ACTUAL",
+      "eventType": "PROCEEDS_ALLOCATION",
+      "eventDate": "2024-03-31",
+      "reportingPeriod": "as of 31 March 2024",
+      "metricName": "Allocation status",
+      "valueRaw": "fully allocated or earmarked",
+      "unit": "",
+      "text": "As of 31 March 2024 the 2023 Green Bond was fully allocated or earmarked.",
+      "evidenceIds": [
+        "EV003"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C004",
+      "type": "Claim",
+      "label": "As of 31 March 2023 the 2023 Green Bond was fully allocated or earmarked and no unallocated proceeds remained to be earmarked.",
+      "documentId": "D005",
+      "issuerId": "I001",
+      "bondId": "B001",
+      "scope": "BOND",
+      "scopeDescription": "2023 Green Bond (B001): US$1bn 4.750% notes due 12 January 2028",
+      "basis": "REPORTED_ACTUAL",
+      "eventType": "PROCEEDS_ALLOCATION",
+      "eventDate": "2023-03-31",
+      "reportingPeriod": "as of 31 March 2023",
+      "metricName": "Allocation status",
+      "valueRaw": "fully allocated or earmarked",
+      "unit": "",
+      "text": "As of 31 March 2023 the 2023 Green Bond was fully allocated or earmarked and no unallocated proceeds remained to be earmarked.",
+      "evidenceIds": [
+        "EV004"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C005",
+      "type": "Claim",
+      "label": "As of 31 March 2024 HK$6,051 million of 2023 Green Bond proceeds had been allocated to the T2 Concourse.",
+      "documentId": "D004",
+      "issuerId": "I001",
+      "bondId": "B001",
+      "scope": "PROJECT",
+      "scopeDescription": "T2 Concourse",
+      "basis": "REPORTED_ACTUAL",
+      "eventType": "PROCEEDS_ALLOCATION",
+      "eventDate": "2024-03-31",
+      "reportingPeriod": "as of 31 March 2024",
+      "metricName": "Bond proceeds allocated to T2 Concourse",
+      "valueRaw": "6051",
+      "unit": "HK$ million",
+      "text": "As of 31 March 2024 HK$6,051 million of 2023 Green Bond proceeds had been allocated to the T2 Concourse.",
+      "evidenceIds": [
+        "EV005"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C007",
+      "type": "Claim",
+      "label": "The T2 Concourse is estimated to save 45,000 MWh of energy annually.",
+      "documentId": "D004",
+      "issuerId": "I001",
+      "bondId": "B001",
+      "scope": "PROJECT",
+      "scopeDescription": "T2 Concourse",
+      "basis": "ESTIMATE",
+      "eventType": "REPORTING_EVIDENCE",
+      "eventDate": "2024-03-31",
+      "reportingPeriod": "as of 31 March 2024",
+      "metricName": "Estimated annual energy savings",
+      "valueRaw": "45000",
+      "unit": "MWh/year",
+      "text": "The T2 Concourse is estimated to save 45,000 MWh of energy annually.",
+      "evidenceIds": [
+        "EV007"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C008",
+      "type": "Claim",
+      "label": "The T2 Concourse is estimated to avoid 17,500 tonnes of CO2e annually.",
+      "documentId": "D004",
+      "issuerId": "I001",
+      "bondId": "B001",
+      "scope": "PROJECT",
+      "scopeDescription": "T2 Concourse",
+      "basis": "ESTIMATE",
+      "eventType": "REPORTING_EVIDENCE",
+      "eventDate": "2024-03-31",
+      "reportingPeriod": "as of 31 March 2024",
+      "metricName": "Estimated annual avoided emissions",
+      "valueRaw": "17500",
+      "unit": "tCO2e/year",
+      "text": "The T2 Concourse is estimated to avoid 17,500 tonnes of CO2e annually.",
+      "evidenceIds": [
+        "EV008"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C011",
+      "type": "Claim",
+      "label": "At 31 March 2023 51% of 2023 Green Bond proceeds were reported as new financing.",
+      "documentId": "D005",
+      "issuerId": "I001",
+      "bondId": "B001",
+      "scope": "BOND",
+      "scopeDescription": "2023 Green Bond (B001): US$1bn 4.750% notes due 12 January 2028",
+      "basis": "REPORTED_ACTUAL",
+      "eventType": "PROCEEDS_ALLOCATION",
+      "eventDate": "2023-03-31",
+      "reportingPeriod": "as of 31 March 2023",
+      "metricName": "Share of new financing",
+      "valueRaw": "51",
+      "unit": "%",
+      "text": "At 31 March 2023 51% of 2023 Green Bond proceeds were reported as new financing.",
+      "evidenceIds": [
+        "EV011"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C012",
+      "type": "Claim",
+      "label": "At 31 March 2023 49% of 2023 Green Bond proceeds were reported as refinancing.",
+      "documentId": "D005",
+      "issuerId": "I001",
+      "bondId": "B001",
+      "scope": "BOND",
+      "scopeDescription": "2023 Green Bond (B001): US$1bn 4.750% notes due 12 January 2028",
+      "basis": "REPORTED_ACTUAL",
+      "eventType": "PROCEEDS_ALLOCATION",
+      "eventDate": "2023-03-31",
+      "reportingPeriod": "as of 31 March 2023",
+      "metricName": "Share of refinancing",
+      "valueRaw": "49",
+      "unit": "%",
+      "text": "At 31 March 2023 49% of 2023 Green Bond proceeds were reported as refinancing.",
+      "evidenceIds": [
+        "EV012"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C013",
+      "type": "Claim",
+      "label": "Sustainalytics opined that the Airport Authority Sustainable Finance Framework is credible and impactful.",
+      "documentId": "D002",
+      "issuerId": "I001",
+      "bondId": null,
+      "scope": "PROGRAMME",
+      "scopeDescription": "Airport Authority Sustainable Finance Framework (2021 version)",
+      "basis": "REVIEW_OPINION",
+      "eventType": "REPORTING_EVIDENCE",
+      "eventDate": "2021-10-29",
+      "reportingPeriod": "Second-Party Opinion completed 29 October 2021",
+      "metricName": "Review opinion",
+      "valueRaw": "",
+      "unit": "",
+      "text": "Sustainalytics opined that the Airport Authority Sustainable Finance Framework is credible and impactful.",
+      "evidenceIds": [
+        "EV013"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C015",
+      "type": "Claim",
+      "label": "AAHK intends to allocate all net proceeds from SFTs to Eligible Projects generally within the next or following two financial years after issuance.",
+      "documentId": "D001",
+      "issuerId": "I001",
+      "bondId": null,
+      "scope": "PROGRAMME",
+      "scopeDescription": "Airport Authority Sustainable Finance Framework (November 2021 version)",
+      "basis": "COMMITMENT",
+      "eventType": "PROCEEDS_ALLOCATION",
+      "eventDate": null,
+      "reportingPeriod": "",
+      "metricName": "Allocation timing commitment",
+      "valueRaw": "",
+      "unit": "",
+      "text": "AAHK intends to allocate all net proceeds from SFTs to Eligible Projects generally within the next or following two financial years after issuance.",
+      "evidenceIds": [
+        "EV015"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "EV003",
+      "type": "Evidence",
+      "label": "This issuance was fully allocated or earmarked as of 31 March 2024.",
+      "documentId": "D004",
+      "page": 6,
+      "quote": "This issuance was fully allocated or earmarked as of 31 March 2024.",
+      "pageText": "2023 Green Bond\nAAHK issued multi-tranche US$ Bonds in January 2023, which include AAHK’s second Green Bond issuance. This issuance was fully allocated \nor earmarked as of 31 March 2024.\nBond Information\nIssuer entity\nAirport Authority Hong Kong\nIssue date\n12 January 2023\nPrincipal amount of proceeds\nUS$1.0 billion\nMaturity date\n12 January 2028\nTenor\n5-year\nInterest or coupon rate\n4.75% p.a.\nISIN number of the Green Bond\nUS00946AAG94 / USY000AKAF44\nRatings (at issuance)\nAA+ by S&P Global Ratings\nCertification\nPre-issuance Stage Certificate from Hong Kong Quality Assurance Agency\nSecond-party opinion provider\nSustainalytics (on Sustainable Finance Framework)\nTotal\n7,850\nmillion\nAllocation of Green Bond Proceeds by Category\nTotal proceeds allocated and earmarked are shown by Eligible Category below.2,3\n2\t\nBased on indicative exchange rate.\n3\t\nFigures subject to rounding differences.\nin Hong Kong at The Asset Triple A Country Awards \nfor Sustainable Finance 2024\nGreen Buildings \nHK$ 6,309 million\nRenewable Energy \nHK$ 17 million\nClean Transportation \nHK$ 1,336 million\nEnergy Efficiency \nHK$ 173 million\nPollution Prevention and Control \nHK$ 4 million\n80%\nTerrestrial and Aquatic Biodiversity \nHK$ 10 million\n<1%\n17%\n<1%\n2%\n<1%\nAwarded\nBest \nGreen Bond – \nPublic Sector\nAirport Authority Hong Kong I Sustainable Finance Transactions Annual Report 2023/24\n6\n"
+    },
+    {
+      "id": "EV004",
+      "type": "Evidence",
+      "label": "This issuance was fully allocated or earmarked as of 31 March 2023. Thus, there are no unallocated proceeds yet to be earmarked.",
+      "documentId": "D005",
+      "page": 6,
+      "quote": "This issuance was fully allocated or earmarked as of 31 March 2023. Thus, there are no unallocated proceeds yet to be earmarked.",
+      "pageText": "2023 Green Bond\nAAHK issued multi-tranche US$ Bonds in January 2023, which include AAHK’s second \nGreen Bond issuance. This issuance was fully allocated or earmarked as of 31 March \n2023. Thus, there are no unallocated proceeds yet to be earmarked.\nBond Information\nIssuer entity\nAirport Authority Hong Kong\nIssue date\n12 January 2023\nPrincipal amount of proceeds\nUS$1.0 billion\nMaturity date\n12 January 2028\nTenor\n5-year\nInterest or coupon rate\n4.75% p.a.\nISIN number of the green bond\nUS00946AAG94/USY000AKAF44\nRatings (at issuance)\nAA+ by S&P Global Ratings\nCertification\nPre-issuance Stage Certificate from Hong Kong Quality \nAssurance Agency\nSecond party opinion provider\nSustainalytics (on Sustainable Finance Framework)\nAllocation of Green Bond Proceeds by Category\nTotal proceeds allocated and earmarked are shown by Eligible Category below.2\nShare of Financing vs Refinancing\nThe proportion of proceeds used as new funding for Eligible Projects and the \nproportion used as refinancing are shown below.\n2\t Based on indicative exchange rate.\nTotal\n7,850\nmillion\nHK$5,440 million\nGreen Buildings\n69%\nHK$35 million\nTerrestrial and Aquatic \nBiodiversity\n0.5%\nHK$23 million\nRenewable Energy\n0.3%\nHK$162 million\nEnergy Efficiency\n2%\nHK$15 million\nPollution Prevention and Control\n0.2%\nHK$2,175 million\nClean Transportation\n28%\nTotal\n7,850\nmillion\n\nRefinancing\n49%\n\nNew financing\n51%\nAirport Authority Hong Kong  I  Sustainable Finance Transactions Annual Report 2022/23\n5\n"
+    },
+    {
+      "id": "EV005",
+      "type": "Evidence",
+      "label": "Bond proceeds allocated (as of 31 March 2024) 2022 Green Bond: HK$5,498 million 2023 Green Bond: HK$6,051 million",
+      "documentId": "D004",
+      "page": 10,
+      "quote": "Bond proceeds allocated (as of 31 March 2024) 2022 Green Bond: HK$5,498 million 2023 Green Bond: HK$6,051 million",
+      "pageText": "T2 Concourse\nThe T2 Concourse (T2C) is a seven-level, Y-shaped airside concourse of 519,000m2 in gross floor area (GFA) and 345,000m2 in construction floor area (CFA). A key aspect of the 3RS, it features comprehensive \ndeparture, arrival and transfer functions within a sleek, modern structure. The building’s sustainability features include energy-efficient passive and smart engineering designs that minimise energy consumption \nin alignment with green building standards. Outdoors, a landscaped courtyard creates a serene environment for passengers waiting at the T2C departure level.\nProject name\nT2 Concourse\nBond proceeds allocated  \n(as of 31 March 2024)\n2022 Green Bond: HK$5,498 million\n2023 Green Bond: HK$6,051 million\nCompletion date\n2024\nProject status\nIn progress – Foundation works were completed. The superstructure works continued \nin tandem with the fit-out and building services works. \nGreen building certification\nProvisional Platinum achieved for the T2C and Air Traffic Control Tower under  \nBEAM Plus New Buildings Version 1.2 (certified February 2022)\nKey environmental features\n•\tClimate-responsive building design including high-energy-performance glazing, \noptimal spatial planning and maximised access to natural light\n•\tInstallation of photovoltaic (PV) panels covering a total area of approximately \n4,000m2 for onsite energy generation\n•\tEnergy-efficient lighting design and high-efficiency chiller system design\n•\tDemand-controlled ventilation, heat recovery and free cooling to reduce energy \nconsumption\n•\tOver 60% of construction waste to be recycled and at least 10% of recycled building \nmaterials to be used for exterior and interior components\nEstimated key \nenvironmental impacts7\n•\t45,000 MWh total annual energy savings\n•\t17,500 tonnes of CO2e avoided annually8\n•\tPV panels expected to produce approximately 690 MWh of renewable energy per \nyear, leading to 269 tonnes of CO2e avoided annually9\n•\tUp to 29% annual energy savings compared to EMSD Building Energy Codes 201810\n7\t\nT2C figures are likely to change when energy modelling is undertaken again based on the final design. \n8\t\nEstimated based on 2023 emission factor of 0.39kg CO2 from CLP Power Hong Kong Limited (CLP). \n9\t\nEnergy consumption here is 98% T2C, with the remainder accounted by the Air Traffic Control Tower, a government building on the same site. \n10\t The EMSD Building Energy Codes set out the technical guidance and details in respect of the minimum energy efficiency requirements governing the building \nservices installations defined in the Hong Kong Buildings Energy Efficiency Ordinance. It is used as a baseline to evaluate energy performance of the project. \nAirport Authority Hong Kong I Sustainable Finance Transactions Annual Report 2023/24\n10\n"
+    },
+    {
+      "id": "EV007",
+      "type": "Evidence",
+      "label": "45,000 MWh total annual energy savings",
+      "documentId": "D004",
+      "page": 10,
+      "quote": "45,000 MWh total annual energy savings",
+      "pageText": "T2 Concourse\nThe T2 Concourse (T2C) is a seven-level, Y-shaped airside concourse of 519,000m2 in gross floor area (GFA) and 345,000m2 in construction floor area (CFA). A key aspect of the 3RS, it features comprehensive \ndeparture, arrival and transfer functions within a sleek, modern structure. The building’s sustainability features include energy-efficient passive and smart engineering designs that minimise energy consumption \nin alignment with green building standards. Outdoors, a landscaped courtyard creates a serene environment for passengers waiting at the T2C departure level.\nProject name\nT2 Concourse\nBond proceeds allocated  \n(as of 31 March 2024)\n2022 Green Bond: HK$5,498 million\n2023 Green Bond: HK$6,051 million\nCompletion date\n2024\nProject status\nIn progress – Foundation works were completed. The superstructure works continued \nin tandem with the fit-out and building services works. \nGreen building certification\nProvisional Platinum achieved for the T2C and Air Traffic Control Tower under  \nBEAM Plus New Buildings Version 1.2 (certified February 2022)\nKey environmental features\n•\tClimate-responsive building design including high-energy-performance glazing, \noptimal spatial planning and maximised access to natural light\n•\tInstallation of photovoltaic (PV) panels covering a total area of approximately \n4,000m2 for onsite energy generation\n•\tEnergy-efficient lighting design and high-efficiency chiller system design\n•\tDemand-controlled ventilation, heat recovery and free cooling to reduce energy \nconsumption\n•\tOver 60% of construction waste to be recycled and at least 10% of recycled building \nmaterials to be used for exterior and interior components\nEstimated key \nenvironmental impacts7\n•\t45,000 MWh total annual energy savings\n•\t17,500 tonnes of CO2e avoided annually8\n•\tPV panels expected to produce approximately 690 MWh of renewable energy per \nyear, leading to 269 tonnes of CO2e avoided annually9\n•\tUp to 29% annual energy savings compared to EMSD Building Energy Codes 201810\n7\t\nT2C figures are likely to change when energy modelling is undertaken again based on the final design. \n8\t\nEstimated based on 2023 emission factor of 0.39kg CO2 from CLP Power Hong Kong Limited (CLP). \n9\t\nEnergy consumption here is 98% T2C, with the remainder accounted by the Air Traffic Control Tower, a government building on the same site. \n10\t The EMSD Building Energy Codes set out the technical guidance and details in respect of the minimum energy efficiency requirements governing the building \nservices installations defined in the Hong Kong Buildings Energy Efficiency Ordinance. It is used as a baseline to evaluate energy performance of the project. \nAirport Authority Hong Kong I Sustainable Finance Transactions Annual Report 2023/24\n10\n"
+    },
+    {
+      "id": "EV008",
+      "type": "Evidence",
+      "label": "17,500 tonnes of CO2e avoided annually",
+      "documentId": "D004",
+      "page": 10,
+      "quote": "17,500 tonnes of CO2e avoided annually",
+      "pageText": "T2 Concourse\nThe T2 Concourse (T2C) is a seven-level, Y-shaped airside concourse of 519,000m2 in gross floor area (GFA) and 345,000m2 in construction floor area (CFA). A key aspect of the 3RS, it features comprehensive \ndeparture, arrival and transfer functions within a sleek, modern structure. The building’s sustainability features include energy-efficient passive and smart engineering designs that minimise energy consumption \nin alignment with green building standards. Outdoors, a landscaped courtyard creates a serene environment for passengers waiting at the T2C departure level.\nProject name\nT2 Concourse\nBond proceeds allocated  \n(as of 31 March 2024)\n2022 Green Bond: HK$5,498 million\n2023 Green Bond: HK$6,051 million\nCompletion date\n2024\nProject status\nIn progress – Foundation works were completed. The superstructure works continued \nin tandem with the fit-out and building services works. \nGreen building certification\nProvisional Platinum achieved for the T2C and Air Traffic Control Tower under  \nBEAM Plus New Buildings Version 1.2 (certified February 2022)\nKey environmental features\n•\tClimate-responsive building design including high-energy-performance glazing, \noptimal spatial planning and maximised access to natural light\n•\tInstallation of photovoltaic (PV) panels covering a total area of approximately \n4,000m2 for onsite energy generation\n•\tEnergy-efficient lighting design and high-efficiency chiller system design\n•\tDemand-controlled ventilation, heat recovery and free cooling to reduce energy \nconsumption\n•\tOver 60% of construction waste to be recycled and at least 10% of recycled building \nmaterials to be used for exterior and interior components\nEstimated key \nenvironmental impacts7\n•\t45,000 MWh total annual energy savings\n•\t17,500 tonnes of CO2e avoided annually8\n•\tPV panels expected to produce approximately 690 MWh of renewable energy per \nyear, leading to 269 tonnes of CO2e avoided annually9\n•\tUp to 29% annual energy savings compared to EMSD Building Energy Codes 201810\n7\t\nT2C figures are likely to change when energy modelling is undertaken again based on the final design. \n8\t\nEstimated based on 2023 emission factor of 0.39kg CO2 from CLP Power Hong Kong Limited (CLP). \n9\t\nEnergy consumption here is 98% T2C, with the remainder accounted by the Air Traffic Control Tower, a government building on the same site. \n10\t The EMSD Building Energy Codes set out the technical guidance and details in respect of the minimum energy efficiency requirements governing the building \nservices installations defined in the Hong Kong Buildings Energy Efficiency Ordinance. It is used as a baseline to evaluate energy performance of the project. \nAirport Authority Hong Kong I Sustainable Finance Transactions Annual Report 2023/24\n10\n"
+    },
+    {
+      "id": "EV011",
+      "type": "Evidence",
+      "label": "New financing 51%",
+      "documentId": "D005",
+      "page": 6,
+      "quote": "New financing 51%",
+      "pageText": "2023 Green Bond\nAAHK issued multi-tranche US$ Bonds in January 2023, which include AAHK’s second \nGreen Bond issuance. This issuance was fully allocated or earmarked as of 31 March \n2023. Thus, there are no unallocated proceeds yet to be earmarked.\nBond Information\nIssuer entity\nAirport Authority Hong Kong\nIssue date\n12 January 2023\nPrincipal amount of proceeds\nUS$1.0 billion\nMaturity date\n12 January 2028\nTenor\n5-year\nInterest or coupon rate\n4.75% p.a.\nISIN number of the green bond\nUS00946AAG94/USY000AKAF44\nRatings (at issuance)\nAA+ by S&P Global Ratings\nCertification\nPre-issuance Stage Certificate from Hong Kong Quality \nAssurance Agency\nSecond party opinion provider\nSustainalytics (on Sustainable Finance Framework)\nAllocation of Green Bond Proceeds by Category\nTotal proceeds allocated and earmarked are shown by Eligible Category below.2\nShare of Financing vs Refinancing\nThe proportion of proceeds used as new funding for Eligible Projects and the \nproportion used as refinancing are shown below.\n2\t Based on indicative exchange rate.\nTotal\n7,850\nmillion\nHK$5,440 million\nGreen Buildings\n69%\nHK$35 million\nTerrestrial and Aquatic \nBiodiversity\n0.5%\nHK$23 million\nRenewable Energy\n0.3%\nHK$162 million\nEnergy Efficiency\n2%\nHK$15 million\nPollution Prevention and Control\n0.2%\nHK$2,175 million\nClean Transportation\n28%\nTotal\n7,850\nmillion\n\nRefinancing\n49%\n\nNew financing\n51%\nAirport Authority Hong Kong  I  Sustainable Finance Transactions Annual Report 2022/23\n5\n"
+    },
+    {
+      "id": "EV012",
+      "type": "Evidence",
+      "label": "Refinancing 49%",
+      "documentId": "D005",
+      "page": 6,
+      "quote": "Refinancing 49%",
+      "pageText": "2023 Green Bond\nAAHK issued multi-tranche US$ Bonds in January 2023, which include AAHK’s second \nGreen Bond issuance. This issuance was fully allocated or earmarked as of 31 March \n2023. Thus, there are no unallocated proceeds yet to be earmarked.\nBond Information\nIssuer entity\nAirport Authority Hong Kong\nIssue date\n12 January 2023\nPrincipal amount of proceeds\nUS$1.0 billion\nMaturity date\n12 January 2028\nTenor\n5-year\nInterest or coupon rate\n4.75% p.a.\nISIN number of the green bond\nUS00946AAG94/USY000AKAF44\nRatings (at issuance)\nAA+ by S&P Global Ratings\nCertification\nPre-issuance Stage Certificate from Hong Kong Quality \nAssurance Agency\nSecond party opinion provider\nSustainalytics (on Sustainable Finance Framework)\nAllocation of Green Bond Proceeds by Category\nTotal proceeds allocated and earmarked are shown by Eligible Category below.2\nShare of Financing vs Refinancing\nThe proportion of proceeds used as new funding for Eligible Projects and the \nproportion used as refinancing are shown below.\n2\t Based on indicative exchange rate.\nTotal\n7,850\nmillion\nHK$5,440 million\nGreen Buildings\n69%\nHK$35 million\nTerrestrial and Aquatic \nBiodiversity\n0.5%\nHK$23 million\nRenewable Energy\n0.3%\nHK$162 million\nEnergy Efficiency\n2%\nHK$15 million\nPollution Prevention and Control\n0.2%\nHK$2,175 million\nClean Transportation\n28%\nTotal\n7,850\nmillion\n\nRefinancing\n49%\n\nNew financing\n51%\nAirport Authority Hong Kong  I  Sustainable Finance Transactions Annual Report 2022/23\n5\n"
+    },
+    {
+      "id": "EV013",
+      "type": "Evidence",
+      "label": "Sustainalytics is of the opinion that the Airport Authority Sustainable Finance Framework is credible and impactful",
+      "documentId": "D002",
+      "page": 1,
+      "quote": "Sustainalytics is of the opinion that the Airport Authority Sustainable Finance Framework is credible and impactful",
+      "pageText": " \n© Sustainalytics 2021 \n \n \n  \n \nSecond-Party Opinion \nAirport Authority Sustainable Finance \nFramework \n \nEvaluation Summary \nSustainalytics is of the opinion that the Airport Authority Sustainable Finance \nFramework is credible and impactful and aligns with the Sustainability Bond Guidelines \n2021, Green Bond Principles 2021, Social Bond Principles 2021, Green Loan Principles \n2021, and Social Loan Principles 2021. This assessment is based on the following:   \n USE OF PROCEEDS\n The eligible categories for the use of proceeds – Green \nBuildings, Clean Transportation, Energy Efficiency, Renewable Energy, \nPollution Prevention and Control, Water and Wastewater Management, \nClimate Change Adaptation, Terrestrial and Aquatic Biodiversity, \nAffordable Basic Infrastructure, Employment Generation and, Socio-\nEconomic Advancement and Empowerment – are aligned with those \nrecognized by both the Green Bond Principles, Social Bond Principles, \nGreen Loan Principles, and Social Loan Principles. Sustainalytics \nconsiders that investments in the eligible categories are expected to help \nimprove the environmental impact of airport operations while increasing \naccess to basic infrastructure and stimulate employment generation in the \nHong Kong region, and advance the UN Sustainable Development Goals, \nspecifically SDG 6, 7, 8, 11, 12, 13, 14 and 15. \n \n Airport Authority internal process \nfor evaluating and selecting projects will be carried out by its Sustainability \nExecutive Taskforce (SET), which consists of the CEO and executive \ndirectors overseeing different departments. Department heads along with \nrespective project teams identify eligible projects, which receive a final \napproval from the SET. The SET will oversee the risk assessment and \nmanagement of potential eligible projects and all allocation decisions \nrelating to these. Sustainalytics considers these risk management \nsystems to be adequate and the project selection process to be in line with \nmarket practice. \n \n \n \n \n MANAGEMENT OF PROCEEDS\n Airport Authority commits to monitor and \ntrack the net proceeds via an internal register overseen by its Financial \nAccounting Department. The organization intends to allocate the net \nproceeds within two years after each issuance. Pending allocation, \nunallocated proceeds will be temporarily held in the forms of cash and \ncash equivalents, deposits, certificate of deposits or used to repay existing \nindebtedness. Airport Authority will be excluding refinancing of any debt \nthat is associated with activities/assets that are inherently emissions-\nintensive or otherwise negatively impactful. This is in line with market \npractice. \n REPORTING\n Airport Authority intends to report on allocation and impact of \nproceeds through sustainability reports on its corporate website on an \nannual basis until full allocation. Allocation reporting will include a list of \neligible projects, description of major projects, the total amount allocated \nto eligible projects, the amount of unallocated proceeds, as well as the \nshare of financing versus refinancing. In addition, Airport Authority is \ncommitted to reporting on relevant impact metrics. Sustainalytics views \nAirport Authority’s allocation and impact reporting as aligned with market \npractice. \n \nEvaluation Date \nOctober 29, 2021 \nIssuer Location \nHong Kong, China  \n \nReport Sections \n \n \nIntroduction ........................................... 2 \nSustainalytics’ Opinion .......................... 3 \nAppendices .......................................... 11 \n \n \nFor inquiries, contact the Sustainable \nFinance Solutions project team: \nBegum Gursoy (Amsterdam) \nProject Manager \nbegum.gursoy@sustainalytics.com \n(+31) 20 205 0082 \nArnab Deb (Mumbai) \nProject Support \nNilofur Thakkar (Mumbai) \nProject Support \nAnirban Sengupta (Mumbai) \nProject Support \nNicholas Gandolfo (Singapore) \nClient Relations \nsusfinance.apac@sustainalytics.com \n(+852) 3008 2391 \n \n \n \n"
+    },
+    {
+      "id": "EV015",
+      "type": "Evidence",
+      "label": "AA intends to allocate all net proceeds from the SFTs to Eligible Projects generally within next or following two financial years after the SFT issuance date",
+      "documentId": "D001",
+      "page": 13,
+      "quote": "AA intends to allocate all net proceeds from the SFTs to Eligible Projects generally within next or following two financial years after the SFT issuance date",
+      "pageText": "12\nAirport Authority Sustainable Finance Framework\nAA will maintain a register to keep track of the use of proceeds for each SFT. The register will contain the \nfollowing information including: \n(1)\nFunding Transaction: Key information including the issuer/borrower entity, transaction date, \nprincipal amount, maturity date, interest or coupon, and the ISIN number (in the case of bond \ntransaction/s).\n(2)\nAllocation of Use of Proceeds: Information including: \n•\nName and description of Eligible Projects to which the proceeds of the SFT have been allocated in \naccordance with the SFF\n•\nAmount of SFT proceeds allocated to each project\n•\nConfirmation of SET endorsement that project is considered to be an Eligible Project \n•\nAggregate amount of proceeds of SFT allocated earmarked to Eligible Projects\n•\nThe remaining balance of unallocated proceeds yet to be earmarked\n•\nOther relevant information\nThe proceeds of each SFT will only be allocated to expenditures within the last three financial years including \nthe financial year that the SFT is issued. AA intends to allocate all net proceeds from the SFTs to Eligible \nProjects generally within next or following two financial years after the SFT issuance date in accordance with \nthe evaluation and selection process set out above1. \nPending allocation, the net proceeds from the SFTs issued may be invested in cash or cash equivalents, or \nused to repay existing borrowings of AA. \nDuring the life of the SFT issued, if the designated project(s) cease to fulfil the criteria necessary for it to be \ndeemed an Eligible Project, the net proceeds will be re-allocated to an alternative Eligible Project(s) that \ncomply with the eligibility criteria outlined above in Section 2.1, as soon as reasonably practicable.\n2.4\nReporting\nAA will provide information on the allocation of the net proceeds of its SFT(s) via AA’s Sustainability Reports, \nAnnual Reports, or corporate website. Such information will be provided on an annual basis (“SFT Annual \nReporting”) until full allocation, or in the case of any material changes.\nThe SFT Annual Reporting will contain at least the following details:\n(1)\nSummary\nA list of all SFT(s) executed in the reporting period and outstanding at the reporting date and \nsummary terms of each transaction. Key information to be provided will include issuer/borrower \nentity, transaction date, principal amount of proceeds, maturity date, and interest or coupon (and in \nthe case of bonds, the ISIN number). \n(2)\nAllocation Reporting \nAA will provide the following information for the net proceeds of the relevant SFTs during the period: \nNote: \n1\nA financial year of AA runs from 1 April of a calendar year to 31 March of the next calendar year.\n"
+    }
+  ],
+  "edges": [
+    {
+      "type": "ISSUES",
+      "from": "I001",
+      "to": "B001"
+    },
+    {
+      "type": "PUBLISHES",
+      "from": "I001",
+      "to": "D001"
+    },
+    {
+      "type": "PUBLISHES",
+      "from": "I001",
+      "to": "D002"
+    },
+    {
+      "type": "PUBLISHES",
+      "from": "I001",
+      "to": "D004"
+    },
+    {
+      "type": "PUBLISHES",
+      "from": "I001",
+      "to": "D005"
+    },
+    {
+      "type": "HAS_LINK",
+      "from": "D004",
+      "to": "L002"
+    },
+    {
+      "type": "LINK_TARGETS",
+      "from": "L002",
+      "to": "B001",
+      "status": "CONFIRMED"
+    },
+    {
+      "type": "HAS_LINK",
+      "from": "D005",
+      "to": "L003"
+    },
+    {
+      "type": "LINK_TARGETS",
+      "from": "L003",
+      "to": "B001",
+      "status": "CONFIRMED"
+    },
+    {
+      "type": "HAS_LINK",
+      "from": "D001",
+      "to": "L004"
+    },
+    {
+      "type": "LINK_TARGETS",
+      "from": "L004",
+      "to": "B001",
+      "status": "NEEDS_REVIEW"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D004",
+      "to": "EV003"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D005",
+      "to": "EV004"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D004",
+      "to": "EV005"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D004",
+      "to": "EV007"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D004",
+      "to": "EV008"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D005",
+      "to": "EV011"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D005",
+      "to": "EV012"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D002",
+      "to": "EV013"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D001",
+      "to": "EV015"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV003",
+      "to": "C003"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C003",
+      "to": "D004"
+    },
+    {
+      "type": "APPLIES_TO_BOND",
+      "from": "C003",
+      "to": "B001"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV004",
+      "to": "C004"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C004",
+      "to": "D005"
+    },
+    {
+      "type": "APPLIES_TO_BOND",
+      "from": "C004",
+      "to": "B001"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV005",
+      "to": "C005"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C005",
+      "to": "D004"
+    },
+    {
+      "type": "APPLIES_TO_BOND",
+      "from": "C005",
+      "to": "B001"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV007",
+      "to": "C007"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C007",
+      "to": "D004"
+    },
+    {
+      "type": "APPLIES_TO_BOND",
+      "from": "C007",
+      "to": "B001"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV008",
+      "to": "C008"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C008",
+      "to": "D004"
+    },
+    {
+      "type": "APPLIES_TO_BOND",
+      "from": "C008",
+      "to": "B001"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV011",
+      "to": "C011"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C011",
+      "to": "D005"
+    },
+    {
+      "type": "APPLIES_TO_BOND",
+      "from": "C011",
+      "to": "B001"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV012",
+      "to": "C012"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C012",
+      "to": "D005"
+    },
+    {
+      "type": "APPLIES_TO_BOND",
+      "from": "C012",
+      "to": "B001"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV013",
+      "to": "C013"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C013",
+      "to": "D002"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV015",
+      "to": "C015"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C015",
+      "to": "D001"
+    },
+    {
+      "type": "SAME_METRIC_NEXT",
+      "from": "C004",
+      "to": "C003",
+      "metricName": "Allocation status",
+      "scope": "BOND",
+      "bondId": "B001"
+    }
+  ]
+}

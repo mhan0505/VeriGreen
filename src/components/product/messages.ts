@@ -365,6 +365,24 @@ Unverified|Chưa xác minh|未核實
 Outdated|Lỗi thời|已過時
 Budget stop|Đã dừng do ngân sách|因預算而停止
 Not run (stopped)|Chưa chạy (đã dừng)|未執行（已停止）
+from cache|từ bộ đệm|來自快取
+tokens|token|詞元
+est.|ước tính|估計
+rules|luật|規則
+schema|lược đồ|結構定義
+page hash|băm trang|頁面雜湊
+chars|ký tự|字元
+truncated to|đã cắt còn|已截斷至
+Pinned PDF path is missing for|Thiếu đường dẫn PDF đã ghim cho|找不到已固定的 PDF 路徑：
+Replayed from cache; no paid call.|Phát lại từ bộ đệm; không gọi trả phí.|從快取重播；沒有付費呼叫。
+same metric · next period|cùng chỉ số · kỳ tiếp theo|同一指標 · 下一期
+same metric · multiple scopes|cùng chỉ số · nhiều phạm vi|同一指標 · 多個範圍
+same metric · same period|cùng chỉ số · cùng kỳ|同一指標 · 同期
+EVIDENCE_FOR → page text|EVIDENCE_FOR → văn bản trang|EVIDENCE_FOR → 頁面文字
+COMMITMENT vs REPORTED_ACTUAL|CAM KẾT so với THỰC TẾ BÁO CÁO|承諾 vs 實際報告
+PUBLISHES → Document|CÔNG BỐ → Tài liệu|發佈 → 文件
+missing EVIDENCE_FOR|thiếu EVIDENCE_FOR|缺少 EVIDENCE_FOR
+PROCEEDS_ALLOCATION (by date)|PHÂN BỔ SỐ TIỀN (theo ngày)|所得款項分配（按日期）
 Completed|Hoàn tất|已完成
 Partial|Một phần|部分完成
 Failed|Thất bại|失敗
@@ -444,11 +462,11 @@ Source inventory checked:|Đã kiểm kê nguồn:|已檢查來源清單：
 evidence records|bản ghi bằng chứng|項證據紀錄
 Evidence checks complete:|Đã kiểm tra bằng chứng:|已完成證據核對：
 items need source review|mục cần rà nguồn|項目需要覆核來源
-Temporal graph comparison is running for the selected replay date.|Đang so sánh đồ thị theo ngày phát lại đã chọn.|正在按所選重播日期比較時序圖譜。
+Temporal graph comparison is running for the selected replay date.|Phân tích đồ thị đang chạy theo ngày phát lại đã chọn.|正在按所選重播日期執行圖譜分析。
 Risk classification and human follow-up are waiting.|Đang chờ phân loại rủi ro và người xử lý tiếp.|等待風險分類及人員跟進。
 Graph analysis is unavailable. Keep the source checks; no finding was created.|Phân tích đồ thị hiện không khả dụng. Giữ kết quả kiểm tra nguồn; không tạo phát hiện.|圖譜分析目前不可用。保留來源核對結果；未有建立發現。
 Connect a graph provider or use a matching approved replay, then review any returned items.|Kết nối provider đồ thị hoặc dùng replay đã duyệt khớp workspace, sau đó rà soát kết quả trả về.|連接圖譜服務，或使用與工作區相符的已核准重播，再覆核傳回項目。
-Graph comparison returned|So sánh đồ thị trả về|圖譜比較傳回
+Graph analysis produced|Phân tích đồ thị tạo ra|圖譜分析產生
 Findings are classified and source-linked. Human review remains the next decision.|Các phát hiện đã được phân loại và gắn nguồn. Bước quyết định tiếp theo thuộc về người rà soát.|發現已分類並連結來源。下一步仍由人員作出覆核決定。
 Engine status|Trạng thái engine|引擎狀態
 Check graph connection|Kiểm tra kết nối đồ thị|檢查圖譜連接
@@ -542,7 +560,92 @@ Question about the selected passage|Câu hỏi về đoạn văn đã chọn|關
 Ask about only this passage…|Chỉ hỏi về đoạn văn này…|只詢問此段落……
 Explain|Giải thích|解釋
 Explanations are a reading aid only. They never change claim, review or finding statuses.|Giải thích chỉ là hỗ trợ đọc hiểu. Không bao giờ thay đổi trạng thái phát biểu, rà soát hay phát hiện.|解釋僅供閱讀輔助，絕不會更改陳述、覆核或發現的狀態。
-Open PDF reader|Mở trình đọc PDF|開啟 PDF 閱讀器`;
+Open PDF reader|Mở trình đọc PDF|開啟 PDF 閱讀器
+claim|phát biểu|項陳述
+finding|phát hiện|項發現
+document|tài liệu|份文件
+page|trang|頁
+pages|trang|頁
+reconciliation issue|vấn đề đối chiếu|項核對問題
+reconciliation issues|vấn đề đối chiếu|項核對問題
+page finished|trang hoàn tất|頁完成
+pages finished|trang hoàn tất|頁完成
+page failed|trang lỗi|頁失敗
+pages failed|trang lỗi|頁失敗
+Accepted claims are saved as review-pending; every page attempt is in the run history.|Các phát biểu được chấp nhận được lưu ở trạng thái chờ rà soát; mọi lần thử từng trang đều có trong lịch sử chạy.|已接受的陳述會以待覆核狀態儲存；每次頁面嘗試均記錄於執行歷史。
+Select at most|Chọn tối đa|最多選擇
+findings for one report.|phát hiện cho một báo cáo.|項發現以產生一份報告。
+Report generated from|Đã tạo báo cáo từ|已產生報告，根據
+findings. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.|phát hiện. Mỗi phát hiện là đề xuất của máy với trích dẫn đã được kiểm tra; các phát biểu chưa rà soát vẫn ở trạng thái chờ và không phải kết luận xác minh.|項發現。每項發現均為機器建議並已核對引用；未經覆核的陳述維持待處理，並非驗證結論。
+Cannot open the stored PDF. The extracted page text is still available.|Không thể mở PDF đã lưu. Văn bản trang đã trích vẫn còn.|無法開啟已儲存的 PDF。已擷取的頁面文字仍然可用。
+Agent planning timed out. No review cycle was started.|Lập kế hoạch cho agent quá thời gian. Chưa bắt đầu lượt rà soát nào.|智能體規劃逾時，未有開始任何覆核週期。
+This saved analysis does not match the current workspace and cannot be restored.|Kết quả phân tích đã lưu không khớp với không gian làm việc hiện tại và không thể khôi phục.|已儲存的分析結果與目前工作區不符，無法還原。
+Marked stale — the workspace or review decisions changed since this analysis.|Đã đánh dấu cũ — không gian làm việc hoặc quyết định rà soát đã thay đổi kể từ lần phân tích này.|已標記為過時——自此次分析後，工作區或覆核決定已變更。
+pending human review|đang chờ người rà soát|待人工覆核
+finding. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.|phát hiện. Mỗi phát hiện là đề xuất của máy với trích dẫn đã được kiểm tra; các phát biểu chưa rà soát vẫn ở trạng thái chờ và không phải kết luận xác minh.|項發現。每項發現均為機器建議並已核對引用；未經覆核的陳述維持待處理，並非驗證結論。
+pending in this batch.|đang chờ trong lô này.|仍待處理。
+Existing data has not been overwritten.|Dữ liệu hiện có chưa bị ghi đè.|現有資料未被覆寫。
+Estimate only, using assumed price|Chỉ là ước tính, dùng đơn giá giả định|僅為估算，採用假設價格
+input tokens and|token đầu vào và|輸入 token 及
+output tokens. Per-page usage is recorded as an estimated cost; settled billing comes from the provider invoice.|token đầu ra. Mức dùng từng trang được ghi là chi phí ước tính; hóa đơn quyết toán lấy từ nhà cung cấp.|輸出 token。逐頁用量記錄為估算成本；最終結算以供應商帳單為準。
+Run due review cycles automatically while this tab is open|Tự động chạy lượt rà soát đến hạn khi thẻ này còn mở|此分頁開啟時自動執行到期的覆核週期
+Auto-run is waiting for graph consent. Allow graph analysis, or run cycles manually.|Tự động chạy đang chờ bạn đồng ý phân tích đồ thị. Hãy cho phép phân tích, hoặc chạy lượt thủ công.|自動執行正等待圖譜分析同意。請允許圖譜分析，或手動執行週期。
+Scheduled review cycle due — starting one bounded cycle.|Lượt rà soát theo lịch đã đến hạn — đang bắt đầu một lượt có giới hạn.|排定的覆核週期已到期——正在開始一個有界限的週期。
+Local scheduler: reminders and opt-in auto-run work only while this tab is open; nothing runs in the background or when the tab is closed.|Bộ lập lịch cục bộ: nhắc nhở và tự động chạy (tuỳ chọn) chỉ hoạt động khi thẻ này còn mở; không có gì chạy ngầm hay khi đóng thẻ.|本機排程器：提醒及選擇性自動執行僅在此分頁開啟時運作；分頁關閉或背景時不會執行任何工作。
+Detected table-like rows (check against the PDF):|Các hàng dạng bảng được phát hiện (hãy đối chiếu PDF):|偵測到類似表格的列（請對照 PDF 核對）：
+Table confidence|Độ tin cậy bảng|表格信心度
+requires human review|cần người rà soát|需要人工覆核
+Allow graph analysis?|Cho phép phân tích đồ thị?|允許圖譜分析？
+Attached analysis:|Phân tích đính kèm:|已附分析：
+Back to previous view|Quay lại chế độ xem trước|返回上一檢視
+Clear result|Xóa kết quả|清除結果
+Delete|Xóa|刪除
+Generate report from selected claims and analysis findings|Tạo báo cáo từ các phát biểu và phát hiện phân tích đã chọn|從所選陳述及分析發現產生報告
+Graph analysis needs your permission before any workspace text is sent. Nothing was sent.|Phân tích đồ thị cần bạn cho phép trước khi gửi bất kỳ văn bản nào trong không gian làm việc. Chưa có gì được gửi.|傳送任何工作區文字前，圖譜分析需要你的許可。尚未傳送任何內容。
+Graph analysis sends only the claim text, evidence quotes, cited page text and metadata described below to the configured graph service. Nothing is sent until you allow it.|Phân tích đồ thị chỉ gửi văn bản phát biểu, trích dẫn bằng chứng, văn bản trang được trích và siêu dữ liệu mô tả bên dưới tới dịch vụ đồ thị đã cấu hình. Chưa có gì được gửi cho đến khi bạn cho phép.|圖譜分析只會將下方所述的陳述文字、證據引文、所引頁面文字及中繼資料傳送至已設定的圖譜服務。在你允許前不會傳送任何內容。
+I understand — allow graph analysis|Tôi hiểu — cho phép phân tích đồ thị|我明白——允許圖譜分析
+Load|Tải|載入
+No claims yet. Capture or extract claims first.|Chưa có phát biểu. Hãy chụp hoặc trích xuất phát biểu trước.|尚未有陳述。請先擷取或抽取陳述。
+No model key is configured on the server.|Máy chủ chưa cấu hình khóa mô hình.|伺服器未設定模型金鑰。
+Not now — keep manual workflow|Chưa phải lúc này — giữ quy trình thủ công|暫不——保留手動流程
+Open source library|Mở thư viện nguồn|開啟來源庫
+Purpose: deterministic rule analysis produces findings for you to review; it never makes the final decision.|Mục đích: phân tích quy tắc xác định tạo ra các phát hiện để bạn rà soát; hệ thống không bao giờ đưa ra quyết định cuối cùng.|目的：確定性規則分析產生發現供你覆核；系統絕不作出最終決定。
+Re-run analysis|Chạy lại phân tích|重新執行分析
+Running OCR on this device…|Đang chạy OCR trên thiết bị này…|正在此裝置執行 OCR……
+Saved analysis history|Lịch sử phân tích đã lưu|已儲存分析記錄
+Stale|Cũ|已過時
+The model writes only from the selected claims, their source quotes and — when present — the automated graph findings shown above. Every factual statement is cited with document and page; reported facts, commitments, estimates and reviewer opinions stay distinct. A finding without human review stays pending and is never turned into a verification conclusion.|Mô hình chỉ viết từ các phát biểu đã chọn, trích dẫn nguồn của chúng và — nếu có — các phát hiện đồ thị tự động được hiển thị ở trên. Mọi câu thực tế đều được trích dẫn tài liệu và trang; số liệu báo cáo, cam kết, ước tính và ý kiến người rà soát được giữ tách biệt. Phát hiện chưa có người rà soát vẫn ở trạng thái chờ và không bao giờ bị biến thành kết luận xác minh.|模型僅根據所選陳述、其來源引文，以及上方顯示的自動化圖譜發現（如有）撰寫。每項事實陳述均附文件及頁碼引用；已報告事實、承諾、估算及覆核意見保持區分。未經人工覆核的發現維持待處理，絕不會變成驗證結論。
+What is sent: claim text, evidence quotes and the text of the pages those quotes cite, plus issuer/bond/document metadata.|Được gửi: văn bản phát biểu, trích dẫn bằng chứng và văn bản các trang được trích dẫn, cùng siêu dữ liệu tổ chức phát hành/trái phiếu/tài liệu.|傳送內容：陳述文字、證據引文、該等引文所引頁面的文字，以及發行人／債券／文件中繼資料。
+What stays local: PDF bytes, the local browser database and your review decisions.|Ở lại cục bộ: dữ liệu byte PDF, cơ sở dữ liệu trình duyệt cục bộ và các quyết định rà soát của bạn.|保留在本機：PDF 位元組、本機瀏覽器資料庫及你的覆核決定。
+Where: the configured graph endpoint|Nơi gửi: điểm cuối đồ thị đã cấu hình|傳送至：已設定的圖譜端點
+Workspace changed since this analysis — re-run to refresh, or clear it.|Không gian làm việc đã thay đổi kể từ lần phân tích này — hãy chạy lại để làm mới hoặc xóa kết quả.|自此次分析後工作區已變更——請重新執行以更新，或清除結果。
+hash|băm|雜湊
+Start extraction|Bắt đầu trích xuất|開始擷取
+Retry unfinished pages|Thử lại các trang chưa xong|重試未完成的頁面
+Exact source passage|Đoạn nguồn chính xác|精確來源段落
+Related bond|Trái phiếu liên quan|相關債券
+(required)|(bắt buộc)|（必填）
+(optional)|(tuỳ chọn)|（選填）
+Extracted by|Được trích xuất bởi|抽取者：
+batch|lô|批次
+empty|trống|空白
+cached|đã lưu đệm|已快取
+No claim kept. First rejection:|Không giữ phát biểu nào. Lý do từ chối đầu tiên:|未保留任何陳述。首個拒絕原因：
+No disclosure claim on this page. Nothing was invented to fill the gap.|Không có phát biểu công bố nào trên trang này. Không có nội dung nào được bịa ra để lấp chỗ trống.|此頁沒有披露陳述。沒有虛構內容填補空白。
+Bond-scoped claims were dropped: this document is not linked to a bond yet. Use Link bond, then retry this page. Nothing bond-scoped was saved.|Các phát biểu theo phạm vi trái phiếu đã bị loại: tài liệu này chưa được liên kết với trái phiếu. Hãy dùng Liên kết trái phiếu rồi thử lại trang này. Không có nội dung theo trái phiếu nào được lưu.|已捨棄債券範圍的陳述：此文件尚未連結至債券。請使用「連結債券」後重試此頁。未儲存任何債券範圍內容。
+Budget limit|Giới hạn ngân sách|預算上限
+would be exceeded by page|sẽ bị vượt quá bởi trang|將會超出於頁
+estimated|ước tính|估算
+estimated spend so far|chi tiêu ước tính đến nay|目前估算支出
+Raise the budget or deselect pages, then retry the unfinished pages.|Hãy tăng ngân sách hoặc bỏ chọn trang, rồi thử lại các trang chưa xong.|請提高預算或取消選取頁面，然後重試未完成的頁面。
+Analysis input exported:|Đã xuất dữ liệu đầu vào phân tích:|已匯出分析輸入資料：
+documents excluded by publication date.|tài liệu bị loại theo ngày công bố.|份文件因發布日期被排除。
+Human review decisions are excluded.|Các quyết định rà soát của con người được loại trừ.|人工覆核決定已排除。
+Keep the quote, scope and claim basis faithful to the source.|Giữ nguyên trích dẫn, phạm vi và cơ sở phát biểu trung thực với nguồn.|保留引文、範圍及陳述依據與來源一致。
+Queued|Đang chờ|排隊中
+Running|Đang chạy|執行中
+Empty|Trống|空白
+max|tối đa|上限`;
 
 const messages = new Map(rows.split("\n").map((row) => {
   const [en, vi, zh] = row.split("|");
@@ -557,7 +660,7 @@ Trong gói claim hiện tại, tỷ lệ tài trợ mới/tái tài trợ đư�
 Không phát cảnh báo mới; theo dõi kỳ báo cáo tiếp theo; tỷ lệ tài trợ/tái tài trợ cuối kỳ xem R4.|Không phát cảnh báo mới; tiếp tục theo dõi kỳ báo cáo tiếp theo. Xem R4 về tỷ lệ tài trợ/tái tài trợ cuối kỳ.|不發出新警示；繼續跟進下一報告期。期末新融資／再融資比例請參閱 R4。
 Không cần cảnh báo; theo dõi kỳ tiếp theo.|Không cần cảnh báo; tiếp tục theo dõi kỳ tiếp theo.|無須警示；繼續跟進下一期。
 Không kết luận hiệu quả thực đo giảm; theo dõi khi có số đo thực tế hoặc giải trình của tổ chức phát hành.|Không kết luận hiệu quả đo lường thực tế đã giảm; chờ số liệu thực đo hoặc giải trình từ tổ chức phát hành.|不應斷定實際成效下降；待取得實測數據或發行人解釋後再跟進。
-Giữ CHUA_DU/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Giữ trạng thái CHƯA ĐỦ/NEEDS_REVIEW; yêu cầu tổ chức phát hành cung cấp tỷ lệ cuối kỳ hoặc báo cáo cập nhật có bảng tính mới.|維持資料不足／NEEDS_REVIEW；向發行人索取期末比例，或補充附有更新表格的報告。`;
+Giữ CHƯA ĐỦ/NEEDS_REVIEW; hỏi tổ chức phát hành tỷ lệ cuối kỳ hoặc bổ sung báo cáo có bảng tính lại.|Giữ trạng thái CHƯA ĐỦ/NEEDS_REVIEW; yêu cầu tổ chức phát hành cung cấp tỷ lệ cuối kỳ hoặc báo cáo cập nhật có bảng tính mới.|維持資料不足／NEEDS_REVIEW；向發行人索取期末比例，或補充附有更新表格的報告。`;
 
 const findingMessages = new Map(findingRows.split("\n").map((row) => {
   const [en, vi, zh] = row.split("|");
@@ -583,7 +686,8 @@ const findingEnglish = new Map(findingEnglishRows.split("\n").map((row) => {
 }));
 
 export function translate(locale: Locale, text: string) {
-  return locale === "en" ? text : messages.get(text)?.[locale] ?? text;
+  if (locale === "en") return text;
+  return messages.get(text)?.[locale] ?? labels.get(text.toLowerCase())?.[locale] ?? text;
 }
 
 const labelRows = `framework|khung trái phiếu|框架
@@ -633,7 +737,7 @@ const labels = new Map(labelRows.split("\n").map((row) => {
 }));
 
 export function translateLabel(locale: Locale, text: string) {
-  return locale === "en" ? text : labels.get(text.toLowerCase())?.[locale] ?? translate(locale, text);
+  return translate(locale, text);
 }
 
 // Generic rules G1-G8 (07_Analysis_Service/generic_rules.py) quote variable

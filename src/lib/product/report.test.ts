@@ -295,3 +295,58 @@ test("a bullet keeps its bullet status for every sentence it contains", () => {
   assert.equal(loose.ok, false);
   assert.match(loose.problem ?? "", /no source citation/);
 });
+
+test("uncited factual prose is rejected even without a figure, while cited prose and bullets pass", () => {
+  const uncited = validateReportOutput(
+    goodReport.replace(
+      "The issuer allocated US$500 million to the project (reported fact) [Doc: Allocation report, p.3]. Human review: pending; not verified.",
+      "The issuer allocated the proceeds to the project (reported fact). Human review: pending; not verified.\n\nSource: Allocation report [Doc: Allocation report, p.3].",
+    ),
+    [finding()],
+  );
+  assert.equal(uncited.ok, false);
+  assert.match(uncited.problem ?? "", /factual sentence has no source citation/);
+});
+
+test("rejects fully-complied, audited and multilingual compliance conclusions", () => {
+  for (const sentence of [
+    "The issuer fully complied with the green bond framework.",
+    "The project was fully audited and is compliant with the standards.",
+    "The bond is certified green and sustainable.",
+    "The issuer is in compliance with its covenants.",
+    "Tổ chức phát hành đã tuân thủ đầy đủ các cam kết.",
+    "發行人完全合規。",
+  ]) {
+    const result = validateReportOutput(`${goodReport}\n${sentence}`, [finding()]);
+    assert.equal(result.ok, false, sentence);
+    assert.match(result.problem ?? "", /prohibited conclusion/, sentence);
+  }
+  // Naming the topics as a disclaimer still passes.
+  const disclaimer = validateReportOutput(
+    `${goodReport}\nThe report makes no findings on greenwashing, fraud, breach, or compliance.`,
+    [finding()],
+  );
+  assert.deepEqual(disclaimer, { ok: true });
+});
+
+test("a document title containing commas still matches its supplied citation", () => {
+  const withCommaTitle = finding({
+    evidence: [
+      {
+        documentTitle: "Annual report 2024/25, Sustainability supplement",
+        documentType: "ALLOCATION_REPORT",
+        publisher: "Synthetic issuer",
+        publicationDate: null,
+        page: 3,
+        quote: "In 2024 the issuer allocated US$500 million to the project.",
+      },
+    ],
+  });
+  const report = goodReport.replace(
+    "[Doc: Allocation report, p.3]",
+    "[Doc: Annual report 2024/25, Sustainability supplement, p.3]",
+  );
+  assert.deepEqual(validateReportOutput(report, [withCommaTitle]), { ok: true });
+  const wrong = validateReportOutput(report.replace("supplement, p.3", "supplement, p.4"), [withCommaTitle]);
+  assert.equal(wrong.ok, false);
+});

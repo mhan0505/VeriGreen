@@ -103,7 +103,7 @@ Closing card: three live findings on one real report (G9 period change, G1 unit 
 | Findings, replay 01/09/2024 / 15/01/2023 | 1 (`F-R4-B001`) / 0 |
 | Service tests / hand-built evaluation | all pass / 41 of 41 cases |
 | Real-document benchmark (`run_real_benchmark.py`) | 9 of 9 checks on the one MTR 2024 report (single report, placeholder bond id `B-MTR-BENCH`) |
-| Product unit tests | 125/125 (`npm run test:product`) |
+| Product unit tests | 138/138 (`npm run test:product`) |
 | Product QA script | `scripts/product-qa.mjs`, 39 checks passing on dev `:8080` and built preview `:8081` with the graph service up (39–43 with key-dependent branches); the report-generation step needs a working SCNet key/quota |
 | OCR / schedule / tenant / server guards | covered by unit tests (ocr 2, schedule 5, tenant 5, audit 4, server-guard suite) and manual QA |
 

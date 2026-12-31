@@ -7,7 +7,9 @@ import {
   nextRunAt,
   parseSchedule,
   scheduleStatus,
+  setAutoRun,
   setCadence,
+  shouldAutoRun,
 } from "./schedule.ts";
 
 const T0 = Date.UTC(2026, 0, 10, 9, 0, 0);
@@ -54,4 +56,22 @@ test("parseSchedule rejects junk and keeps valid fields", () => {
   assert.equal(parsed.cadence, "monthly");
   assert.equal(parsed.lastRunAt, "2026-01-10T09:00:00.000Z");
   assert.equal(parsed.configuredAt, "");
+  assert.equal(parsed.autoRun, false);
+  assert.equal(parseSchedule({ cadence: "daily", autoRun: true }).autoRun, true);
+});
+
+test("in-tab auto-run starts only when opted in, due, idle, sourced and consented", () => {
+  const due = markCycleCompleted(setCadence(DEFAULT_SCHEDULE, "daily", T0), T0 + DAY);
+  const base = { now: T0 + 2 * DAY, active: false, hasSources: true, graphConsent: true };
+  // Opt-in is separate from cadence.
+  assert.equal(shouldAutoRun(due, base), false);
+  const auto = setAutoRun(due, true);
+  assert.equal(shouldAutoRun(auto, base), true);
+  assert.equal(shouldAutoRun(auto, { ...base, now: T0 + DAY - 1 }), false);
+  assert.equal(shouldAutoRun(auto, { ...base, active: true }), false);
+  assert.equal(shouldAutoRun(auto, { ...base, hasSources: false }), false);
+  assert.equal(shouldAutoRun(auto, { ...base, graphConsent: false }), false);
+  assert.equal(shouldAutoRun(setAutoRun(setCadence(DEFAULT_SCHEDULE, "off", T0), true), base), false);
+  assert.equal(setAutoRun(auto, true).autoRun, true);
+  assert.equal(setAutoRun(auto, false).autoRun, false);
 });

@@ -1,11 +1,16 @@
 /**
- * Local monitoring schedule (prototype).
+ * Local monitoring schedule.
  *
- * The scheduler is a *reminder* layer, never a background network caller: it
- * computes when the next review cycle is due from the last completed run and a
- * cadence the reviewer chose, stores that preference in localStorage, and the
- * UI only shows "due" so a person can start the cycle themselves. No timer
- * fires model requests on its own.
+ * The default is a *reminder* layer: it computes when the next review cycle is
+ * due from the last completed run and a cadence the reviewer chose, stores that
+ * preference in localStorage, and the UI shows "due" so a person can start the
+ * cycle themselves.
+ *
+ * Opt-in auto-run (`autoRun: true`) adds a real in-tab scheduler: while the
+ * workspace tab is open, a one-minute timer checks the same due state and
+ * starts one bounded review cycle when it is due. It never runs when the tab is
+ * closed (there is no server-side worker or background sync), never repeats
+ * while a cycle is active, and requires graph consent separately in the UI.
  */
 
 export const SCHEDULE_CADENCES = ["off", "daily", "weekly", "monthly"] as const;
@@ -17,6 +22,8 @@ export type ScheduleState = {
   lastRunAt: string | null;
   /** ISO timestamp when the schedule was configured. */
   configuredAt: string;
+  /** Opt-in: run one due cycle automatically while this tab is open. */
+  autoRun: boolean;
 };
 
 const STORAGE_KEY = "verigreen.monitoring-schedule.v1";
@@ -31,6 +38,7 @@ export const DEFAULT_SCHEDULE: ScheduleState = {
   cadence: "off",
   lastRunAt: null,
   configuredAt: "",
+  autoRun: false,
 };
 
 export function isScheduleCadence(value: unknown): value is ScheduleCadence {
@@ -49,6 +57,7 @@ export function parseSchedule(input: unknown): ScheduleState {
     cadence,
     lastRunAt: validIso(raw.lastRunAt),
     configuredAt: validIso(raw.configuredAt) ?? "",
+    autoRun: raw.autoRun === true,
   };
 }
 
@@ -79,6 +88,25 @@ export function scheduleStatus(schedule: ScheduleState, now: number = Date.now()
 /** Record a completed monitoring cycle. Turning the schedule on starts the clock now. */
 export function markCycleCompleted(schedule: ScheduleState, now: number = Date.now()): ScheduleState {
   return { ...schedule, lastRunAt: new Date(now).toISOString() };
+}
+
+/** Turn opt-in in-tab auto-run on or off. Off also disables the timer gate. */
+export function setAutoRun(schedule: ScheduleState, autoRun: boolean): ScheduleState {
+  return { ...schedule, autoRun: autoRun === true };
+}
+
+/**
+ * Whether the in-tab worker should start a cycle now. Pure and conservative:
+ * off, not due, active, or no consented source data all mean "wait".
+ */
+export function shouldAutoRun(
+  schedule: ScheduleState,
+  context: { now?: number; active?: boolean; hasSources?: boolean; graphConsent?: boolean },
+): boolean {
+  const now = context.now ?? Date.now();
+  if (!schedule.autoRun || schedule.cadence === "off") return false;
+  if (context.active || !context.hasSources || !context.graphConsent) return false;
+  return scheduleStatus(schedule, now).due;
 }
 
 export function setCadence(schedule: ScheduleState, cadence: ScheduleCadence, now: number = Date.now()): ScheduleState {

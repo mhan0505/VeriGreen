@@ -1,0 +1,5 @@
+link_id,doc_id,bond_id,relationship,status,page,quote,note
+L001,D003,B001,REPORT_COVERS,CONFIRMED,6,2023 Green Bond AAHK issued multi-tranche US$ Bonds in January 2023,Report section headed 2023 Green Bond prints both ISINs and the terms.
+L002,D004,B001,REPORT_COVERS,CONFIRMED,6,2023 Green Bond AAHK issued multi-tranche US$ Bonds in January 2023,Report section headed 2023 Green Bond prints both ISINs and the terms.
+L003,D005,B001,REPORT_COVERS,CONFIRMED,6,2023 Green Bond AAHK issued multi-tranche US$ Bonds in January 2023,Report section headed 2023 Green Bond prints both ISINs and the terms.
+L004,D001,B001,FRAMEWORK_APPLIES_TO,NEEDS_REVIEW,8,"The proceeds of a Green Bond/Loan under the SFF will be allocated to projects that fall under the Eligible Project Categories","The framework document does not name B001; bond-specific applicability is asserted by later reports and still needs a direct source check."

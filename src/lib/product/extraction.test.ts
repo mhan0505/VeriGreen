@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildExtractionMessages,
+  extractionRequestSchema,
   parseExtractionResponse,
   validateExtractedClaims,
 } from "./extraction.ts";
@@ -28,6 +29,21 @@ const claim = {
   valueRaw: "1,000",
   unit: "USD million",
 };
+
+test("extraction request never accepts a client-chosen model field", () => {
+  const parsed = extractionRequestSchema.parse({
+    document: {
+      title: "Allocation report",
+      type: "ALLOCATION_REPORT",
+      publisher: "Issuer",
+      reportingPeriod: "2024",
+      pages,
+    },
+    bonds: [],
+    model: "attacker/model-with-no-server-pin",
+  });
+  assert.equal("model" in parsed, false);
+});
 
 test("prompt carries the page text and forbids verification language", () => {
   const messages = buildExtractionMessages({

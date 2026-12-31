@@ -98,6 +98,90 @@ export function valueAppearsIn(valueRaw: string, text: string): boolean {
   return Boolean(needle) && haystack.includes(needle);
 }
 
+/**
+ * Exact decimal parsing for display arithmetic (no binary floating point).
+ * Accepts grouped or plain decimal literals with an optional sign; returns
+ * null for anything else so a qualitative value is never turned into a number.
+ */
+export type DecimalValue = { sign: 1 | -1; units: bigint; scale: number };
+
+export function parseDecimalValue(raw: string): DecimalValue | null {
+  const text = normalizeQuote(raw).replace(/\s+/g, "");
+  const match = /^([+-]?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/.exec(text);
+  if (!match) return null;
+  const fraction = match[3] ?? "";
+  const digits = `${match[2].replace(/,/g, "")}${fraction}`;
+  if (digits.length > 80) return null;
+  const units = BigInt(digits);
+  if (units === 0n) return { sign: 1, units: 0n, scale: fraction.length };
+  return { sign: match[1] === "-" ? -1 : 1, units, scale: fraction.length };
+}
+
+function signedUnits(value: DecimalValue, scale: number): bigint {
+  const scaled = value.units * 10n ** BigInt(scale - value.scale);
+  return value.sign < 0 ? -scaled : scaled;
+}
+
+function formatScaled(value: bigint, scale: number): string {
+  const negative = value < 0n;
+  const digits = (negative ? -value : value).toString().padStart(scale + 1, "0");
+  const whole = scale ? digits.slice(0, -scale) : digits;
+  const fraction = scale ? digits.slice(-scale).replace(/0+$/, "") : "";
+  return `${negative ? "-" : ""}${whole}${fraction ? `.${fraction}` : ""}`;
+}
+
+/**
+ * Exact change between two printed values: absolute delta at the finer scale
+ * and percent change (2 decimals, half away from zero). Returns null when
+ * either value is not a plain decimal; a zero start yields a null percent.
+ */
+export function decimalChange(
+  startRaw: string,
+  endRaw: string,
+): { delta: string; percent: string | null } | null {
+  const start = parseDecimalValue(startRaw);
+  const end = parseDecimalValue(endRaw);
+  if (!start || !end) return null;
+  const scale = Math.max(start.scale, end.scale);
+  const startUnits = signedUnits(start, scale);
+  const endUnits = signedUnits(end, scale);
+  const diff = endUnits - startUnits;
+  const delta = formatScaled(diff, scale);
+  if (startUnits === 0n) return { delta, percent: null };
+  // Percent = diff / |start| * 100, calculated as an integer with 2 decimals.
+  const basis = startUnits < 0n ? -startUnits : startUnits;
+  const numerator = diff * 10_000n; // hundredths of a percent, times basis
+  const rounded = numerator / basis;
+  const remainder = numerator % basis;
+  const absBasis = basis < 0n ? -basis : basis;
+  const adjusted =
+    remainder !== 0n && (remainder < 0n ? -remainder : remainder) * 2n >= absBasis
+      ? rounded + (numerator < 0n ? -1n : 1n)
+      : rounded;
+  return { delta, percent: formatScaled(adjusted, 2) };
+}
+
+/**
+ * Locale-aware grouping for a decimal string without converting it to a
+ * floating-point number (large figures keep every digit).
+ */
+export function formatDecimalLocalized(
+  value: string,
+  locale: "en" | "vi" | "zh",
+  options: { grouping?: boolean; signed?: boolean } = {},
+): string {
+  const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
+  if (!match) return value;
+  const negative = match[1] === "-";
+  const localeTag = locale === "vi" ? "vi-VN" : locale === "zh" ? "zh-HK" : "en-US";
+  const whole = options.grouping === false
+    ? match[2]
+    : new Intl.NumberFormat(localeTag, { maximumFractionDigits: 0 }).format(BigInt(match[2]));
+  const sign = negative ? "-" : options.signed && match[1] === "+" ? "+" : "";
+  const decimalSeparator = locale === "vi" ? "," : ".";
+  return `${sign}${whole}${match[3] ? `${decimalSeparator}${match[3]}` : ""}`;
+}
+
 function valueFound(valueRaw: string, unit: string, quoteText: string, pageText: string) {
   const claimed = parseNumeric(valueRaw);
   if (claimed !== null) {

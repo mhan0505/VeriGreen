@@ -7,6 +7,7 @@ import {
   validateReportOutput,
 } from "@/lib/product/report";
 import { json, scnetConfig } from "@/lib/product/scnet.server";
+import { sanitizeUpstreamDetail } from "@/lib/product/api-errors";
 import { checkGlobalBudget, guardRequest, rateLimitResponse } from "@/lib/product/server-guard";
 
 /**
@@ -77,7 +78,6 @@ export const Route = createFileRoute("/api/report")({
         }
 
         if (!upstream.ok) {
-          const detail = await upstream.text().catch(() => "");
           const hint =
             upstream.status === 401
               ? `The account cannot call ${model}. Pick another model id.`
@@ -86,7 +86,8 @@ export const Route = createFileRoute("/api/report")({
                 : upstream.status === 429
                   ? "Rate limited or out of quota. Stop and check usage before retrying."
                   : "The model service rejected the request.";
-          return json({ error: hint, status: upstream.status, detail: detail.slice(0, 400) }, 502);
+          const detail = sanitizeUpstreamDetail(await upstream.text().catch(() => ""));
+          return json({ error: hint, status: upstream.status, ...(detail ? { detail } : {}) }, 502);
         }
 
         const payload = (await upstream.json().catch(() => null)) as {

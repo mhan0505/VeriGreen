@@ -1,0 +1,182 @@
+# 07_Analysis_Service — VeriGreen graph runtime
+
+FastAPI wrapper that turns the reviewed graph pipeline into the local service
+the web app calls at `http://127.0.0.1:8787` (`VITE_ANALYSIS_URL`).
+
+```
+AnalysisRequest (sentinel-analysis-v1)
+  -> 06_Graph/minhanh/build_graph.py   (sentinel-graph-v1 validation + graph)
+  -> 06_Graph/baohan/run_rules.py      (domain rules R1–R4, unchanged)
+  -> generic_rules.py                  (structural rules G1-G9)
+  -> AnalysisResult (sentinel-analysis-v1) + engine provenance
+```
+
+## Run
+
+```powershell
+cd FinGraph_GreenBond_Data\07_Analysis_Service
+python -m uvicorn analysis_api:app --host 127.0.0.1 --port 8787
+```
+
+Requires Python 3.13 with `fastapi`, `uvicorn` and (for the test client) `httpx`.
+
+## Endpoints
+
+| Method | Path      | Purpose                                                    |
+|--------|-----------|------------------------------------------------------------|
+| GET    | `/health` | Engine name/version, contract and rule lists                |
+| POST   | `/analyze`| Runs the pipeline on an `AnalysisRequest`, returns findings |
+
+CORS allows browser calls from the web app (`allow_origins=["*"]`). The service
+holds no credentials, writes nothing and only echoes workspace data back as
+source-linked findings.
+
+## Determinism / pinned replay
+
+When `requestId` starts with `run-dev-replay-`, generic rules G1-G9 are skipped
+so the approved DEV fixtures stay byte-identical (4 findings at 2025-12-31,
+1 at 2024-09-01, 0 at 2023-01-15). Live workspaces (user-added bonds) run both
+layers. The result carries an `engine` object (`name`, `version`,
+`genericApplied`, `graphNodes`, `graphEdges`) that the web app keeps as
+display-only provenance after contract validation.
+
+## Generic rules (G1-G9)
+
+Built on the graph that `build_graph` already validates (node ids, evidence
+references, dates). Findings keep the same contract as domain findings:
+`claimIds` and `evidenceIds` resolve inside the workspace, and every cited
+evidence id belongs to one of the cited claims.
+
+| Rule | Trigger                                                                 | Status / alert                  |
+|------|-------------------------------------------------------------------------|---------------------------------|
+| G1   | Same bond + metric (same scope) reports a different `unit` across periods | `UNVERIFIED` / `NEEDS_REVIEW`  |
+| G2   | Same bond + metric appears under more than one `scope`                   | `UNVERIFIED` / `NEEDS_REVIEW`   |
+| G3   | Same bond + metric changes `basis` (e.g. estimate → reported actual)     | `SUPPORTED` / `NO`              |
+| G4   | A claim has no evidence record (defensive; schema validation rejects it earlier) | `UNVERIFIED` / `NEEDS_REVIEW` |
+| G5   | Source document has no `publicationDate` (excluded from historical replay)| `UNVERIFIED` / `NEEDS_REVIEW`  |
+| G6   | Two claims for same bond + metric + scope + period report different values (mixed-basis groups go to G8) | `CONTRADICTED` / `YES`        |
+| G7   | An evidence quote is not found in the cited page text carried in the request (server-side re-check; fires only for payloads that bypass client validation) | `UNVERIFIED` / `NEEDS_REVIEW` |
+| G8   | A `COMMITMENT` claim and a `REPORTED_ACTUAL` claim for the same metric/bond/scope/period exist and the reported value is below the commitment | `UNVERIFIED` / `NEEDS_REVIEW` |
+| G9   | A climate metric (emissions/GHG/energy/intensity) changes across reporting periods beyond rounding precision — informational, never a contradiction | `SUPPORTED` / `NO` |
+
+Since engine 1.2.0 the pipeline is shared between every serving surface through
+`engine_core.py` (pure stdlib): `analysis_api.py` (FastAPI) and the hosted
+Vercel function (`vercel_deploy/`, https://verigreen-analysis.vercel.app —
+`GET /health`, `POST /analyze`) run the identical code, and the response adds
+`engine.quotesChecked` / `quotesMismatched` / `quotesUnchecked` provenance.
+Metrics are grouped by a normalised key (`metric_group_key`: NFKC, casefold,
+punctuation folded, word order-insensitive), so spelling variants of one metric
+("Proceeds Allocated" vs "allocated_proceeds") join one chain; verbatim metric
+names are always kept in finding reasons.
+
+Reason/nextAction text uses fixed Vietnamese templates with verbatim metadata
+(ids, metric, dates, values). The web app localises EN/ZH-HK by matching the
+template skeletons in `src/components/product/messages.ts`
+(`dynamicFindingTemplates` / `dynamicNextTemplates`).
+
+## Tests and synthetic evaluation
+
+```powershell
+python test_service.py                 # deterministic contract/service checks
+python evaluation\run_evaluation.py    # synthetic evaluation suite (hand-built cases)
+python evaluation\run_real_benchmark.py  # real-document benchmark (MTR report 2024)
+```
+
+`run_real_benchmark.py` is a **separate** real-document benchmark over the
+actual `MTR_Sustainable_Finance_Rpt_2024.pdf`: it confirms each ground-truth
+figure exists on the cited page, checks G9 reports the 2023→2024 GHG change
+(`903,722,000 → 881,474,236 kgCO2e`, −2.46%), confirms a tonne/kg restatement
+does not raise a false G6, and confirms a tampered quote is caught server-side
+by G7. It is one issuer-level document with reviewer-verified quotes — not a
+gold-labelled accuracy benchmark across issuers — and its bond id is a
+placeholder because the report does not attribute figures to a single bond.
+Outputs: `evaluation/real_benchmark_report.json` / `.md`.
+
+`test_service.py` covers: pinned DEV replay (R-only, `genericApplied=false`),
+DEV live request (same 4 findings), a schema-valid non-AAHK synthetic workspace
+where G1/G2/G3/G5/G6 fire (G4 stays defensive), fuzzy metric-name joining,
+out-of-enum scope/eventType/basis rejection (422), server-side quote
+verification (G7) and the commitment-gap rule (G8), replay byte-identity and
+malformed request rejection (422).
+
+`evaluation/` is a **hand-built evaluation suite** — 41 cases: synthetic
+workspaces plus the `real_data_mtr` family labelled from verified quotes of
+the real MTR Sustainable Finance Report 2024. Its report describes only those
+cases and is not an accuracy claim on real issuer data.
+
+## Live demo (real non-AAHK data)
+
+`demo_claims_candidates.md` records two real MTR PDFs (CNY 2034 green note,
+ISIN HK0001055620) and quotes/pages verified against the app's own PDF text
+extraction. In the web app: **Add bond** → **Import PDF**
+(`MTR_Sustainable_Finance_Rpt_2024.pdf`, 15 pages, publication date left
+unknown) → capture four claims (page 10: railway-operation GHG emissions 2023
+and 2024; page 2 and page 3: sustainable-finance proceeds allocated to Eligible
+Investments, narrative `HKD29.1 billion` vs table total `HKD 29,075,744,705`) →
+clear the replay date → **Run analysis** with the service up. The live request
+returns three findings from the generic layer:
+
+| Rule | Status / alert | Meaning |
+|------|----------------|---------|
+| G1 | `UNVERIFIED` / `NEEDS_REVIEW` | unit changed `HKD billion` → `HKD` between two claims of the same metric |
+| G5 | `UNVERIFIED` / `NEEDS_REVIEW` | the source report prints no publication date, so it is excluded from historical replay and flagged for review |
+| G9 | `SUPPORTED` / `NO` | informational: railway-operation GHG emissions changed from 903,722,000 to 881,474,236 kgCO2e (−2.46%) between 2023 and 2024 — a change, not a contradiction |
+
+The G1/G6 pair is a precision/unit mismatch (HKD 29.1bn ≈ HKD 29.0757bn), not a
+proven misstatement; the demo presents it as "flag for human review". With the
+service stopped the same request shows an explicit empty result (no findings
+are invented), which is the state the browser QA runs against.
+
+## Known limits
+
+- G4 is defensive: the client's workspace schema requires at least one evidence
+  id per claim, so G4 only fires on a payload the client itself rejects (the
+  synthetic suite checks that path explicitly).
+- `/analyze` validates request shape and graph references, but does not
+  re-check that an evidence quote occurs on the cited PDF page — the browser
+  does that check on capture/import.
+- `asOfDate` filtering happens in the browser before the request; the service
+  still receives undated-document claims and flags them through G5.
+
+## Files
+
+- `analysis_api.py` — FastAPI app (`/health`, `/analyze`).
+- `generic_rules.py` — G1–G6 layer over the validated graph.
+- `test_service.py` — deterministic checks (TestClient).
+- `evaluation/` — synthetic evaluation suite + generated report.
+- `demo_claims_candidates.md` — verified claim/page/quote candidates from real
+  non-AAHK PDFs for the live demo.
+# Numeric comparison correction — 31 December 2026 (engine 1.2.1)
+
+This section supersedes the historical MTR/G6 verdicts below. The MTR
+`29.1 HKD billion` / `29,075,744,705 HKD` pair now produces G1 + G5,
+with **no G6 contradiction and no YES alert**. G6 converts supported currency
+scales, CO2e/mass and energy units with Decimal before comparing values.
+Differences within half the coarser displayed precision are not contradictions.
+Unrecognised, missing or incompatible units and nonnumeric values cannot
+establish G6. No FX conversion is inferred. Same-basis comparisons are separated
+by scope description; an extra commitment no longer suppresses actual-vs-actual
+conflicts. G8 uses the same comparability and rounding checks across candidate
+pairs. The 41-case hand-built evaluation now contains 46 expected findings.
+
+# Engine 1.2.2 — G5 review flag and G9 period-change (31 December 2026)
+
+- G5 (undated source document) changed from `SUPPORTED` / `NO` to
+  `UNVERIFIED` / `NEEDS_REVIEW`: an unknown publication date is missing
+  metadata a reviewer must resolve, not a pass. Replay fixtures stay
+  byte-identical because generic rules are skipped for `run-dev-replay-*`.
+- G9 is new: it reports a period-over-period change of a climate metric
+  (emissions/GHG/energy/intensity) as an informational `SUPPORTED` / `NO`
+  finding with the absolute and percentage delta. It only compares chains
+  sharing bond, metric, scope and basis, skips values within rounding
+  precision, never fires on monetary metrics, and never raises a `YES` or
+  `NEEDS_REVIEW` alert. On the real MTR page-10 claims it reports
+  `903,722,000 → 881,474,236 kgCO2e` as `−2.46%`; the G1/G5 MTR rounding
+  pair has no G6/YES.
+- The evaluation suite treats G9 as informational (not counted as a false
+  positive) and adds an explicit MTR G9 assertion.
+
+Run `python test_numeric_rules.py`, `python test_service.py` and
+`python evaluation/run_evaluation.py`. These are regression/evaluation checks,
+not a measured real-world accuracy claim.
+

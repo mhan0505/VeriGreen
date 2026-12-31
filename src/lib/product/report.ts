@@ -315,6 +315,29 @@ export function validateReportOutput(
   if (text.startsWith("```")) return { ok: false, problem: "The report was wrapped in a code fence." };
   if (text.length > 120_000) return { ok: false, problem: "The report is unexpectedly long." };
 
+  // Prohibited conclusions are rejected before any other structural check: a
+  // conclusion is never made acceptable by adding or omitting a citation.
+  const banned =
+    /\b(greenwash\w*|fraud\w*|breach(?:es|ed)?)\b|gian\s+lận|rửa\s+xanh|lừa\s+đảo|vi\s+phạm|漂綠|洗綠|欺詐|舞弊|違反|違約/giu;
+  for (const match of text.matchAll(banned)) {
+    const index = match.index ?? 0;
+    const sentence = sentenceAround(text, index, match[0].length);
+    if (!isDisclaimerSentence(sentence))
+      return { ok: false, problem: `The report contains a prohibited conclusion: "${match[0]}".` };
+  }
+
+  // "Fully complied / audited / compliant with" and assertions of "no breach"
+  // are conclusions the report is not allowed to reach, even when they avoid
+  // the plain banned words above.
+  const bannedAssertions =
+    /\b(?:fully\s+(?:complied|compliant|audited|assured|verified)|wholly\s+(?:complied|compliant)|(?:is|are|was|were|has|have)\s+(?:fully\s+)?(?:compliant|in\s+compliance)\s+with|certified\s+(?:compliant|green|sustainable)|no\s+(?:breach|non-?compliance|misconduct|greenwashing))\b|tuân\s+thủ\s+đầy\s+đủ|hoàn\s+toàn\s+tuân\s+thủ|完全合規|全面合規|完全符合/giu;
+  for (const match of text.matchAll(bannedAssertions)) {
+    const index = match.index ?? 0;
+    const sentence = sentenceAround(text, index, match[0].length);
+    if (!isDisclaimerSentence(sentence))
+      return { ok: false, problem: `The report contains a prohibited conclusion: "${match[0]}".` };
+  }
+
   const allowed = new Set<string>();
   for (const finding of findings)
     for (const item of finding.evidence)
@@ -373,7 +396,25 @@ export function validateReportOutput(
     for (const claimId of item.claimIds) addNumbers(claimId);
     for (const evidenceId of item.evidenceIds) addNumbers(evidenceId);
   }
+  const factualVerb =
+    /\b(?:allocat(?:ed|es)|report(?:ed|s)|stating|stated|states|disclos(?:ed|es)|record(?:ed|s)|achiev(?:ed|es)|committ(?:ed|es)|estimat(?:ed|es)|project(?:ed|s)|target(?:ed|s)|financ(?:ed|es)|earn(?:ed|s)|reduc(?:ed|es)|increas(?:ed|es)|emit(?:ted|s)|generat(?:ed|es)|sav(?:ed|es))\b/i;
+  const reportMeta =
+    /\b(?:this report|the report|report makes|graph analysis|automated graph|machine signal|human review|pending|not verified|no findings|limitations?|scope and sources|source:|sources:|open items?|review decision|graph finding|extraction is)\b/i;
   for (const { sentence, bullet } of proseSentences(text)) {
+    const hasCitation = /\[Doc:\s*.+?,\s*p\.\s*\d+\]/.test(sentence);
+    if (
+      !bullet &&
+      !hasCitation &&
+      factualVerb.test(sentence) &&
+      !reportMeta.test(sentence) &&
+      !isDisclaimerSentence(sentence)
+    ) {
+      const excerpt = sentence.length > 160 ? `${sentence.slice(0, 160)}…` : sentence;
+      return {
+        ok: false,
+        problem: `A factual sentence has no source citation: ${excerpt}`,
+      };
+    }
     const numbers = sentence.match(/\d[\d,.]*\d|\d/g) ?? [];
     if (!numbers.length) continue;
     // A reference to the report's own numbered items ("Findings 5, 6", "rule
@@ -401,17 +442,6 @@ export function validateReportOutput(
       if (parsed !== null && !allowedNumbers.has(parsed))
         return { ok: false, problem: `The report states a figure or date that was not supplied: ${token}.` };
     }
-  }
-
-  // Prohibited conclusions are rejected unless the sentence is explicitly a
-  // disclaimer ("makes no findings on ... greenwashing, fraud, breach").
-  const banned =
-    /\b(greenwash\w*|fraud\w*|breach(?:es|ed)?)\b|gian\s+lận|rửa\s+xanh|lừa\s+đảo|vi\s+phạm|漂綠|洗綠|欺詐|舞弊|違反|違約/giu;
-  for (const match of text.matchAll(banned)) {
-    const index = match.index ?? 0;
-    const sentence = sentenceAround(text, index, match[0].length);
-    if (!isDisclaimerSentence(sentence))
-      return { ok: false, problem: `The report contains a prohibited conclusion: "${match[0]}".` };
   }
 
   const decisionTokens = ["SUPPORTED", "CONTRADICTED", "OUTDATED", "UNVERIFIED"];

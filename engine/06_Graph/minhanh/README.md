@@ -1,0 +1,3 @@
+Cách chạy: `python build_graph.py --request ..\..\05_Product_Bridge\analysis_request_dev.json --out graph_dev.json` (replay 2024/2023 dùng file request tương ứng); kiểm bằng `python test_build_graph.py`.
+Input: AnalysisRequest `sentinel-analysis-v1` trong `FinGraph_GreenBond_Data/05_Product_Bridge/analysis_request_dev.json`, `analysis_request_dev_2024-09-01.json`, `analysis_request_dev_2023-01-15.json`.
+Output: graph `sentinel-graph-v1` gồm `nodes` + `edges` (JSON UTF-8), sinh bởi code chỉ dùng thư viện chuẩn, không đọc PDF, không gọi mạng: `graph_dev.json`, `graph_2024-09-01.json`, `graph_2023-01-15.json`.

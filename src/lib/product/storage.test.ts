@@ -139,12 +139,31 @@ test("a stopped or cached run records its own status without a failure reason", 
 
 test("saved analysis snapshots are ordered newest-first and capped", () => {
   const records = [
-    { resultId: "a1", at: "2026-01-01T00:00:00.000Z", source: "http", inputHash: "h1", requestId: "r1" },
-    { resultId: "a2", at: "2026-01-03T00:00:00.000Z", source: "file", inputHash: "h2", requestId: "r2" },
-    { resultId: "a3", at: "2026-01-02T00:00:00.000Z", source: "http", inputHash: "h3", requestId: "r3" },
+    { resultId: "a1", at: "2026-01-01T00:00:00.000Z", source: "http", inputHash: "h1", reviewHash: "r1", requestId: "r1" },
+    { resultId: "a2", at: "2026-01-03T00:00:00.000Z", source: "file", inputHash: "h2", reviewHash: "r2", requestId: "r2" },
+    { resultId: "a3", at: "2026-01-02T00:00:00.000Z", source: "http", inputHash: "h3", reviewHash: "r3", requestId: "r3" },
   ] as never[];
   const ordered = sortAnalysisRecords(records, 2);
   assert.deepEqual(ordered.map((row) => row.resultId), ["a2", "a3"]);
+  // A review snapshot hash travels with the saved analysis so a later human
+  // decision can mark the snapshot stale after reload.
+  assert.equal((ordered[0] as { reviewHash?: string }).reviewHash, "r2");
+});
+
+test("saved agent cycles keep the graph request, source and review flag", () => {
+  const cycles = [
+    {
+      cycleId: "c1",
+      at: "2026-01-01T00:00:00.000Z",
+      analysisRequestId: "run-1",
+      source: "http",
+      needsHumanReview: true,
+    },
+  ] as never[];
+  const ordered = sortAgentCycles(cycles, 8);
+  assert.equal((ordered[0] as { analysisRequestId?: string }).analysisRequestId, "run-1");
+  assert.equal((ordered[0] as { source?: string }).source, "http");
+  assert.equal((ordered[0] as { needsHumanReview?: boolean }).needsHumanReview, true);
 });
 
 test("saved agent cycles are ordered newest-first and capped", () => {

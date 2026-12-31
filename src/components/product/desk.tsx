@@ -3,7 +3,7 @@ import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { pdfReaderHref } from "@/lib/product/links";
-import { ocrConfidenceBand, ocrNeedsReview, ocrPdfPage } from "@/lib/product/ocr";
+import { ocrConfidenceBand, ocrNeedsReview, ocrPdfPage, type OcrTable } from "@/lib/product/ocr";
 import { authEnabled } from "@/lib/auth/client";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { resolveTenant } from "@/lib/product/tenant";
@@ -12,7 +12,9 @@ import {
   markCycleCompleted,
   saveSchedule,
   scheduleStatus,
+  setAutoRun,
   setCadence,
+  shouldAutoRun,
   type ScheduleCadence,
   type ScheduleState,
 } from "@/lib/product/schedule";
@@ -127,13 +129,14 @@ import {
   type TokenUsage,
 } from "@/lib/product/pipeline";
 import {
+  decimalChange,
+  formatDecimalLocalized,
   workspaceReconciliation,
   type ReconciliationIssue,
 } from "@/lib/product/reconcile";
 import {
   REPORT_MAX_FINDINGS,
   REPORT_PROMPT_VERSION,
-  basisLabel,
   reportInputHash,
   validateReportOutput,
   type ReportFindingInput,
@@ -191,8 +194,8 @@ const pageStatusLabel = (status: PageStatus) =>
       ? "Not run (stopped)"
       : status.charAt(0) + status.slice(1).toLowerCase();
 const pretty = (value: string) => value.toLowerCase().replaceAll("_", " ");
-const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : "Something went wrong.";
+const messageOf = (error: unknown, fallback: string) =>
+  error instanceof Error && error.message ? error.message : fallback;
 const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
 
 function stableJson(value: unknown): string {
@@ -225,7 +228,7 @@ function ruleOfFinding(findingId: string): string {
 }
 
 function graphEdgeForRule(rule: string): string {
-  if (["R1", "R2", "R3", "G1", "G3"].includes(rule)) return "SAME_METRIC_NEXT";
+  if (["R1", "R2", "R3", "G1", "G3"].includes(rule)) return "same metric · next period";
   if (rule === "G2") return "same metric · multiple scopes";
   if (rule === "G6") return "same metric · same period";
   if (rule === "G7") return "EVIDENCE_FOR → page text";
@@ -396,19 +399,25 @@ function FindingDetails({
   });
   const first = ordered[0];
   const last = ordered[ordered.length - 1];
-  const numeric = (claim: Claim | undefined) =>
-    claim ? Number.parseFloat(claim.valueRaw.replaceAll(",", "")) : Number.NaN;
   const sameMetric =
     !!first &&
     !!last &&
     first.metricName === last.metricName &&
     first.unit === last.unit &&
     first.scope === last.scope;
-  const start = numeric(first);
-  const end = numeric(last);
-  const comparable = ordered.length > 1 && sameMetric && Number.isFinite(start) && Number.isFinite(end);
-  const delta = comparable ? end - start : null;
-  const pct = comparable && start !== 0 && delta !== null ? (delta / Math.abs(start)) * 100 : null;
+  // Exact decimal arithmetic for the displayed change: no binary floating
+  // point, no locale-dependent parseFloat, and no precision loss on large
+  // figures. Qualitative values yield null rather than NaN.
+  const change = ordered.length > 1 && sameMetric && first && last
+    ? decimalChange(first.valueRaw, last.valueRaw)
+    : null;
+  const delta = change?.delta ?? null;
+  const formattedDelta = delta === null
+    ? null
+    : `${delta.startsWith("-") ? "" : "+"}${formatDecimalLocalized(delta, locale)}`;
+  const formattedPercent = change?.percent
+    ? `${change.percent.startsWith("-") ? "" : "+"}${formatDecimalLocalized(change.percent, locale)}`
+    : null;
   const formatValue = (claim: Claim) => `${claim.valueRaw}${claim.unit ? ` ${claim.unit}` : ""}`;
   const state = findingState(workspace, finding);
   const conclusion =
@@ -460,8 +469,8 @@ function FindingDetails({
               <div>
                 <dt className="text-xs text-muted">{t("Change")}</dt>
                 <dd className="mt-0.5">
-                  {delta !== null
-                    ? `${delta > 0 ? "+" : ""}${delta.toLocaleString("en-US", { maximumFractionDigits: 4 })}${last.unit ? ` ${last.unit}` : ""}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}`
+                  {formattedDelta !== null
+                    ? `${formattedDelta}${last.unit ? ` ${last.unit}` : ""}${formattedPercent !== null ? ` (${formattedPercent}%)` : ""}`
                     : "—"}
                 </dd>
               </div>
@@ -510,7 +519,7 @@ function FindingDetails({
             <p className="text-muted">
               {t("Handled by")}:{" "}
               {latest
-                ? `${latest.decision} · ${latest.reviewedAt.slice(0, 10)} · ${latest.reason}`
+                ? `${t(pretty(latest.decision))} · ${latest.reviewedAt.slice(0, 10)} · ${latest.reason}`
                 : t("Pending human review")}
             </p>
           </div>
@@ -521,7 +530,7 @@ function FindingDetails({
         <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
           <div className="flex gap-2">
             <dt className="text-muted">{t("Rule")}:</dt>
-            <dd>{rule || "—"} · {graphEdgeForRule(rule)}</dd>
+            <dd>{rule || "-"} · {t(graphEdgeForRule(rule))}</dd>
           </div>
           <div className="flex gap-2">
             <dt className="text-muted">{t("Request ID")}:</dt>
@@ -590,7 +599,7 @@ function FindingDetails({
                     <dd>
                       {claimDecisions.length
                         ? claimDecisions
-                            .map((review) => `${review.decision} · ${review.reviewedAt.slice(0, 10)} · ${review.reason}`)
+                            .map((review) => `${t(pretty(review.decision))} · ${review.reviewedAt.slice(0, 10)} · ${review.reason}`)
                             .join(" | ")
                         : t("No human decision yet")}
                     </dd>
@@ -626,6 +635,8 @@ export function ProductDesk() {
     [currentUser],
   );
   const t = (text: string) => translate(locale, text);
+  const countLabel = (count: number, singular: string, plural: string) =>
+    t(count === 1 ? singular : plural);
   const statusLabel = (status: string) =>
     status === "SUPPORTED"
       ? t("Supported")
@@ -660,6 +671,7 @@ export function ProductDesk() {
     confidence: number;
     engine: string;
     needsReview: boolean;
+    tables: OcrTable[];
   } | null>(null);
   const [runs, setRuns] = useState<ExtractionRun[]>([]);
   const [extractPages, setExtractPages] = useState<number[]>([]);
@@ -700,7 +712,9 @@ export function ProductDesk() {
     cadence: "off",
     lastRunAt: null,
     configuredAt: "",
+    autoRun: false,
   }));
+  const autoRunRef = useRef(false);
   // Load the audit log and schedule after mount: reading localStorage during
   // render would differ between the server HTML and the first client render.
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
@@ -790,9 +804,20 @@ export function ProductDesk() {
                 });
                 setGraphEngine(latestRecord.source === "http" ? "connected" : "unavailable");
                 setAnalysisStale(false);
-                void sha256Hex(stableJson(saved))
-                  .then((currentHash) => {
-                    if (active && currentHash !== latestRecord.inputHash) setAnalysisStale(true);
+                void Promise.all([
+                  sha256Hex(stableJson(saved)),
+                  sha256Hex(stableJson(saved.reviews)),
+                ])
+                  .then(([currentHash, currentReviewHash]) => {
+                    if (!active) return;
+                    // Review decisions are stored separately from the analysis
+                    // input; if either snapshot moved, the saved result is stale.
+                    if (
+                      currentHash !== latestRecord.inputHash ||
+                      (latestRecord.reviewHash !== undefined &&
+                        currentReviewHash !== latestRecord.reviewHash)
+                    )
+                      setAnalysisStale(true);
                   })
                   .catch(() => {});
               } catch {
@@ -806,7 +831,7 @@ export function ProductDesk() {
       .catch((reason) => {
         if (active)
           setError(
-            `Cannot restore browser workspace: ${messageOf(reason)}. Existing data has not been overwritten.`,
+            `${t("Cannot restore browser workspace:")} ${messageOf(reason, t("Something went wrong."))}. ${t("Existing data has not been overwritten.")}`,
           );
       })
       .finally(() => {
@@ -860,7 +885,7 @@ export function ProductDesk() {
       })
       .catch((reason) => {
         if (active) {
-          setExtractError(messageOf(reason));
+          setExtractError(messageOf(reason, t("Something went wrong.")));
           setPlanning(false);
         }
       });
@@ -955,7 +980,7 @@ export function ProductDesk() {
       })
       .catch(() => {
         if (active)
-          setError("Cannot open the stored PDF. The extracted page text is still available.");
+          setError(t("Cannot open the stored PDF. The extracted page text is still available."));
       });
     return () => {
       active = false;
@@ -1027,7 +1052,7 @@ export function ProductDesk() {
     try {
       return await action();
     } catch (reason) {
-      setError(messageOf(reason));
+      setError(messageOf(reason, t("Something went wrong.")));
     } finally {
       setBusy("");
     }
@@ -1053,10 +1078,11 @@ export function ProductDesk() {
         confidence: result.confidence,
         engine: result.engine,
         needsReview: ocrNeedsReview(result),
+        tables: result.tables,
       });
     } catch (reason) {
       setOcrError(
-        `${t("OCR could not run in this browser.")} ${messageOf(reason)}`,
+        `${t("OCR could not run in this browser.")} ${messageOf(reason, t("Something went wrong."))}`,
       );
     } finally {
       setOcrBusy("");
@@ -1148,7 +1174,7 @@ export function ProductDesk() {
       // large PDFs turns each HEAD into a multi-second stall. The page text in
       // the pack still lets the reviewer work if a PDF link later fails.
       for (const doc of pack.documents) {
-        if (!doc.pdfPath) throw new Error(`Pinned PDF path is missing for ${doc.id}.`);
+        if (!doc.pdfPath) throw new Error(`${t("Pinned PDF path is missing for")} ${doc.id}.`);
       }
       const currentRows = [
         ...workspace.issuers,
@@ -1296,13 +1322,17 @@ export function ProductDesk() {
           // Persist the result locally with a canonical workspace hash so a
           // reload restores the last analysis instead of dropping it.
           try {
-            const inputHash = await sha256Hex(stableJson(request.workspace));
+            const [inputHash, reviewHash] = await Promise.all([
+              sha256Hex(stableJson(request.workspace)),
+              sha256Hex(stableJson(workspace.reviews)),
+            ]);
             const resultId = newId("analysis");
             await appendAnalysis({
               resultId,
               at: new Date().toISOString(),
               source,
               inputHash,
+              reviewHash,
               requestId: result.requestId,
               result,
             });
@@ -1318,6 +1348,8 @@ export function ProductDesk() {
           return {
             findings: result.findings.length,
             needsReview: result.findings.filter((finding) => finding.alertDecision === "NEEDS_REVIEW").length,
+            requestId: result.requestId,
+            source,
           };
         } catch (reason) {
           lastError = reason;
@@ -1326,7 +1358,7 @@ export function ProductDesk() {
         }
       }
       throw new Error(
-        `${t("No analysis result yet: the graph is not ready. The manual workflow still works.")} ${messageOf(lastError)}`,
+        `${t("No analysis result yet: the graph is not ready. The manual workflow still works.")} ${messageOf(lastError, t("Something went wrong."))}`,
       );
     });
     return completedResult ?? null;
@@ -1379,7 +1411,11 @@ export function ProductDesk() {
     } catch (reason) {
       const timedOut = reason instanceof Error && (reason.name === "TimeoutError" || reason.name === "AbortError");
       setAgentSteps([{ label: t("Agent planning is unavailable. No review cycle was started."), state: "error" }]);
-      setError(timedOut ? "Agent planning timed out. No review cycle was started." : "Agent planning is unavailable.");
+      setError(
+        timedOut
+          ? t("Agent planning timed out. No review cycle was started.")
+          : t("Agent planning is unavailable."),
+      );
       return;
     }
     const planPayload = await planResponse.json().catch(() => ({})) as {
@@ -1397,7 +1433,7 @@ export function ProductDesk() {
     const completed: { label: string; state: "done" | "active" | "waiting" | "error" }[] = [
       { label: `${t("Agent plan")} · ${planPayload.summary ?? ""}`, state: "done" },
     ];
-    let analysisSummary: { findings: number; needsReview: number } | null = null;
+    let analysisSummary: { findings: number; needsReview: number; requestId: string; source: string } | null = null;
     const recordedSteps: AgentCycleRecord["steps"] = [];
     for (const step of planPayload.steps) {
       if (step.tool === "source_inventory") {
@@ -1418,7 +1454,7 @@ export function ProductDesk() {
           break;
         }
         analysisSummary = result;
-        completed[completed.length - 1] = { label: `${t("Graph comparison returned")} ${result.findings} ${t("findings")}. ${step.reason}`, state: "done" };
+        completed[completed.length - 1] = { label: `${t("Graph analysis produced")} ${result.findings} ${t("findings")}. ${step.reason}`, state: "done" };
         recordedSteps.push({ tool: step.tool, reason: step.reason, state: "done" });
       } else if (step.tool === "human_handoff") {
         const needsReview = analysisSummary?.needsReview ?? 0;
@@ -1446,13 +1482,39 @@ export function ProductDesk() {
         summary: planPayload.summary ?? "",
         steps: recordedSteps,
         analysisResultId: latest[0]?.resultId ?? null,
+        analysisRequestId: analysisSummary?.requestId ?? latest[0]?.requestId ?? null,
+        source: analysisSummary?.source ?? latest[0]?.source ?? null,
         engineVersion: latest[0]?.result.engine?.version ?? null,
         findingCount: analysisSummary?.findings ?? 0,
+        needsHumanReview: (analysisSummary?.needsReview ?? 0) > 0,
       });
     } catch {
       // A storage quota error must not turn a completed planner cycle into a crash.
     }
   }
+
+  useEffect(() => {
+    if (!ready || !storageReady || !schedule.autoRun) return;
+    const tick = () => {
+      const due = shouldAutoRun(schedule, {
+        active: autoRunRef.current,
+        hasSources: workspace.documents.length > 0 && workspace.claims.length > 0,
+        graphConsent: graphConsent === true,
+      });
+      if (!due) return;
+      autoRunRef.current = true;
+      setNotice(t("Scheduled review cycle due — starting one bounded cycle."));
+      void runAgentCycle().finally(() => {
+        autoRunRef.current = false;
+      });
+    };
+    tick();
+    const timer = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(timer);
+    // runAgentCycle closes over current workspace/goal; re-arm when those or
+    // the schedule change. The timer only exists while this tab is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, storageReady, schedule, graphConsent, workspace.documents.length, workspace.claims.length, agentGoal, asOfDate]);
 
   function openExtraction() {
     if (!currentDoc || !currentPage) return;
@@ -1559,7 +1621,7 @@ export function ProductDesk() {
       const estimate = estimatePageTokens(pageText.length);
       const estimateUsd = estimateCostUsd(estimate);
       if (!budgetAllows(budgetUsd, spent, estimateUsd)) {
-        const message = `Budget limit of US$${budgetUsd.toFixed(5)} would be exceeded by page ${number} (estimated US$${estimateUsd.toFixed(5)}; estimated spend so far US$${spent.toFixed(5)}). Raise the budget or deselect pages, then retry the unfinished pages.`;
+        const message = `${t("Budget limit")} US$${budgetUsd.toFixed(5)} ${t("would be exceeded by page")} ${number} (${t("estimated")} US$${estimateUsd.toFixed(5)}; ${t("estimated spend so far")} US$${spent.toFixed(5)}). ${t("Raise the budget or deselect pages, then retry the unfinished pages.")}`;
         updatePage(number, {
           status: "BUDGET_STOP",
           accepted: 0,
@@ -1716,7 +1778,7 @@ export function ProductDesk() {
       } catch (reason) {
         const timedOut = reason instanceof Error && reason.name === "TimeoutError";
         const verdict = classifyExtractionFailure({
-          error: messageOf(reason),
+          error: messageOf(reason, t("Something went wrong.")),
           timedOut,
         });
         const run = recordExtractionRun({
@@ -1928,11 +1990,11 @@ export function ProductDesk() {
 
       const noBondLink = (result.rejected ?? []).some((row) => row.code === "NO_BOND_LINK");
       const message = noBondLink
-        ? "Bond-scoped claims were dropped: this document is not linked to a bond yet. Use Link bond, then retry this page. Nothing bond-scoped was saved."
+        ? t("Bond-scoped claims were dropped: this document is not linked to a bond yet. Use Link bond, then retry this page. Nothing bond-scoped was saved.")
         : !accepted.length
           ? result.rejected?.[0]?.reason
-            ? `No claim kept. First rejection: ${result.rejected[0].reason}`
-            : "No disclosure claim on this page. Nothing was invented to fill the gap."
+            ? `${t("No claim kept. First rejection:")} ${result.rejected[0].reason}`
+            : t("No disclosure claim on this page. Nothing was invented to fill the gap.")
           : undefined;
       updatePage(number, {
         status: accepted.length > 0 ? "COMPLETED" : "EMPTY",
@@ -1964,7 +2026,7 @@ export function ProductDesk() {
       setNotice(t("The batch failed. No claims were saved; check the message and retry the failed pages."));
     } else {
       setNotice(
-        `Batch ${status.toLowerCase()}: ${finishedCount} page(s) finished${failedCount ? `, ${failedCount} failed` : ""}. Accepted claims are saved as review-pending; every page attempt is in the run history.`,
+        `${t("Batch")} ${t(status === "COMPLETED" ? "completed" : status === "PARTIAL" ? "partial" : status === "STOPPED" ? "stopped" : "failed")}: ${finishedCount} ${countLabel(finishedCount, "page finished", "pages finished")}${failedCount ? `, ${failedCount} ${countLabel(failedCount, "page failed", "pages failed")}` : ""}. ${t("Accepted claims are saved as review-pending; every page attempt is in the run history.")}`,
       );
     }
   }
@@ -1975,7 +2037,9 @@ export function ProductDesk() {
     const selected = claims.filter((claim) => reportSelection.includes(claim.id));
     if (!selected.length) throw new Error(t("Select at least one finding to generate a report."));
     if (selected.length > REPORT_MAX_FINDINGS)
-      throw new Error(`Select at most ${REPORT_MAX_FINDINGS} findings for one report.`);
+      throw new Error(
+        `${t("Select at most")} ${REPORT_MAX_FINDINGS} ${t("findings for one report.")}`,
+      );
     const findings: ReportFindingInput[] = selected.map((claim) => {
       const doc = workspace.documents.find((row) => row.id === claim.documentId)!;
       const review = latestReview(workspace, claim);
@@ -2098,7 +2162,7 @@ export function ProductDesk() {
     });
     setReportHistory(await listReports(15).catch(() => []));
     setNotice(
-      `Report generated from ${selected.length} finding(s). Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.`,
+      `${t("Report generated from")} ${selected.length} ${t(selected.length === 1 ? "finding. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions." : "findings. Each finding is a machine proposal with its citations checked; unreviewed claims remain pending and are not verification conclusions.")}`,
     );
   }
 
@@ -2271,7 +2335,7 @@ export function ProductDesk() {
           "application/json",
         );
         setNotice(
-          `Analysis input exported: ${request.workspace.documents.length} documents. ${workspace.documents.length - request.workspace.documents.length} excluded by publication date. Human review decisions are excluded.`,
+          `${t("Analysis input exported:")} ${request.workspace.documents.length} ${countLabel(request.workspace.documents.length, "document", "documents")}. ${workspace.documents.length - request.workspace.documents.length} ${t("documents excluded by publication date.")} ${t("Human review decisions are excluded.")}`,
         );
       }
       setDialog(nextDialog);
@@ -2598,7 +2662,7 @@ export function ProductDesk() {
               <Panel>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Badge>{pretty(currentDoc.type)}</Badge>
+                    <Badge>{t(pretty(currentDoc.type))}</Badge>
                     <h3 className="mt-3 text-xl">{currentDoc.title}</h3>
                     <p className="mt-2 text-xs text-muted">
                       {t("Published")} {" "}{currentDoc.publicationDate || t("UNKNOWN")} {" "}{t("· Reporting period")}{" "}
@@ -2646,9 +2710,9 @@ export function ProductDesk() {
                     .filter((link) => link.documentId === currentDoc.id)
                     .map((link) => (
                       <p key={link.id} className="mt-2">
-                        {pretty(link.relationship)} →{" "}
+                        {t(pretty(link.relationship))} →{" "}
                         {workspace.bonds.find((bond) => bond.id === link.bondId)?.name} ·{" "}
-                        {pretty(link.status)} · p.{link.page}
+                        {t(pretty(link.status))} · p.{link.page}
                       </p>
                     ))}
                 </details>
@@ -2668,22 +2732,22 @@ export function ProductDesk() {
                         >
                           <span className="block break-words">
                             {run.at.slice(0, 19).replace("T", " ")} · p.{run.page} ·{" "}
-                            {run.status ? pretty(run.status) : `HTTP ${run.httpStatus}`} ·{" "}
+                            {run.status ? t(pretty(run.status)) : `HTTP ${run.httpStatus}`} ·{" "}
                             {run.model ?? t("no model")} · {run.acceptedCount} {" "}{t("kept")}
                             {run.tokens.prompt + run.tokens.completion > 0
-                              ? ` · ${run.tokens.prompt + run.tokens.completion} tokens · est. US$${(run.estimatedCostUsd ?? 0).toFixed(5)}`
+                              ? ` · ${run.tokens.prompt + run.tokens.completion} ${t("tokens")} · ${t("est.")} US$${(run.estimatedCostUsd ?? 0).toFixed(5)}`
                               : ""}
                             {run.error ? ` · ${run.error}` : ""}
                           </span>
                           <span className="block break-all">
                             {t("run")} {" "}{run.runId} {" "}{t("· prompt")} {" "}{run.promptVersion}
-                            {run.rulesVersion ? ` · rules ${run.rulesVersion}` : ""}
-                            {run.schemaVersion ? ` · schema ${run.schemaVersion}` : ""}
-                            {run.batchId ? ` · batch ${run.batchId}` : ""}
-                            {run.cacheKey ? " · from cache" : ""}
-                            {run.claimIds?.length ? ` · claims ${run.claimIds.length}` : ""}
+                            {run.rulesVersion ? ` · ${t("rules")} ${run.rulesVersion}` : ""}
+                            {run.schemaVersion ? ` · ${t("schema")} ${run.schemaVersion}` : ""}
+                            {run.batchId ? ` · ${t("batch")} ${run.batchId}` : ""}
+                            {run.cacheKey ? ` · ${t("from cache")}` : ""}
+                            {run.claimIds?.length ? ` · ${t("claims")} ${run.claimIds.length}` : ""}
                             {run.pageTextSha256
-                              ? ` · page hash ${run.pageTextSha256.slice(0, 12)}…`
+                              ? ` · ${t("page hash")} ${run.pageTextSha256.slice(0, 12)}…`
                               : ""}
                           </span>
                         </li>
@@ -2845,6 +2909,33 @@ export function ProductDesk() {
                       <pre className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-line bg-bg p-3 text-xs leading-relaxed">
                         {ocrPreview.text}
                       </pre>
+                      {ocrPreview.tables.length > 0 && (
+                        <div className="mt-3" data-ocr-tables>
+                          <p className="text-xs font-medium text-amber-300">
+                            {t("Detected table-like rows (check against the PDF):")} {ocrPreview.tables.length}
+                          </p>
+                          {ocrPreview.tables.map((table, tableIndex) => (
+                            <div key={tableIndex} className="mt-2 overflow-x-auto rounded-md border border-line bg-bg p-2">
+                              <table className="w-full text-left text-xs">
+                                <tbody>
+                                  {table.rows.map((row, rowIndex) => (
+                                    <tr key={rowIndex} className="border-b border-line last:border-b-0">
+                                      {row.map((cell, cellIndex) => (
+                                        <td key={cellIndex} className="px-2 py-1 align-top">
+                                          {cell}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                              <p className="mt-1 text-[11px] text-muted">
+                                {t("Table confidence")}: {table.confidence}% · {t("requires human review")}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                       <div className="mt-2 flex flex-wrap gap-2">
                         <Button variant="primary" disabled={disabled} onClick={() => void acceptOcrPreview()}>
                           {t("Use this OCR text")}
@@ -2955,8 +3046,27 @@ export function ProductDesk() {
                         );
                       })()}
                     </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <label className="flex items-center gap-2 text-xs text-muted">
+                        <input
+                          type="checkbox"
+                          checked={schedule.autoRun}
+                          onChange={(event) => {
+                            const next = setAutoRun(schedule, event.target.checked);
+                            setSchedule(next);
+                            saveSchedule(next);
+                          }}
+                        />
+                        {t("Run due review cycles automatically while this tab is open")}
+                      </label>
+                      {schedule.autoRun && graphConsent !== true && (
+                        <span className="text-xs text-amber-500" role="status">
+                          {t("Auto-run is waiting for graph consent. Allow graph analysis, or run cycles manually.")}
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-2 text-xs text-muted">
-                      {t("This is a local reminder, not a background job: nothing is sent anywhere until you press Run monitoring cycle.")}
+                      {t("Local scheduler: reminders and opt-in auto-run work only while this tab is open; nothing runs in the background or when the tab is closed.")}
                     </p>
                   </div>
                   {!workspace.documents.length && <p className="mt-2 text-sm text-muted">{t("No DEV package is required. Add your bond and import a PDF to begin; the agent will not create a finding until source-backed claims exist.")}</p>}
@@ -3053,7 +3163,17 @@ export function ProductDesk() {
                               try {
                                 const restored = validateAnalysisResult(record.result, workspace);
                                 setAnalysis({ result: restored, source: record.source, recordId: record.resultId, inputHash: record.inputHash });
-                                void sha256Hex(stableJson(workspace)).then((h) => setAnalysisStale(h !== record.inputHash)).catch(() => {});
+                                void Promise.all([
+                                  sha256Hex(stableJson(workspace)),
+                                  sha256Hex(stableJson(workspace.reviews)),
+                                ])
+                                  .then(([h, reviewHash]) =>
+                                    setAnalysisStale(
+                                      h !== record.inputHash ||
+                                        (record.reviewHash !== undefined && reviewHash !== record.reviewHash),
+                                    ),
+                                  )
+                                  .catch(() => {});
                               } catch {
                                 setError(t("This saved analysis does not match the current workspace and cannot be restored."));
                               }
@@ -3250,7 +3370,7 @@ export function ProductDesk() {
                       <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap gap-2">
-                            <Badge>{pretty(doc.type)}</Badge>
+                            <Badge>{t(pretty(doc.type))}</Badge>
                             {!doc.publicationDate && <Badge accent>{t("Date unknown")}</Badge>}
                           </div>
                           <h3 className="mt-3 text-lg font-medium">{doc.title}</h3>
@@ -3402,7 +3522,7 @@ export function ProductDesk() {
                       >
                         {t("Findings ·")} {" "}{reportSelection.length} {" "}{t("of")} {" "}{claims.length} {" "}{t("selected")}
                         {reportSelection.length > REPORT_MAX_FINDINGS
-                          ? ` (max ${REPORT_MAX_FINDINGS})`
+                          ? ` (${t("max")} ${REPORT_MAX_FINDINGS})`
                           : ""}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -3449,12 +3569,14 @@ export function ProductDesk() {
                               <span className="min-w-0">
                                 <span className="block">{claim.text}</span>
                                 <span className="mt-1 block text-xs text-muted">
-                                  {basisLabel(claim.basis)} ·{" "}
-                                  {review ? pretty(review.decision) : t("Review pending")} ·{" "}
+                                  {t(pretty(claim.basis))} ·{" "}
+                                  {review ? t(pretty(review.decision)) : t("Review pending")} ·{" "}
                                   {claim.valueRaw
                                     ? `${claim.valueRaw} ${claim.unit}`.trim()
                                     : t("no figure")}
-                                  {issues.length ? ` · ${issues.length} reconciliation issue(s)` : ""}
+                                  {issues.length
+                                    ? ` · ${issues.length} ${countLabel(issues.length, "reconciliation issue", "reconciliation issues")}`
+                                    : ""}
                                 </span>
                               </span>
                             </label>
@@ -3526,8 +3648,8 @@ export function ProductDesk() {
                               <span className="block break-all">
                                 {record.at.slice(0, 19).replace("T", " ")} ·{" "}
                                 {record.model ?? t("unknown model")} · {record.promptVersion} ·{" "}
-                                {record.claimIds.length} {" "}{t("claim(s)")} ·{" "}
-                                {(record.findingIds?.length ?? 0)} {" "}{t("finding(s)")}
+                                {record.claimIds.length} {countLabel(record.claimIds.length, "claim", "claims")} ·{" "}
+                                {(record.findingIds?.length ?? 0)} {countLabel(record.findingIds?.length ?? 0, "finding", "findings")}
                                 {record.engineVersion ? ` · ${record.engineVersion}` : ""} ·{" "}
                                 {t("hash")} {" "}{record.inputHash.slice(0, 12)}…
                               </span>
@@ -3591,7 +3713,7 @@ export function ProductDesk() {
           dialog === "extract"
             ? t("Choose pages and review the page budget, cache hits and estimated cost before starting. No call is made on page load.")
             : dialog === "claim"
-              ? `PDF page ${pageNumber}. Keep the quote, scope and claim basis faithful to the source.`
+              ? `${t("PDF page")} ${pageNumber}. ${t("Keep the quote, scope and claim basis faithful to the source.")}`
               : dialog === "upload"
                 ? t("Read and save the PDF in this browser. Up to 25 MB and 250 pages; text extraction does not run OCR.")
                 : dialog === "export"
@@ -3676,7 +3798,7 @@ export function ProductDesk() {
                             <span>{t("Page")} {" "}{page.number}</span>
                             <span className="text-xs text-muted">
                               {hasText
-                                ? `${Math.min(page.text.length, EXTRACTION_PAGE_CHAR_LIMIT)} chars${page.text.length > EXTRACTION_PAGE_CHAR_LIMIT ? ` of ${page.text.length} (truncated to ${EXTRACTION_PAGE_CHAR_LIMIT})` : ""}`
+                                ? `${Math.min(page.text.length, EXTRACTION_PAGE_CHAR_LIMIT)} ${t("chars")}${page.text.length > EXTRACTION_PAGE_CHAR_LIMIT ? ` ${t("of")} ${page.text.length} (${t("truncated to")} ${EXTRACTION_PAGE_CHAR_LIMIT})` : ""}`
                                 : t("no text")}
                             </span>
                             {cached && !state && selected && (
@@ -3692,16 +3814,16 @@ export function ProductDesk() {
                                   state.status === "STOPPED"
                                 }
                               >
-                                {pageStatusLabel(state.status)}
+                                {t(pageStatusLabel(state.status))}
                               </Badge>
                             )}
                           </span>
                           {state && (state.accepted > 0 || state.rejected > 0 || state.message) && (
                             <span className="mt-1 block break-words text-xs text-muted">
-                              {state.accepted > 0 ? `${state.accepted} kept` : ""}
+                              {state.accepted > 0 ? `${state.accepted} ${t("kept")}` : ""}
                               {state.accepted > 0 && state.rejected > 0 ? " · " : ""}
                               {state.rejected > 0
-                                ? `${state.rejected} rejected${
+                                ? `${state.rejected} ${t("rejected")}${
                                     Object.keys(state.rejectedByCode).length
                                       ? ` (${Object.entries(state.rejectedByCode)
                                           .map(([code, count]) => `${code}:${count}`)
@@ -3709,7 +3831,7 @@ export function ProductDesk() {
                                       : ""
                                   }`
                                 : ""}
-                              {state.message ? ` ${state.message}` : ""}
+                              {state.message ? ` ${t(state.message)}` : ""}
                             </span>
                           )}
                         </span>
@@ -3718,12 +3840,9 @@ export function ProductDesk() {
                   })}
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-muted">
-                  Each selected page is sent as its own bounded request (API limits: max{" "}
-                  {EXTRACTION_MAX_PAGES} pages per call, {EXTRACTION_PAGE_CHAR_LIMIT.toLocaleString()}{" "}
-                  characters per page, {EXTRACTION_MAX_CHARS.toLocaleString()} total). Per-page calls
-                  keep failures isolated and let you retry only failed pages. Image-only pages are
-                  skipped. Bond-scoped claims are still dropped unless this document is linked to a
-                  bond.
+                  {t("Each selected page is sent as its own bounded request (API limits: max")}{" "}
+                  {EXTRACTION_MAX_PAGES} {t("pages per call,")} {EXTRACTION_PAGE_CHAR_LIMIT.toLocaleString()}{" "}
+                  {t("characters per page,")} {EXTRACTION_MAX_CHARS.toLocaleString()} {t("total). Per-page calls keep failures isolated and let you retry only failed pages. Image-only pages are skipped. Bond-scoped claims are still dropped unless this document is linked to a bond.")}
                 </p>
               </div>
               <div className="rounded-md border border-line p-3">
@@ -3767,9 +3886,9 @@ export function ProductDesk() {
                   </dl>
                 )}
                 <p className="mt-2 text-xs leading-relaxed text-muted">
-                  Estimate only, using assumed price US${EXTRACTION_PRICE_ASSUMPTION.in}/M input
-                  tokens and US${EXTRACTION_PRICE_ASSUMPTION.out}/M output tokens. Per-page usage is
-                  recorded as an estimated cost; settled billing comes from the provider invoice.
+                  {t("Estimate only, using assumed price")} US${EXTRACTION_PRICE_ASSUMPTION.in}/M{" "}
+                  {t("input tokens and")} US${EXTRACTION_PRICE_ASSUMPTION.out}/M{" "}
+                  {t("output tokens. Per-page usage is recorded as an estimated cost; settled billing comes from the provider invoice.")}
                 </p>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <Field
@@ -3787,7 +3906,7 @@ export function ProductDesk() {
                   </Field>
                   <div className="text-xs text-muted">
                     <p>
-                      {t("Batch status:")} {" "}<strong className="text-fg">{pretty(batchStatus)}</strong>
+                      {t("Batch status:")} {" "}<strong className="text-fg">{t(pretty(batchStatus))}</strong>
                     </p>
                     {batchId && <p className="mt-1 break-all">{t("Batch")} {" "}{batchId}</p>}
                     {spentSoFar > 0 && (
@@ -3795,7 +3914,7 @@ export function ProductDesk() {
                     )}
                     {extractPlan.pending.length > 0 && !planning && (
                       <p className="mt-1">
-                        {extractPlan.pending.length} {" "}{t("page(s) pending in this batch.")}
+                        {extractPlan.pending.length} {countLabel(extractPlan.pending.length, "page", "pages")} {t("pending in this batch.")}
                       </p>
                     )}
                   </div>
@@ -3858,7 +3977,7 @@ export function ProductDesk() {
                 <select name="type" className={inputClass} defaultValue="OTHER">
                   {documentTypes.map((type) => (
                     <option key={type} value={type}>
-                      {pretty(type)}
+                      {t(pretty(type))}
                     </option>
                   ))}
                 </select>
@@ -3918,7 +4037,7 @@ export function ProductDesk() {
                 <select name="eventType" className={inputClass}>
                   {eventTypes.map((type) => (
                     <option key={type} value={type}>
-                      {pretty(type)}
+                      {t(pretty(type))}
                     </option>
                   ))}
                 </select>
@@ -3932,7 +4051,7 @@ export function ProductDesk() {
                     onChange={(event) => setClaimScope(event.target.value as Claim["scope"])}
                   >
                     {scopeLevels.map((scope) => (
-                      <option key={scope}>{scope}</option>
+                      <option key={scope} value={scope}>{t(pretty(scope))}</option>
                     ))}
                   </select>
                 </Field>
@@ -3940,7 +4059,7 @@ export function ProductDesk() {
                   <select name="basis" className={inputClass} defaultValue="UNKNOWN">
                     {claimBases.map((basis) => (
                       <option key={basis} value={basis}>
-                        {pretty(basis)}
+                        {t(pretty(basis))}
                       </option>
                     ))}
                   </select>
@@ -3992,7 +4111,7 @@ export function ProductDesk() {
                 <select name="relationship" className={inputClass}>
                   {["TERMS_FOR", "FRAMEWORK_APPLIES_TO", "REVIEW_COVERS", "REPORT_COVERS"].map(
                     (relationship) => (
-                      <option key={relationship}>{relationship}</option>
+                      <option key={relationship} value={relationship}>{t(pretty(relationship))}</option>
                     ),
                   )}
                 </select>
@@ -4001,7 +4120,7 @@ export function ProductDesk() {
           )}
           {(dialog === "claim" || dialog === "link") && (
             <Field
-              label={`Exact source passage · PDF p.${pageNumber}`}
+              label={`${t("Exact source passage")} · PDF p.${pageNumber}`}
               hint={t("The quote must occur on this source page. Include the necessary table headings and units.")}
             >
               <Textarea name="quote" required maxLength={20000} defaultValue={selection} rows={5} />
@@ -4041,8 +4160,8 @@ export function ProductDesk() {
               ? t("Working…")
               : dialog === "extract"
                 ? batchStatus === "STOPPED" || batchStatus === "PARTIAL" || batchStatus === "FAILED"
-                  ? `Retry unfinished pages (${extractPlan.pending.length})`
-                  : `Start extraction (${extractPlan.pending.length} page${extractPlan.pending.length === 1 ? "" : "s"})`
+                  ? `${t("Retry unfinished pages")} (${extractPlan.pending.length})`
+                  : `${t("Start extraction")} (${extractPlan.pending.length} ${countLabel(extractPlan.pending.length, "page", "pages")})`
                 : dialog === "export"
                   ? t("Download input package")
                   : dialog === "upload"
@@ -4059,7 +4178,7 @@ export function ProductDesk() {
           if (!open) setConsentDialog(false);
         }}
         title={t("Allow graph analysis?")}
-        description={t("Graph analysis sends the workspace text below to the configured graph service. Nothing is sent until you allow it.")}
+        description={t("Graph analysis sends only the claim text, evidence quotes, cited page text and metadata described below to the configured graph service. Nothing is sent until you allow it.")}
       >
         <div className="flex flex-col gap-4 text-sm">
           <ul className="flex list-disc flex-col gap-2 pl-5 text-muted">
@@ -4112,7 +4231,7 @@ function BondSelect({
   const t = (text: string) => translate(locale, text);
   return (
     <Field
-      label={`Related bond${required ? " (required)" : " (optional)"}`}
+      label={`${t("Related bond")} ${required ? t("(required)") : t("(optional)")}`}
       hint={t("A related bond does not turn project or portfolio figures into bond figures.")}
     >
       <select name="bondId" className={inputClass} required={required} defaultValue="">
@@ -4155,13 +4274,13 @@ function ClaimCard({
   return (
     <Panel>
       <div className="flex flex-wrap gap-2">
-        <Badge accent={!review}>{review ? pretty(review.decision) : t("Review pending")}</Badge>
+        <Badge accent={!review}>{review ? t(pretty(review.decision)) : t("Review pending")}</Badge>
         <Badge>{claim.scope}</Badge>
-        <Badge>{pretty(claim.basis)}</Badge>
+        <Badge>{t(pretty(claim.basis))}</Badge>
         <Badge
           title={
             claim.extractionMethod === "LLM" && claim.extractionModel
-              ? `Extracted by ${claim.extractionModel} · ${claim.extractionPromptVersion ?? "extraction-v1"} · ${claim.extractionAt?.slice(0, 19).replace("T", " ")}`
+              ? `${t("Extracted by")} ${claim.extractionModel} · ${claim.extractionPromptVersion ?? "extraction-v1"} · ${claim.extractionAt?.slice(0, 19).replace("T", " ")}`
               : t("Captured manually by an analyst")
           }
         >
@@ -4169,7 +4288,7 @@ function ClaimCard({
         </Badge>
         {claim.extractionUncertainty && (
           <Badge title={t("Extraction ambiguity only — not a verification confidence")}>
-            {t("Extraction uncertainty:")} {" "}{pretty(claim.extractionUncertainty.kind)}
+            {t("Extraction uncertainty:")} {" "}{t(pretty(claim.extractionUncertainty.kind))}
           </Badge>
         )}
       </div>
@@ -4177,7 +4296,7 @@ function ClaimCard({
         (claim.extractionRunId || claim.extractionBatchId) && (
           <p data-extraction-claim={claim.id} className="mt-2 break-all text-xs text-muted">
             {t("Run")} {" "}{claim.extractionRunId ?? t("not recorded")}
-            {claim.extractionBatchId ? ` · batch ${claim.extractionBatchId}` : ""} ·{" "}
+            {claim.extractionBatchId ? ` · ${t("batch")} ${claim.extractionBatchId}` : ""} ·{" "}
             {claim.extractionModel ?? t("model unknown")} ·{" "}
             {claim.extractionPromptVersion ?? t("prompt unknown")}
           </p>
@@ -4191,7 +4310,7 @@ function ClaimCard({
         {claim.text}
       </h3>
       <p className="mt-2 text-xs text-muted">
-        {claim.scopeDescription} · {pretty(claim.eventType)} ·{" "}
+        {claim.scopeDescription} · {t(pretty(claim.eventType))} ·{" "}
         {claim.reportingPeriod || t("Period not recorded")}
       </p>
       {claim.extractionUncertainty && (

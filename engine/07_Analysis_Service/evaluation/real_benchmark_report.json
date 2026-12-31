@@ -1,0 +1,59 @@
+{
+  "suite": "verigreen-real-document-benchmark",
+  "generatedAt": "2026-12-31T13:59:01+00:00",
+  "source": "FinGraph_GreenBond_Data/02_Ban_nop_MinhAnh/greenbond/GreenBond_MinhAnh/C02_MTR/MTR_Sustainable_Finance_Rpt_2024.pdf",
+  "engineVersion": "1.2.2",
+  "disclaimer": "Single real issuer document (MTR Sustainable Finance Report 2024), reviewer-verified quotes. Not a gold-labelled accuracy benchmark across issuers. The bond id is a benchmark placeholder because the report is issuer-level.",
+  "checks": [
+    {
+      "name": "ground-truth present: GHG 2023 total",
+      "pass": true,
+      "page": 10
+    },
+    {
+      "name": "ground-truth present: GHG 2024 total",
+      "pass": true,
+      "page": 10
+    },
+    {
+      "name": "ground-truth present: Total GHG emission avoidance FY2024",
+      "pass": true,
+      "page": 6
+    },
+    {
+      "name": "ground-truth present: GHG avoidance per HKD million",
+      "pass": true,
+      "page": 6
+    },
+    {
+      "name": "ground-truth present: Total financing amount and allocation",
+      "pass": true,
+      "page": 6
+    },
+    {
+      "name": "real GHG 2023→2024 period change flagged by G9 with -2.46%",
+      "pass": true,
+      "detail": "Metric \"Total GHG Emission from railway operation\" (bond B-MTR-BENCH) thay đổi từ 903,722,000 kgCO2e (FY2023) sang 881,474,236 kgCO2e (FY2024): -22247764 kgCO2e (-2.46%). Đây là thông tin thay đổi theo kỳ, không phải mâu thuẫn."
+    },
+    {
+      "name": "881,474.236 tCO2e equals 881,474,236 kgCO2e (no false G6)",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "tampered quote not present on page is caught server-side (G7)",
+      "pass": true,
+      "detail": {
+        "g7": 1,
+        "quotesMismatched": 1
+      }
+    },
+    {
+      "name": "real allocation figure 29,076 HKD million is accepted by the contract",
+      "pass": true,
+      "detail": 200
+    }
+  ],
+  "passed": 9,
+  "total": 9
+}

@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "sentinel-graph-v1",
+  "contractVersion": "sentinel-analysis-v1",
+  "requestId": "run-dev-replay-2023-01-15",
+  "asOfDate": "2023-01-15",
+  "nodes": [
+    {
+      "id": "I001",
+      "type": "Issuer",
+      "label": "Airport Authority"
+    },
+    {
+      "id": "B001",
+      "type": "Bond",
+      "label": "Green Bond 2023 - US$1bn 4.750% due 2028",
+      "issuerId": "I001",
+      "isin": "US00946AAG94 / USY000AKAF44",
+      "identityStatus": "CONFIRMED"
+    },
+    {
+      "id": "D001",
+      "type": "Document",
+      "label": "Airport Authority Sustainable Finance Framework (November 2021 version)",
+      "issuerId": "I001",
+      "docType": "FRAMEWORK",
+      "publicationDate": "2022-01-03",
+      "reportingPeriod": ""
+    },
+    {
+      "id": "D002",
+      "type": "Document",
+      "label": "Airport Authority Sustainable Finance Framework - Second-Party Opinion",
+      "issuerId": "I001",
+      "docType": "EXTERNAL_REVIEW",
+      "publicationDate": "2021-11-29",
+      "reportingPeriod": ""
+    },
+    {
+      "id": "L004",
+      "type": "Link",
+      "label": "D001 FRAMEWORK_APPLIES_TO B001",
+      "documentId": "D001",
+      "bondId": "B001",
+      "relationship": "FRAMEWORK_APPLIES_TO",
+      "status": "NEEDS_REVIEW",
+      "page": 8,
+      "quote": "The proceeds of a Green Bond/Loan under the SFF will be allocated to projects that fall under the Eligible Project Categories"
+    },
+    {
+      "id": "C013",
+      "type": "Claim",
+      "label": "Sustainalytics opined that the Airport Authority Sustainable Finance Framework is credible and impactful.",
+      "documentId": "D002",
+      "issuerId": "I001",
+      "bondId": null,
+      "scope": "PROGRAMME",
+      "scopeDescription": "Airport Authority Sustainable Finance Framework (2021 version)",
+      "basis": "REVIEW_OPINION",
+      "eventType": "REPORTING_EVIDENCE",
+      "eventDate": "2021-10-29",
+      "reportingPeriod": "Second-Party Opinion completed 29 October 2021",
+      "metricName": "Review opinion",
+      "valueRaw": "",
+      "unit": "",
+      "text": "Sustainalytics opined that the Airport Authority Sustainable Finance Framework is credible and impactful.",
+      "evidenceIds": [
+        "EV013"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "C015",
+      "type": "Claim",
+      "label": "AAHK intends to allocate all net proceeds from SFTs to Eligible Projects generally within the next or following two financial years after issuance.",
+      "documentId": "D001",
+      "issuerId": "I001",
+      "bondId": null,
+      "scope": "PROGRAMME",
+      "scopeDescription": "Airport Authority Sustainable Finance Framework (November 2021 version)",
+      "basis": "COMMITMENT",
+      "eventType": "PROCEEDS_ALLOCATION",
+      "eventDate": null,
+      "reportingPeriod": "",
+      "metricName": "Allocation timing commitment",
+      "valueRaw": "",
+      "unit": "",
+      "text": "AAHK intends to allocate all net proceeds from SFTs to Eligible Projects generally within the next or following two financial years after issuance.",
+      "evidenceIds": [
+        "EV015"
+      ],
+      "extractionUncertainty": null
+    },
+    {
+      "id": "EV013",
+      "type": "Evidence",
+      "label": "Sustainalytics is of the opinion that the Airport Authority Sustainable Finance Framework is credible and impactful",
+      "documentId": "D002",
+      "page": 1,
+      "quote": "Sustainalytics is of the opinion that the Airport Authority Sustainable Finance Framework is credible and impactful",
+      "pageText": " \n© Sustainalytics 2021 \n \n \n  \n \nSecond-Party Opinion \nAirport Authority Sustainable Finance \nFramework \n \nEvaluation Summary \nSustainalytics is of the opinion that the Airport Authority Sustainable Finance \nFramework is credible and impactful and aligns with the Sustainability Bond Guidelines \n2021, Green Bond Principles 2021, Social Bond Principles 2021, Green Loan Principles \n2021, and Social Loan Principles 2021. This assessment is based on the following:   \n USE OF PROCEEDS\n The eligible categories for the use of proceeds – Green \nBuildings, Clean Transportation, Energy Efficiency, Renewable Energy, \nPollution Prevention and Control, Water and Wastewater Management, \nClimate Change Adaptation, Terrestrial and Aquatic Biodiversity, \nAffordable Basic Infrastructure, Employment Generation and, Socio-\nEconomic Advancement and Empowerment – are aligned with those \nrecognized by both the Green Bond Principles, Social Bond Principles, \nGreen Loan Principles, and Social Loan Principles. Sustainalytics \nconsiders that investments in the eligible categories are expected to help \nimprove the environmental impact of airport operations while increasing \naccess to basic infrastructure and stimulate employment generation in the \nHong Kong region, and advance the UN Sustainable Development Goals, \nspecifically SDG 6, 7, 8, 11, 12, 13, 14 and 15. \n \n Airport Authority internal process \nfor evaluating and selecting projects will be carried out by its Sustainability \nExecutive Taskforce (SET), which consists of the CEO and executive \ndirectors overseeing different departments. Department heads along with \nrespective project teams identify eligible projects, which receive a final \napproval from the SET. The SET will oversee the risk assessment and \nmanagement of potential eligible projects and all allocation decisions \nrelating to these. Sustainalytics considers these risk management \nsystems to be adequate and the project selection process to be in line with \nmarket practice. \n \n \n \n \n MANAGEMENT OF PROCEEDS\n Airport Authority commits to monitor and \ntrack the net proceeds via an internal register overseen by its Financial \nAccounting Department. The organization intends to allocate the net \nproceeds within two years after each issuance. Pending allocation, \nunallocated proceeds will be temporarily held in the forms of cash and \ncash equivalents, deposits, certificate of deposits or used to repay existing \nindebtedness. Airport Authority will be excluding refinancing of any debt \nthat is associated with activities/assets that are inherently emissions-\nintensive or otherwise negatively impactful. This is in line with market \npractice. \n REPORTING\n Airport Authority intends to report on allocation and impact of \nproceeds through sustainability reports on its corporate website on an \nannual basis until full allocation. Allocation reporting will include a list of \neligible projects, description of major projects, the total amount allocated \nto eligible projects, the amount of unallocated proceeds, as well as the \nshare of financing versus refinancing. In addition, Airport Authority is \ncommitted to reporting on relevant impact metrics. Sustainalytics views \nAirport Authority’s allocation and impact reporting as aligned with market \npractice. \n \nEvaluation Date \nOctober 29, 2021 \nIssuer Location \nHong Kong, China  \n \nReport Sections \n \n \nIntroduction ........................................... 2 \nSustainalytics’ Opinion .......................... 3 \nAppendices .......................................... 11 \n \n \nFor inquiries, contact the Sustainable \nFinance Solutions project team: \nBegum Gursoy (Amsterdam) \nProject Manager \nbegum.gursoy@sustainalytics.com \n(+31) 20 205 0082 \nArnab Deb (Mumbai) \nProject Support \nNilofur Thakkar (Mumbai) \nProject Support \nAnirban Sengupta (Mumbai) \nProject Support \nNicholas Gandolfo (Singapore) \nClient Relations \nsusfinance.apac@sustainalytics.com \n(+852) 3008 2391 \n \n \n \n"
+    },
+    {
+      "id": "EV015",
+      "type": "Evidence",
+      "label": "AA intends to allocate all net proceeds from the SFTs to Eligible Projects generally within next or following two financial years after the SFT issuance date",
+      "documentId": "D001",
+      "page": 13,
+      "quote": "AA intends to allocate all net proceeds from the SFTs to Eligible Projects generally within next or following two financial years after the SFT issuance date",
+      "pageText": "12\nAirport Authority Sustainable Finance Framework\nAA will maintain a register to keep track of the use of proceeds for each SFT. The register will contain the \nfollowing information including: \n(1)\nFunding Transaction: Key information including the issuer/borrower entity, transaction date, \nprincipal amount, maturity date, interest or coupon, and the ISIN number (in the case of bond \ntransaction/s).\n(2)\nAllocation of Use of Proceeds: Information including: \n•\nName and description of Eligible Projects to which the proceeds of the SFT have been allocated in \naccordance with the SFF\n•\nAmount of SFT proceeds allocated to each project\n•\nConfirmation of SET endorsement that project is considered to be an Eligible Project \n•\nAggregate amount of proceeds of SFT allocated earmarked to Eligible Projects\n•\nThe remaining balance of unallocated proceeds yet to be earmarked\n•\nOther relevant information\nThe proceeds of each SFT will only be allocated to expenditures within the last three financial years including \nthe financial year that the SFT is issued. AA intends to allocate all net proceeds from the SFTs to Eligible \nProjects generally within next or following two financial years after the SFT issuance date in accordance with \nthe evaluation and selection process set out above1. \nPending allocation, the net proceeds from the SFTs issued may be invested in cash or cash equivalents, or \nused to repay existing borrowings of AA. \nDuring the life of the SFT issued, if the designated project(s) cease to fulfil the criteria necessary for it to be \ndeemed an Eligible Project, the net proceeds will be re-allocated to an alternative Eligible Project(s) that \ncomply with the eligibility criteria outlined above in Section 2.1, as soon as reasonably practicable.\n2.4\nReporting\nAA will provide information on the allocation of the net proceeds of its SFT(s) via AA’s Sustainability Reports, \nAnnual Reports, or corporate website. Such information will be provided on an annual basis (“SFT Annual \nReporting”) until full allocation, or in the case of any material changes.\nThe SFT Annual Reporting will contain at least the following details:\n(1)\nSummary\nA list of all SFT(s) executed in the reporting period and outstanding at the reporting date and \nsummary terms of each transaction. Key information to be provided will include issuer/borrower \nentity, transaction date, principal amount of proceeds, maturity date, and interest or coupon (and in \nthe case of bonds, the ISIN number). \n(2)\nAllocation Reporting \nAA will provide the following information for the net proceeds of the relevant SFTs during the period: \nNote: \n1\nA financial year of AA runs from 1 April of a calendar year to 31 March of the next calendar year.\n"
+    }
+  ],
+  "edges": [
+    {
+      "type": "ISSUES",
+      "from": "I001",
+      "to": "B001"
+    },
+    {
+      "type": "PUBLISHES",
+      "from": "I001",
+      "to": "D001"
+    },
+    {
+      "type": "PUBLISHES",
+      "from": "I001",
+      "to": "D002"
+    },
+    {
+      "type": "HAS_LINK",
+      "from": "D001",
+      "to": "L004"
+    },
+    {
+      "type": "LINK_TARGETS",
+      "from": "L004",
+      "to": "B001",
+      "status": "NEEDS_REVIEW"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D002",
+      "to": "EV013"
+    },
+    {
+      "type": "HAS_EVIDENCE",
+      "from": "D001",
+      "to": "EV015"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV013",
+      "to": "C013"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C013",
+      "to": "D002"
+    },
+    {
+      "type": "EVIDENCE_FOR",
+      "from": "EV015",
+      "to": "C015"
+    },
+    {
+      "type": "FROM_DOCUMENT",
+      "from": "C015",
+      "to": "D001"
+    }
+  ]
+}

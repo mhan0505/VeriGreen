@@ -10,6 +10,7 @@ import {
 import { SCHEMA_VERSION } from "@/lib/product/contracts";
 import { fitPagesToLimits } from "@/lib/product/pipeline";
 import { json, scnetConfig } from "@/lib/product/scnet.server";
+import { sanitizeUpstreamDetail } from "@/lib/product/api-errors";
 import { checkGlobalBudget, guardRequest, rateLimitResponse } from "@/lib/product/server-guard";
 
 // Qwen3.8-Flash with thinking disabled was the reliable option on 2026-12-21:
@@ -103,7 +104,6 @@ export const Route = createFileRoute("/api/extract")({
         }
 
         if (!upstream.ok) {
-          const detail = await upstream.text().catch(() => "");
           // 401 on a single model means "this account cannot call it", not "bad key".
           const hint =
             upstream.status === 401
@@ -113,7 +113,8 @@ export const Route = createFileRoute("/api/extract")({
                 : upstream.status === 429
                   ? "Rate limited or out of quota. Stop and check usage before retrying."
                   : "The model service rejected the request.";
-          return json({ error: hint, status: upstream.status, detail: detail.slice(0, 400) }, 502);
+          const detail = sanitizeUpstreamDetail(await upstream.text().catch(() => ""));
+          return json({ error: hint, status: upstream.status, ...(detail ? { detail } : {}) }, 502);
         }
 
         const payload = (await upstream.json().catch(() => null)) as {
@@ -135,7 +136,8 @@ export const Route = createFileRoute("/api/extract")({
               model: payload?.model ?? model,
               finish,
               reasoningTokens: reasoning,
-              raw: content.slice(0, 400),
+              // Do not echo raw model output: it can contain page text or a
+              // fabricated verdict. The finish reason is enough for the UI.
             },
             502,
           );
