@@ -9,7 +9,7 @@
     "A finding opens its cited claim in the source PDF at the evidence page",
     "Replay 2024-09-01 returns only F-R4-B001 against the 2024-03-31 allocation claim",
     "Replay 2023-01-15 returns an explicit empty findings result",
-    "A replay date without a pinned fixture leaves findings empty without a default status",
+    "A date without a pinned fixture never reuses the pinned result: the live graph service answers, or the explicit empty state shows",
     "D004 page 6 and D005 page 6 render their own cited allocation statements",
     "Five documents, 16 claims and 16 evidence records restore from a clean IndexedDB state",
     "Claim capture rejects an invalid quotation, then saves matching page evidence with bond scope",
@@ -43,12 +43,7 @@
     "Passage helper stays inside a 390 px viewport without horizontal overflow"
   ],
   "applicationErrors": [],
-  "expectedProviderErrors": [
-    {
-      "url": "http://127.0.0.1:8787/analyze",
-      "error": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
-    }
-  ],
+  "expectedProviderErrors": [],
   "platformErrors": [
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",

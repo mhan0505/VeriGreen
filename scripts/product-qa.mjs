@@ -183,9 +183,27 @@ try {
 
   await replayDate.fill("2025-01-01");
   await runAnalysis(page);
-  await page.getByText(/No analysis result yet/).first().waitFor({ timeout: 12000 });
-  assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
-  checks.push("A replay date without a pinned fixture leaves findings empty without a default status");
+  // 2025-01-01 has no pinned fixture: with no graph service reachable the app
+  // shows an explicit empty state; with the (local or hosted) service up, the
+  // live engine answers and the result is labelled as live. It must never fall
+  // back to the pinned 2025-12-31 fixture either way.
+  const emptyState = page.getByText(/No analysis result yet/).first();
+  const liveHeading = page.getByRole("heading", { name: /^F-R\d-B001$/ }).first();
+  await Promise.race([
+    emptyState.waitFor({ timeout: 15000 }),
+    liveHeading.waitFor({ timeout: 15000 }),
+  ]);
+  if (await emptyState.isVisible().catch(() => false)) {
+    assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
+    checks.push("A replay date without a pinned fixture leaves findings empty without a default status");
+  } else {
+    const main2025 = await page.locator("main").innerText();
+    assert.match(main2025, /Findings source: live graph service/);
+    assert.doesNotMatch(main2025, /run-dev-replay-/);
+    assert.equal(await page.locator("[data-finding-id]").count(), 1);
+    assert.equal(await page.locator("[data-finding-id]").first().getAttribute("data-finding-id"), "F-R4-B001");
+    checks.push("A date without a pinned fixture never reuses the pinned result: the live graph service answers, or the explicit empty state shows");
+  }
   await page.getByRole("tab", { name: "Documents 5", exact: true }).click();
   await page.getByRole("button", { name: "Read document", exact: true }).nth(3).click();
   await page.getByLabel("PDF page", { exact: true }).selectOption("6");
