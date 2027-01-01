@@ -5,7 +5,7 @@ import { groundingProblem } from "./report-grounding.ts";
 
 /** Legacy prompt contract; live generation uses extractive selection. */
 export const REPORT_PROMPT_VERSION = "report-v2";
-export const REPORT_GENERATION_VERSION = "report-v5";
+export const REPORT_GENERATION_VERSION = "report-v6";
 export const REPORT_MAX_FINDINGS = 60;
 export const REPORT_MAX_CLAIMS = REPORT_MAX_FINDINGS;
 export const REPORT_MAX_GRAPH_FINDINGS = 80;
@@ -40,6 +40,7 @@ export type ReportAnalysisInput = {
 };
 
 export type ReportFindingInput = {
+  instrument?: { issuer: string; name: string; isin: string; confirmed: boolean };
   claimId: string;
   text: string;
   eventType: string;
@@ -132,6 +133,7 @@ export const reportRequestSchema = z.object({
     .array(
       z.object({
         claimId: z.string().min(1).max(120),
+        instrument: z.object({ issuer: z.string().max(600), name: z.string().max(600), isin: z.string().max(200), confirmed: z.boolean() }).optional(),
         text: z.string().min(1).max(2000),
         eventType: z.string().min(1).max(60),
         scope: z.string().min(1).max(40),
@@ -266,7 +268,7 @@ export function buildReportMessages(request: ReportRequest): {
       `### Automated graph finding ${finding.findingId} (${finding.rule || "rule"})`,
       `Claims: ${finding.claimIds.join(", ") || "none"}; Evidence: ${finding.evidenceIds.join(", ") || "none"}`,
       `Automated machine signal: ${finding.status}; automated alert: ${finding.alertDecision}. This is not a human verification decision.`,
-      `Effective state after human review: ${finding.effectiveStatus}; effective alert: ${finding.effectiveAlertDecision}.`,
+      finding.reviewDecision ? `Effective state after human review: ${finding.effectiveStatus}; effective alert: ${finding.effectiveAlertDecision}.` : "Final decision pending.",
       human,
       `Reason: ${finding.reason}`,
       `Next action: ${finding.nextAction}`,

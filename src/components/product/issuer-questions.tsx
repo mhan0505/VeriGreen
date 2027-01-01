@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AnalysisFinding, Workspace } from "@/lib/product/contracts";
-import { followUpRows } from "@/lib/product/follow-up";
+import { followUpRows, financingQuestion } from "@/lib/product/follow-up";
 import { Button, Textarea } from "@/components/ui/product";
 import type { Locale } from "./messages";
 
@@ -22,7 +22,7 @@ export function IssuerQuestions({ locale, workspace, findings, onExport }: {
       ? l("Could you provide the latest split between new financing and refinancing, including the calculation and source page?", "Xin cung cấp tỷ lệ tài trợ mới và tái tài trợ cuối kỳ, cách tính và trang tài liệu liên quan.", "請提供最新的新融資及再融資比例、計算方法和來源頁碼。")
       : l("Could you clarify the reporting period, scope, units and calculation for these disclosures and cite the source pages?", "Xin làm rõ kỳ báo cáo, phạm vi, đơn vị và cách tính cho các thông tin này, kèm số trang nguồn.", "請說明相關披露的報告期、範圍、單位及計算方法，並提供來源頁碼。 ");
     const key = `${locale}:${selected.id}:${row.id}`;
-    return { ...row, key, text: drafts[key] ?? [row.metrics, row.dates, question].filter(Boolean).join("\n") };
+    return { ...row, key, text: drafts[key] ?? financingQuestion(row.financing, locale) ?? [row.metrics, row.dates, question].filter(Boolean).join("\n") };
   });
   const included = questions.filter(q => q.text.trim());
   return <details data-issuer-questions className="mb-3 rounded-lg border border-line px-4 text-sm">

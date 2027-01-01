@@ -24,6 +24,41 @@ const page6 = "[Doc: Sustainable Finance Transactions Annual Report 2024/25, p.6
 const page10 = page6.replace("p.6", "p.10");
 const draft = `- Reported fact: “Total 7,850 million” ${page6}.`;
 
+test("v6 includes the selected instrument, all statements and verbatim evidence independently of passage ranking", () => {
+  const scope = reportScope(dev, dev.claims, latest, null, replay());
+  const request = reportRequestSchema.parse(requestFor(scope));
+  const report = assembleReport(request, draft);
+  assert.ok(validateGeneratedReport(report, request).ok);
+  for (const text of [report, exportEvidenceReport(dev, new Map(), scope, "en")]) {
+    assert.match(text, /Airport Authority.*Green Bond 2023.*US00946AAG94 \/ USY000AKAF44/);
+    assert.doesNotMatch(text, /CHUA_DU|Giữ |của B001|Effective status|→ effective|-2\.3%/);
+    assert.match(text, /-2\.29%/);
+    for (const item of dev.evidence) assert.ok(text.includes(item.quote.replace(/\s+/g," ")) || text.includes(item.quote));
+    for (const claim of dev.claims) assert.ok(text.includes(claim.text));
+  }
+  for (const field of ["US00946AAG94", "Refinancing 49%", "17,500 tonnes", dev.claims[1].text]) {
+    assert.equal(validateGeneratedReport(report.replace(field,"altered"), request).ok, false);
+  }
+  const isolated = requestFor(reportScope(dev, dev.claims, latest, ["C002"], replay()));
+  assert.doesNotMatch(assembleReport(isolated, draft), /New financing 51%|Refinancing 49%|17,100/);
+});
+
+test("a second no-alert comparison links back to R3 only with the same observations; decisions remain separate", () => {
+  const graph = replay();
+  graph.result.findings.push({...graph.result.findings[2], id:"F-G9-B001-1", claimIds:["C008","C010"], evidenceIds:["EV008","EV010"], reason:"Independent calculation"});
+  const request = requestFor(reportScope(dev, dev.claims, latest, null, graph));
+  const report = assembleReport(request, draft);
+  assert.match(report, /F-G9-B001-1[\s\S]*Same observations as F-R3-B001/);
+  assert.equal(report.match(/-2\.29%/g)?.length, 1);
+  assert.equal(report.match(/#### `F-/g)?.length, 5);
+  const row = request.analysis!.findings.at(-1)!;
+  row.alertDecision = "NEEDS_REVIEW";
+  assert.match(assembleReport(request, draft), /Independent calculation/);
+  row.alertDecision = "NO";
+  row.evidenceIds[0] = "EV002";
+  assert.match(assembleReport(request, draft), /Independent calculation/);
+});
+
 for (const [date, claimCount, findingCount] of [
   ["2023-01-15", 2, 0], ["2024-09-01", 9, 1], [latest, 16, 4],
 ] as const) {
@@ -298,6 +333,7 @@ test("provider and repair prompts contain only opaque ordinals, basis and eligib
   first.reviewReason = "PRIVATE HUMAN NOTE";
   first.text = "PRIVATE CLAIM";
   first.scopeDescription = "PRIVATE SCOPE";
+  first.instrument = { issuer:"PRIVATE ISSUER", name:"PRIVATE BOND", isin:"PRIVATE ID", confirmed:false };
   first.uncertainty = { kind: "PRIVATE", reason: "PRIVATE NOTE" };
   first.reconciliation = [{ code: "PRIVATE", severity: "REVIEW", message: "PRIVATE ISSUE" }];
   first.evidence[0].publisher = "PRIVATE PUBLISHER";

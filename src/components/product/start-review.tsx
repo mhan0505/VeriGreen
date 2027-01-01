@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight, FilePlus2, Files, Leaf, ShieldCheck, Upload } from "lucide-react";
 import { Button } from "@/components/ui/product";
 import { translate, type Locale } from "./messages";
+import { T2Update } from "./t2-update";
 
 export function RestoreRecords({ locale, disabled, restore }: {
   locale: Locale; disabled: boolean; restore: (file: File) => void;
@@ -62,6 +63,7 @@ export function StartReview({ locale, disabled, add, sample, pilot, monitor, res
         <Leaf className="mt-1 shrink-0 text-accent" size={20}/><span className="flex-1"><strong className="font-semibold">SLL &amp; ESG</strong><span className="mt-1 block text-sm text-muted">{l("Check loan targets, disclosures and HKMA releases.", "Đối chiếu mục tiêu khoản vay, công bố ESG và tin HKMA.", "核對貸款目標、披露及金管局新聞稿。")}</span></span><ArrowRight size={18} className="mt-1 shrink-0 text-muted" />
       </button>
     </div>
+    <T2Update locale={locale} />
     <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted">
       <p className="flex items-center gap-2"><ShieldCheck size={17} className="shrink-0"/>{l("Your PDFs and review notes stay in this browser. Use public documents for this demo.", "PDF và ghi chú được lưu trong trình duyệt này. Chỉ dùng tài liệu công khai khi thử.", "PDF 及覆核筆記儲存於此瀏覽器。示範時請只使用公開文件。")}</p>
       {restore && <RestoreRecords locale={locale} disabled={disabled} restore={restore} />}

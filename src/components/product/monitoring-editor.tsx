@@ -1,8 +1,11 @@
 import { useId, useState, type FormEvent } from "react";
 import { Button, Field, Input, Modal, Textarea, inputClass } from "../ui/product";
-import type { MonitorText } from "../../lib/product/monitor-copy";
+import type { MonitorLocale, MonitorText } from "../../lib/product/monitor-copy";
+import { hkexSource, hkexText } from "../../lib/product/hkex-copy";
+import { officialArticle } from "../../lib/product/hkex";
 import {
   categories,
+  entityKey,
   maxFileBytes,
   mergeRecords,
   parsePack,
@@ -16,6 +19,7 @@ export type EditRequest = {
   kind: MonitorRecord["kind"];
   entry?: Entry;
   news?: NewsItem & { source: string };
+  hkexCompany?: string;
   entity?: string;
 };
 
@@ -32,13 +36,16 @@ function ConfirmEntity({ t }: { t: MonitorText }) {
 
 export function RecordEditor({
   t,
+  locale,
   close,
   entries,
+  cutoff,
   request,
   entities,
   save,
 }: Props & {
   request: EditRequest;
+  locale: MonitorLocale;
   entities: string[];
   save: (entry: Entry) => boolean;
 }) {
@@ -49,6 +56,8 @@ export function RecordEditor({
   const event = record?.kind === "event" ? record : undefined;
   const locked = !!news || entry?.origin === "feed";
   const source = news ?? record;
+  const company =
+    request.hkexCompany ?? (entry?.feedId?.startsWith("hkex-") ? event?.entity : undefined);
   const [entity, setEntity] = useState(record?.entity ?? request.entity ?? "");
   const [result, setResult] = useState(!!loan?.actual);
   const [error, setError] = useState("");
@@ -58,6 +67,16 @@ export function RecordEditor({
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    if (
+      company &&
+      (!source ||
+        !officialArticle(source.url, source.published) ||
+        source.published > cutoff ||
+        entityKey(entity) !== entityKey(company) ||
+        !data.has("confirmed"))
+    ) {
+      return setError(hkexText(locale)("mismatch"));
+    }
     const read = (name: string) => String(data.get(name) ?? "").trim();
     const numeric = (name: string) => (read(name) === "" ? NaN : Number(read(name)));
     const fields =
@@ -83,7 +102,7 @@ export function RecordEditor({
     try {
       const next = parseRecord({
         kind,
-        entity,
+        entity: company ?? entity,
         ...fields,
         title: locked ? source?.title : read("title"),
         source: locked ? source?.source : read("source"),
@@ -115,15 +134,19 @@ export function RecordEditor({
       >
         {locked && source && (
           <div className="rounded-md border border-line bg-bg p-3">
-            <p className="text-muted">
-              {source.published} · {source.source}
+            <p className="whitespace-pre-line text-muted">
+              {source.published} · {company ? hkexSource(source.source, locale) : source.source}
             </p>
             <a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer">
               {source.title}
             </a>
+            {company && <p className="mt-2 text-xs text-muted">{hkexText(locale)("caution")}</p>}
           </div>
         )}
-        <Field label={t("entity")} hint={entities.length ? t("entityHint") : undefined}>
+        <Field
+          label={t("entity")}
+          hint={company ?? (entities.length ? t("entityHint") : undefined)}
+        >
           <Input
             name="entity"
             list={list}
@@ -134,7 +157,7 @@ export function RecordEditor({
           />
         </Field>
         <datalist id={list}>
-          {entities.map((name) => (
+          {(company ? [company] : entities).map((name) => (
             <option key={name} value={name} />
           ))}
         </datalist>

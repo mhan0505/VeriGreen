@@ -65,7 +65,7 @@ export function ReviewQueue({ claims, pending, workspace, locale, disabled, sess
       onSubmit={(event) => void onReview(event, claim)}
       onChange={(event) => {
         const data = new FormData(event.currentTarget);
-        session.drafts.set(claim.id, { decision: String(data.get("decision")), reason: String(data.get("reason")) });
+        session.drafts.set(claim.id, { decision: String(data.get("decision") ?? ""), reason: String(data.get("reason") ?? "") });
       }}
       onReset={() => {
         // reviewClaim resets this form only after the storage commit succeeds.
@@ -74,7 +74,8 @@ export function ReviewQueue({ claims, pending, workspace, locale, disabled, sess
       }}
     >
       <Field label={t("Review decision")}>
-        <select name="decision" className={inputClass} defaultValue={draft?.decision ?? "UNVERIFIED"}>
+        <select name="decision" className={inputClass} required defaultValue={draft?.decision ?? ""}>
+          <option value="" disabled>{t("Select a review decision")}</option>
           <option value="UNVERIFIED">{t("Unverified — insufficient evidence")}</option>
           <option value="SUPPORTED">{t("Supported by the cited evidence")}</option>
           <option value="CONTRADICTED">{t("Contradicted — comparable counter-evidence")}</option>

@@ -85,8 +85,8 @@ test("G9 keeps the reported unit scale for each change and the signed percent pr
 
 test("R2 and R3 show exact localized changes and distinguish estimates from measured performance", () => {
   const [, r2, r3] = replay.findings;
-  assert.match(translateFinding("en", r2.reason), /up \+126 \(\+2\.1%\)/);
-  assert.match(translateFinding("en", r3.reason), /17,500 → 17,100 tCO2e\/year \(-400, -2\.3%\)/);
+  assert.match(translateFinding("en", r2.reason), /up \+126 \(\+2\.08%\)/);
+  assert.match(translateFinding("en", r3.reason), /17,500 → 17,100 tCO2e\/year \(-400, -2\.29%\)/);
   assert.match(translateFinding("vi", r2.reason), /6\.051 → 6\.177 triệu HK\$.*\+126 triệu HK\$ \(\+2,08%\)/);
   assert.match(translateFinding("vi", r3.reason), /17\.500 → 17\.100 tCO₂e\/năm.*-2,29%/);
   assert.match(translateFinding("zh", r2.reason), /\+2\.08%/);

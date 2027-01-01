@@ -1,5 +1,7 @@
 export const reportText = {
   en: {
+    instrument: "Workspace instrument", statement: "Statement", value: "Value",
+    title: "Green bond disclosure review",
     intro: "The model selects key passages from eligible quotes. Only excerpts and their basis go to the model. The report adds page citations, graph findings and recorded decisions separately. Unreviewed items remain pending.",
     noPassages: "No eligible passage could be safely cited. Select a claim with a short, self-contained source quote.",
     highlights: "Selected source passages",
@@ -40,6 +42,8 @@ export const reportText = {
     warning: "Machine signals and recorded comments are for review only. They do not establish verification or compliance.",
   },
   vi: {
+    instrument: "Trái phiếu trong hồ sơ", statement: "Nội dung", value: "Giá trị",
+    title: "Rà soát công bố trái phiếu xanh",
     intro: "Mô hình chọn các trích đoạn chính. Chỉ trích đoạn đủ điều kiện và cơ sở của chúng được gửi tới mô hình. Báo cáo bổ sung số trang, phát hiện và quyết định đã ghi. Các mục chưa rà soát vẫn ở trạng thái chờ.",
     noPassages: "Không có trích đoạn phù hợp để dẫn nguồn. Hãy chọn thông tin có trích dẫn ngắn và đủ nghĩa.",
     highlights: "Trích đoạn nguồn được chọn",
@@ -80,6 +84,8 @@ export const reportText = {
     warning: "Tín hiệu tự động và nhận xét đã ghi chỉ phục vụ rà soát, không xác nhận tính chính xác hay sự tuân thủ.",
   },
   zh: {
+    instrument: "工作區債券", statement: "陳述", value: "數值",
+    title: "綠色債券披露覆核",
     intro: "模型只會收到符合範圍的原文摘錄及其依據，並從中選取重點。報告另列頁碼、分析發現及覆核決定。尚未覆核的項目仍待覆核。",
     noPassages: "沒有合適的引文。請選擇包含簡短而完整原文的陳述。",
     highlights: "所選原文摘錄",

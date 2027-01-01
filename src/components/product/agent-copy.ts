@@ -1,5 +1,6 @@
 import type { AgentStep, AgentStop } from "../../lib/product/agent-cycle.ts";
 import type { DraftBasis } from "../../lib/product/agent-tools.ts";
+import { financingQuestion } from "../../lib/product/follow-up.ts";
 import { localizedMetric, localizedValue, shortId } from "./local-values.ts";
 import { translateLabel, type Locale } from "./messages.ts";
 
@@ -48,7 +49,7 @@ export function agentCopy(locale: Locale) {
       "Xin quý tổ chức xác nhận phạm vi và kỳ áp dụng cho các thông tin trên, đồng thời cho biết số trang có số liệu mới nhất và bảng tính tương ứng?",
       "請確認上述披露的適用範圍及期間，並提供最新數字、計算表及相關頁碼。",
     );
-    return [shortId(basis.findingId), ...items, question].join("\n");
+    return [shortId(basis.findingId), ...items, financingQuestion(basis.financing, locale) ?? question].join("\n");
   };
   function result(step: AgentStep) {
     if (step.stop) return stops[step.stop];

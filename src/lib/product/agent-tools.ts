@@ -4,6 +4,7 @@ import type { AnalysisFinding, Claim, Workspace } from "./contracts.ts";
 import { workspaceReconciliation } from "./reconcile.ts";
 import type { AnalysisRecord } from "./storage.ts";
 import { createAnalysisRequest, normalizeQuote } from "./workspace.ts";
+import { financingContext } from "./follow-up.ts";
 
 export type AgentPage = { documentId: string; page: number; snippet?: string };
 export type GraphSummary = {
@@ -67,6 +68,7 @@ export function currentFindings(workspace: Workspace, date: string | null, graph
 }
 
 export type DraftBasis = {
+  financing?: ReturnType<typeof financingContext>;
   findingId: string;
   issuerId: string;
   claims: Pick<Claim, "id" | "metricName" | "valueRaw" | "unit" | "reportingPeriod" | "eventDate" | "scope" | "basis">[];
@@ -86,7 +88,7 @@ export function draftBasis(workspace: Workspace, finding: AnalysisFinding): Draf
   const pages = citations(workspace, ids);
   if (!pages.length) return null;
   return {
-    findingId: finding.id, issuerId: latest.issuerId, pages,
+    findingId: finding.id, issuerId: latest.issuerId, pages, financing: financingContext(workspace, finding),
     claims: sample.map(({ id, metricName, valueRaw, unit, reportingPeriod, eventDate, scope, basis }) =>
       ({ id, metricName, valueRaw, unit, reportingPeriod, eventDate, scope, basis })),
   };

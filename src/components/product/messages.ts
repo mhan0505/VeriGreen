@@ -76,6 +76,12 @@ Claims in finding|Thông tin công bố liên quan|此項發現涉及的陳述
 Record a human decision for a claim in this finding.|Ghi lại quyết định rà soát cho một thông tin công bố liên quan đến phát hiện này.|為此項發現中的一項陳述記錄人工覆核決定。
 Claim to review|Thông tin công bố cần rà soát|待覆核陳述
 Review decision|Quyết định rà soát|覆核決定
+Select a review decision|Chọn quyết định rà soát|請選擇覆核決定
+Enter a reason and source references.|Nhập lý do và dẫn chiếu nguồn.|請輸入理由和來源。
+Allocation changed — no alert|Phân bổ thay đổi — không cảnh báo|分配額變動——不發出警示
+Estimate revised — no alert|Ước tính thay đổi — không cảnh báo|估算已更新——不發出警示
+Value changed — no alert|Giá trị thay đổi — không cảnh báo|數值變動——不發出警示
+Print / Save PDF|In / Lưu PDF|列印／儲存 PDF
 Supported by the cited evidence|Được bằng chứng trích dẫn hỗ trợ|所引證據支持
 Contradicted — comparable counter-evidence|Bị bác bỏ — có bằng chứng đối lập so sánh được|有矛盾 — 有可比較的反證
 Unverified — insufficient evidence|Chưa xác minh — chưa đủ bằng chứng|未核實 — 證據不足
@@ -673,10 +679,8 @@ function translateComparison(locale: Locale, text: string): string | null {
     }[locale];
   }
 
-  // The English replay quotes the engine's one-decimal percentage. For the
-  // translated summaries calculate from the same endpoints as the change row.
+  // Use the same endpoint calculation in every language; preserve the engine record.
   const percent = (a: string, b: string, printed: string) => {
-    if (locale === "en") return printed;
     const exact = decimalChange(a, b)?.percent;
     if (exact == null) return value(printed);
     return `${exact.startsWith("-") ? "" : "+"}${formatDecimalLocalized(exact, locale)}`;
@@ -914,9 +918,9 @@ const dynamicNextTemplates: DynamicTemplate[] = [
   },
   {
     pattern: /^Rà báo cáo gốc để xác định giá trị đúng; giữ NEEDS_REVIEW đến khi xử lý\.$/,
-    en: "Check the original report to confirm the correct value; keep NEEDS_REVIEW until resolved.",
-    vi: "Rà báo cáo gốc để xác định giá trị đúng; giữ NEEDS_REVIEW đến khi xử lý.",
-    zh: "核對原始報告以確定正確數值；處理前維持 NEEDS_REVIEW。",
+    en: "Check the original report to confirm the correct value; keep the item open for review until resolved.",
+    vi: "Rà báo cáo gốc để xác định giá trị đúng; giữ trạng thái chờ rà soát đến khi xử lý.",
+    zh: "核對原始報告以確定正確數值；處理前維持待覆核狀態。",
   },
   {
     pattern: /^Mở lại PDF tại trang đã trích, chụp lại đúng đoạn văn gốc rồi chạy lại phân tích\.$/,

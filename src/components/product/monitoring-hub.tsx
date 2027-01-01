@@ -30,6 +30,9 @@ import {
 } from "../../lib/product/monitoring";
 import { ImportRecords, RecordEditor, type EditRequest } from "./monitoring-editor";
 import { MonitoringFeed } from "./monitoring-feed";
+import { HkexLookup } from "./hkex-lookup";
+import { hkexSource, hkexText } from "../../lib/product/hkex-copy";
+import { officialArticle } from "../../lib/product/hkex";
 
 type Props = {
   locale: MonitorLocale;
@@ -69,6 +72,8 @@ function Source({ source, published, url }: { source: string; published: string;
 
 function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale: MonitorLocale }) {
   const record = row.record;
+  const hkex = record.kind === "event" && officialArticle(record.url, record.published);
+  const [source, excerpt] = hkex ? record.source.split("\n", 2) : [record.source];
   const number = (n: number) =>
     n.toLocaleString(locale === "zh" ? "zh-HK" : locale, { maximumSignificantDigits: 17 });
   return (
@@ -118,6 +123,16 @@ function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale:
             {t(record.category)} · {t("occurred")}: {record.occurred ?? t("unknown")}
           </p>
           <p>{t("verifyEvent")}</p>
+          {hkex && (
+            <>
+              {excerpt && (
+                <blockquote lang="en" className="border-l-2 border-line pl-3">
+                  {excerpt}
+                </blockquote>
+              )}
+              <p className="text-xs text-muted">{hkexText(locale)("caution")}</p>
+            </>
+          )}
         </>
       )}
       {record.kind === "bond" && (
@@ -147,6 +162,7 @@ function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale:
         </p>
         <Source
           {...record}
+          source={hkex ? hkexSource(source, locale) : source}
           url={
             record.kind === "bond" && record.evidence.length && /\.pdf$/i.test(record.url)
               ? `${record.url}#page=${record.evidence[0].page}`
@@ -537,6 +553,15 @@ function Board({
           select={(news) => setDialog({ kind: "event", news })}
         />
       )}
+      {!demo && (
+        <HkexLookup
+          key={cutoff}
+          locale={locale}
+          cutoff={cutoff}
+          rows={rows}
+          select={(news) => setDialog({ kind: "event", news, hkexCompany: news.company })}
+        />
+      )}
       {!demo && !!entries.length && (
         <p className="text-xs text-muted">
           {t("hidden")}: {entries.filter(({ record }) => record.published > cutoff).length}
@@ -755,6 +780,7 @@ function Board({
       {dialog && typeof dialog === "object" && (
         <RecordEditor
           t={t}
+          locale={locale}
           request={dialog}
           close={close}
           entries={entries}

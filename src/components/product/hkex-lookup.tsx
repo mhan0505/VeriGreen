@@ -1,0 +1,219 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ExternalLink, Search } from "lucide-react";
+import { Badge, Button, Input } from "../ui/product";
+import { monitorText, type MonitorLocale } from "../../lib/product/monitor-copy";
+import { hkexText } from "../../lib/product/hkex-copy";
+import {
+  hkexEvent,
+  hkexIndex,
+  parseHkexResults,
+  stockCode,
+  type HkexEvent,
+  type HkexResults,
+} from "../../lib/product/hkex";
+import { validDay, type MonitorRow } from "../../lib/product/monitoring";
+
+export function HkexLookup({
+  locale,
+  cutoff,
+  rows,
+  select,
+}: {
+  locale: MonitorLocale;
+  cutoff: string;
+  rows: MonitorRow[];
+  select: (event: HkexEvent) => void;
+}) {
+  const t = hkexText(locale);
+  const common = monitorText(locale);
+  const [value, setValue] = useState("");
+  const [results, setResults] = useState<HkexResults>();
+  const [error, setError] = useState<"invalid" | "failed">();
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(true);
+  const active = useRef<AbortController | null>(null);
+  const hint = useId();
+
+  useEffect(
+    () => () => {
+      active.current?.abort();
+      active.current = null;
+    },
+    [],
+  );
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (active.current || !validDay(cutoff)) return;
+    const code = stockCode(value.trim());
+    setResults(undefined);
+    if (!code) {
+      setError("invalid");
+      e.currentTarget.querySelector("input")?.focus();
+      return;
+    }
+    setError(undefined);
+    setValue(code);
+    setOpen(true);
+    setBusy(true);
+    const controller = new AbortController();
+    active.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 18_000);
+    try {
+      const response = await fetch(`/api/hkex?code=${code}&cutoff=${cutoff}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) throw Error("HKEX");
+      const batch = parseHkexResults(await response.json(), code, cutoff);
+      if (active.current === controller) setResults(batch);
+    } catch {
+      if (active.current === controller) setError("failed");
+    } finally {
+      window.clearTimeout(timer);
+      if (active.current === controller) {
+        active.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  return (
+    <section data-hkex className="min-w-0 space-y-2 border-b border-line pb-3 text-sm">
+      <form
+        data-hkex-form
+        className="flex flex-wrap items-center gap-x-4 gap-y-2"
+        onSubmit={submit}
+      >
+        <h4 className="font-medium">{t("heading")}</h4>
+        <label className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted">
+          {common("stockCode")}
+          <Input
+            data-hkex-code
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="01747"
+            className="w-24 max-w-full tabular-nums"
+            aria-describedby={hint}
+            aria-invalid={error === "invalid"}
+            value={value}
+            readOnly={busy}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setResults(undefined);
+              setError(undefined);
+            }}
+          />
+        </label>
+        <Button
+          data-hkex-search
+          type="submit"
+          disabled={busy || !validDay(cutoff)}
+          className="px-3"
+        >
+          <Search size={16} aria-hidden />
+          {busy ? common("loading") : t("search")}
+        </Button>
+        {!!results?.items.length && (
+          <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {common(open ? "hide" : "show")} ({results.items.length})
+          </Button>
+        )}
+      </form>
+      <p id={hint} className="text-xs text-muted">
+        {t("hint")}
+      </p>
+      {error && (
+        <p role="alert" className="border-l-2 border-accent pl-3">
+          {t(error)}
+        </p>
+      )}
+      <div role="status" data-hkex-status className="space-y-1 text-xs text-muted empty:hidden">
+        {busy && common("loading")}
+        {results && (
+          <>
+            <p>
+              {results.code} · {t("checked")}: {results.checked.slice(0, 19).replace("T", " ")} UTC
+              · {common("cutoff")}: {cutoff}
+            </p>
+            {results.partial && <p>{t("partial")}</p>}
+            {results.outside && <p>{t("outside")}</p>}
+            {!results.items.length && <p className="text-sm text-fg">{t("none")}</p>}
+          </>
+        )}
+      </div>
+      {(error === "failed" || results?.partial || results?.items.length === 0) && (
+        <a
+          className="source-link min-h-11"
+          href={hkexIndex}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t("index")} <ExternalLink size={14} aria-hidden />
+        </a>
+      )}
+      {open && !!results?.items.length && (
+        <>
+          <p className="text-xs text-muted">{t("caution")}</p>
+          <ul className="max-h-112 divide-y divide-line overflow-auto rounded-lg bg-bg px-3 text-fg">
+            {results.items.map((item) => {
+              const event = hkexEvent(item, results.code, cutoff);
+              const linked = rows.some(
+                ({ record }) => record.kind === "event" && record.url === item.url,
+              );
+              return (
+                <li key={item.url} data-hkex-result={item.scope} className="min-w-0 space-y-2 py-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <time dateTime={item.published}>{item.published}</time> · {t("scope")}
+                    <Badge data-hkex-scope={item.scope}>{t(item.scope)}</Badge>
+                    {linked && <Badge>{common("linked")}</Badge>}
+                  </div>
+                  <a
+                    data-hkex-source
+                    className="source-link min-h-11"
+                    lang="en"
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <span>{item.title}</span>
+                    <ExternalLink size={14} aria-hidden className="shrink-0" />
+                  </a>
+                  {!!item.subjects.length && (
+                    <ul className="space-y-1">
+                      {item.subjects.map((s, index) => (
+                        <li key={index} data-hkex-subject={s.kind}>
+                          <span className="text-xs text-muted">{t(s.kind)} · </span>
+                          <span lang="en">{s.name}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {item.excerpt ? (
+                    <blockquote data-hkex-excerpt className="border-l-2 border-line pl-3">
+                      <p className="text-xs text-muted">{t("excerpt")}</p>
+                      <p lang="en">{item.excerpt}</p>
+                    </blockquote>
+                  ) : (
+                    <p>{t("unavailable")}</p>
+                  )}
+                  {!event ? (
+                    <p className="text-xs text-muted">
+                      {t(item.scope === "individuals" ? "individualOnly" : "ambiguous")}
+                    </p>
+                  ) : (
+                    !linked && (
+                      <Button data-hkex-link onClick={() => select(event)}>
+                        {common("selectNews")}
+                      </Button>
+                    )
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}

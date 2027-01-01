@@ -5,6 +5,7 @@ import { latestReview, renderReport } from "./workspace.ts";
 import { publishedBy, reportAnalysisState, type ReportRequest } from "./report.ts";
 import { reportText, type ReportLocale } from "./report-locales.ts";
 import { reportBriefMarkdown } from "./report-brief.ts";
+import { instrumentLines } from "./report-audit.ts";
 
 type Analysis = { result: AnalysisResult; source: string; cutoff: string | null; stale: boolean };
 
@@ -66,14 +67,17 @@ export function scopedReportRequest(
   const documents = new Map(workspace.documents.map((doc) => [doc.id, doc]));
   const evidence = new Map(workspace.evidence.map((item) => [item.id, item]));
   return {
-    title: title.trim() || "Green bond disclosure review",
+    title: title.trim() || reportText[locale].title,
     locale,
     asOfDate: scope.cutoff,
     ...scope.graph,
     findings: scope.selected.map((claim) => {
       const doc = documents.get(claim.documentId)!;
       const review = latestReview(workspace, claim);
+      const bond = workspace.bonds.find(b => b.id === claim.bondId && b.issuerId === claim.issuerId);
+      const issuer = workspace.issuers.find(i => i.id === claim.issuerId);
       return {
+        ...(bond && issuer ? { instrument: { issuer: issuer.legalName, name: bond.name, isin: bond.isin, confirmed: bond.identityStatus === "CONFIRMED" } } : {}),
         claimId: claim.id,
         text: claim.text,
         eventType: claim.eventType,
@@ -122,13 +126,15 @@ export function exportEvidenceReport(
       engine: analysis.engine,
       findings: scope.findings,
     },
-  });
+  }, locale);
+  const request = scopedReportRequest(workspace, reconciliation, scope, "", locale);
   // Replace only the legacy boilerplate, never source passages or review notes.
   return markdown.replace(/^Document review; publication dates may be unknown\.(?:\nNo automated graph analysis has been run\.)?/m, () => [
     scope.cutoff ? labels.export(scope.cutoff) : labels.allDates,
+    ...instrumentLines(request),
     `${labels.claims}: ${scope.selected.length} · ${labels.findings}: ${scope.findings.length}`,
     "",
-    reportBriefMarkdown(scopedReportRequest(workspace, reconciliation, scope, "", locale)),
+    reportBriefMarkdown(request),
     "",
   ].join("\n"));
 }

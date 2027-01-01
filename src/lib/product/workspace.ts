@@ -9,6 +9,9 @@ import {
 import type { ReconciliationIssue } from "./reconcile.ts";
 import { stableReportJson } from "./report.ts";
 import { findingState } from "./analysis.ts";
+import { translateFinding } from "../../components/product/messages.ts";
+import { reportText, type ReportLocale } from "./report-locales.ts";
+import { relatedComparison, comparisonReference } from "./related-comparison.ts";
 
 export function emptyWorkspace(): Workspace {
   return {
@@ -159,17 +162,21 @@ export function renderReport(
   workspace: Workspace,
   reconciliation?: Map<string, ReconciliationIssue[]>,
   analysis?: RenderReportAnalysis | null,
+  locale: ReportLocale = "en",
 ): string {
+  const t = reportText[locale];
+  const l = (en: string, vi: string, zh: string) => locale === "en" ? en : locale === "vi" ? vi : zh;
+  const provenance = l("Extraction provenance", "Nguồn trích xuất", "擷取來源");
   const lines = [
-    "# VeriGreen — disclosure review",
+    `# VeriGreen — ${t.title}`,
     "",
-    `Exported: ${new Date().toISOString()}`,
+    `${l("Exported", "Xuất lúc", "匯出時間")}: ${new Date().toISOString()}`,
     "",
     "Document review; publication dates may be unknown.",
     ...(analysis
       ? []
       : ["No automated graph analysis has been run."]),
-    "Extraction uncertainty describes source ambiguity only; it is not a verification confidence.",
+    l("Extraction uncertainty describes source ambiguity only; it is not a verification confidence.", "Độ bất định khi trích xuất chỉ phản ánh điểm chưa rõ trong nguồn, không thể hiện mức xác minh.", "擷取的不確定性只反映來源的歧義，並不代表核實程度。"),
     "",
   ];
   for (const claim of workspace.claims) {
@@ -179,23 +186,24 @@ export function renderReport(
     lines.push(
       `## ${claim.text}`,
       "",
-      `- Claim: ${claim.id}`,
-      `- Scope: ${claim.scope} — ${claim.scopeDescription}`,
-      `- Basis: ${claim.basis}`,
-      `- Reporting period: ${claim.reportingPeriod || "UNKNOWN"}`,
-      `- Publication date: ${doc.publicationDate || "UNKNOWN"}`,
-      `- Human review: ${review?.decision || "PENDING"}`,
-      ...(review ? [`- Reason: ${review.reason}`] : []),
-      `- Extraction uncertainty: ${claim.extractionUncertainty ? `${claim.extractionUncertainty.kind} — ${claim.extractionUncertainty.reason}` : "none flagged"}`,
+      `- ${l("Claim", "Thông tin", "陳述")}: ${claim.id}`,
+      ...(claim.valueRaw ? [`- ${t.value}: ${claim.valueRaw} ${claim.unit}`.trimEnd()] : []),
+      `- ${l("Scope", "Phạm vi", "範圍")}: ${claim.scope} — ${claim.scopeDescription}`,
+      `- ${t.basis}: ${claim.basis}`,
+      `- ${l("Reporting period", "Kỳ báo cáo", "報告期")}: ${claim.reportingPeriod || "UNKNOWN"}`,
+      `- ${l("Publication date", "Ngày công bố", "公布日期")}: ${doc.publicationDate || "UNKNOWN"}`,
+      `- ${t.human}: ${review?.decision || t.pending}`,
+      ...(review ? [`- ${t.reason}: ${review.reason}`] : []),
+      `- ${l("Extraction uncertainty", "Độ bất định khi trích xuất", "擷取不確定性")}: ${claim.extractionUncertainty ? `${claim.extractionUncertainty.kind} — ${claim.extractionUncertainty.reason}` : l("none flagged", "chưa ghi nhận", "無標記")}`,
       ...(claim.extractionMethod === "LLM"
         ? [
-            `- Extraction provenance: ${claim.extractionModel ?? "unknown model"} · ${claim.extractionPromptVersion ?? "unknown prompt"} · ${claim.extractionAt ?? "unknown time"}`,
-            ...(claim.extractionRunId ? [`- Extraction run: ${claim.extractionRunId}`] : []),
+            `- ${provenance}: ${claim.extractionModel ?? "UNKNOWN"} · ${claim.extractionPromptVersion ?? "UNKNOWN"} · ${claim.extractionAt ?? "UNKNOWN"}`,
+            ...(claim.extractionRunId ? [`- ${l("Extraction run", "Lượt trích xuất", "擷取批次")}: ${claim.extractionRunId}`] : []),
           ]
-        : ["- Extraction provenance: manual capture"]),
+        : [`- ${provenance}: ${l("manual capture", "ghi nhận thủ công", "手動記錄")}`]),
       ...(issues.length
         ? [
-            "- Reconciliation issues (for human review, claim unchanged):",
+            l("- Reconciliation issues (for human review, claim unchanged):", "- Điểm cần kiểm tra (giữ nguyên nội dung):", "- 待核對事項（保留原陳述）："),
             ...issues.map((issue) => `  - ${issue.code}: ${issue.message}`),
           ]
         : []),
@@ -204,8 +212,8 @@ export function renderReport(
     for (const ref of claim.evidenceIds) {
       const item = workspace.evidence.find((row) => row.id === ref)!;
       lines.push(
-        `Source: ${doc.title}, PDF page ${item.page}`,
-        `URL: ${doc.sourceUrl || "Local upload"}`,
+        `${t.source}: ${doc.title}, ${l("PDF page", "trang PDF", "PDF 頁碼")} ${item.page}`,
+        `URL: ${doc.sourceUrl || l("Local upload", "Tệp trên thiết bị", "本機檔案")}`,
         `SHA-256: ${doc.sha256}`,
         "",
         ...item.quote.split("\n").map((line) => `> ${line}`),
@@ -216,22 +224,23 @@ export function renderReport(
   if (analysis) {
     const rows = analysis.result.findings;
     lines.push(
-      "## Automated findings and human decisions",
+      l("## Automated findings and human decisions", "## Phát hiện tự động và quyết định của người duyệt", "## 自動發現及人工決定"),
       "",
-      `- Source: ${analysis.source === "http" ? "live graph service" : "approved replay file"}`,
-      `- Engine: ${analysis.result.engine?.name ?? "unknown"} ${analysis.result.engine?.version ?? ""}`.trim(),
-      `- Request: ${analysis.result.requestId}`,
+      `- ${t.source}: ${analysis.source === "http" ? t.live : t.replay}`,
+      ...(analysis.result.engine ? [`- ${l("Engine", "Bộ quy tắc", "引擎")}: ${analysis.result.engine.name} ${analysis.result.engine.version}`] : []),
+      `- ${l("Request", "Yêu cầu", "請求")}: ${analysis.result.requestId}`,
       "",
     );
     for (const finding of rows) {
       const { review, status, alertDecision: effectiveAlert, } = findingState(workspace, finding);
       const effectiveStatus = status;
+      const related = relatedComparison(finding, rows);
       lines.push(
-        `- ${finding.id}${review ? "" : " (pending human review)"}: machine ${finding.status}/${finding.alertDecision} → effective ${effectiveStatus}/${effectiveAlert}`,
-        `  - Claims: ${finding.claimIds.join(", ") || "—"}`,
-        `  - Reason: ${finding.reason}`,
-        `  - Next action: ${finding.nextAction}`,
-        `  - Human decision: ${review ? `${review.decision} — ${review.reason}` : "PENDING"}`,
+        `- ${finding.id}${review ? "" : l(" (pending human review)", " (chờ rà soát)", "（待覆核）")}: ${t.machine}: ${finding.status}/${finding.alertDecision}` + (review ? ` → ${t.effective}: ${effectiveStatus}/${effectiveAlert}` : ""),
+        `  - ${t.claims}: ${finding.claimIds.join(", ") || "—"}`,
+        `  - ${t.reason}: ${related ? comparisonReference(related.id, locale) : translateFinding(locale, finding.reason)}`,
+        `  - ${t.action}: ${translateFinding(locale, finding.nextAction)}`,
+        `  - ${l("Human decision", "Quyết định của người duyệt", "人工決定")}: ${review ? `${review.decision} — ${review.reason}` : t.pending}`,
       );
     }
     lines.push("");

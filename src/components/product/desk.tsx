@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+﻿import { createContext, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
@@ -15,7 +15,8 @@ import { useReaderNavigation, useReviewSession } from "./reader-navigation";
 import { ReviewQueue } from "./reader-review";
 import { PageSuggestions } from "./page-rank";
 import { pdfReaderHref } from "@/lib/product/links";
-import { ocrConfidenceBand, ocrNeedsReview, ocrPdfPage, type OcrTable } from "@/lib/product/ocr";
+import { ocrNeedsReview, type OcrLanguage, type OcrResult } from "@/lib/product/ocr";
+import { OcrPanel } from "./ocr-panel";
 import { authEnabled } from "@/lib/auth/client";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { resolveTenant } from "@/lib/product/tenant";
@@ -57,7 +58,6 @@ import {
   Moon,
   Sun,
   Plus,
-  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -82,7 +82,6 @@ import {
   type Claim,
   type AnalysisFinding,
   type AnalysisResult,
-  type Evidence,
   type ProductDocument,
   type Workspace,
 } from "@/lib/product/contracts";
@@ -129,7 +128,6 @@ import {
 } from "@/lib/product/extraction";
 import {
   DEFAULT_BUDGET_USD,
-  DEFAULT_EXTRACTION_MODEL,
   EXTRACTION_PRICE_ASSUMPTION,
   budgetAllows,
   classifyExtractionFailure,
@@ -155,6 +153,9 @@ import {
 } from "@/lib/product/report";
 import { reportText } from "@/lib/product/report-locales";
 import { exportEvidenceReport, reportScope, scopedReportRequest } from "@/lib/product/report-scope";
+import { EvidenceQA } from "@/components/product/evidence-qa";
+import { printReport } from "./print-report";
+import { relatedComparison, comparisonReference } from "@/lib/product/related-comparison";
 import { validateGeneratedReport } from "@/lib/product/report-audit";
 
 type View = "agent" | "documents" | "claims" | "reviews" | "findings" | "report" | "monitor";
@@ -473,10 +474,10 @@ function FindingDetails({
       ? t("Contradiction — alert raised")
       : state.alertDecision === "NEEDS_REVIEW"
         ? t("Uncertain — human review required")
-        : t("Status update — no alert");
-  const decisions = workspace.reviews
-    .filter((review) => review.findingId === finding.id || (!review.findingId && finding.claimIds.includes(review.claimId)))
-    .sort((left, right) => (left.reviewedAt < right.reviewedAt ? -1 : left.reviewedAt > right.reviewedAt ? 1 : 0));
+        : finding.id.startsWith("F-R1-") ? t("Status update — no alert")
+        : finding.id.startsWith("F-R2-") ? t("Allocation changed — no alert")
+        : finding.id.startsWith("F-R3-") ? t("Estimate revised — no alert")
+        : t("Value changed — no alert");
   const latest = state.review;
   const lastClaim = last;
   const lastEvidence = lastClaim
@@ -681,6 +682,8 @@ export function ProductDesk() {
     [currentUser],
   );
   const t = (text: string) => translate(locale, text);
+  // Changing the interface language should not restart file reads or network requests.
+  const errorText = useEffectEvent(t);
   const countLabel = (count: number, singular: string, plural: string) =>
     t(count === 1 ? singular : plural);
   const statusLabel = (status: string) =>
@@ -709,17 +712,7 @@ export function ProductDesk() {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [claimScope, setClaimScope] = useState<Claim["scope"]>("UNKNOWN");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [ocrBusy, setOcrBusy] = useState("");
-  const [ocrError, setOcrError] = useState("");
-  const [ocrPreview, setOcrPreview] = useState<{
-    documentId: string;
-    page: number;
-    text: string;
-    confidence: number;
-    engine: string;
-    needsReview: boolean;
-    tables: OcrTable[];
-  } | null>(null);
+  const [ocrLanguage, setOcrLanguage] = useState<OcrLanguage>("eng");
   const [runs, setRuns] = useState<ExtractionRun[]>([]);
   const [extractPages, setExtractPages] = useState<number[]>([]);
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
@@ -730,7 +723,7 @@ export function ProductDesk() {
   const [budgetInput, setBudgetInput] = useState(String(DEFAULT_BUDGET_USD));
   const [cacheHits, setCacheHits] = useState<number[]>([]);
   const [planning, setPlanning] = useState(false);
-  const [reportTitle, setReportTitle] = useState("Green bond disclosure review");
+  const [reportTitle, setReportTitle] = useState("");
   const [reportAsOf, setReportAsOf] = useState("");
   const [reportSelection, setReportSelection] = useState<string[] | null>(null);
   const [reportOutput, setReportOutput] = useState<{
@@ -762,9 +755,9 @@ export function ProductDesk() {
   const [agentUI, setAgentUI] = useState<typeof import("./agent-activity")>();
   useEffect(() => {
     if (view === "agent" && !agentUI) {
-      void import("./agent-activity").then(setAgentUI).catch(() => setError(t("Agent planning is unavailable.")));
+      void import("./agent-activity").then(setAgentUI).catch(() => setError(errorText("Agent planning is unavailable.")));
     }
-  }, [view, agentUI, locale]);
+  }, [view, agentUI]);
   const agentText = agentUI?.agentCopy(locale);
   const [customGoal, setAgentGoal] = useState<string | null>(null);
   const agentGoal = customGoal ?? agentText?.goal ?? "";
@@ -938,13 +931,13 @@ export function ProductDesk() {
     let active = true;
     fetch("/api/extract")
       .then(async (response) => {
-        if (!response.ok) throw new Error(t("The extraction service is not available right now."));
+        if (!response.ok) throw new Error(errorText("The extraction service is not available right now."));
         const info = (await response.json()) as ServerInfo;
         if (active) setServerInfo(info);
       })
       .catch((reason) => {
         if (active) {
-          setExtractError(messageOf(reason, t("Something went wrong.")));
+          setExtractError(messageOf(reason, errorText("Something went wrong.")));
           setPlanning(false);
         }
       });
@@ -1039,7 +1032,7 @@ export function ProductDesk() {
       })
       .catch(() => {
         if (active)
-          setError(t("Cannot open the stored PDF. The extracted page text is still available."));
+          setError(errorText("Cannot open the stored PDF. The extracted page text is still available."));
       });
     return () => {
       active = false;
@@ -1116,49 +1109,18 @@ export function ProductDesk() {
     }
   }
 
-  /** Run opt-in OCR on the current page; the result is shown for confirmation
-   *  first and is never written into the workspace automatically. */
-  async function runOcrOnCurrentPage() {
-    if (!currentDoc || !pdfUrl || ocrBusy) return;
-    setOcrError("");
-    setOcrPreview(null);
-    setOcrBusy(t("Running OCR on this device…"));
-    try {
-      const result = await ocrPdfPage(pdfUrl, pageNumber, setOcrBusy);
-      if (!result.text.trim()) {
-        setOcrError(t("OCR found no readable text on this page. Try a clearer scan or enter the passage manually."));
-        return;
-      }
-      setOcrPreview({
-        documentId: currentDoc.id,
-        page: pageNumber,
-        text: result.text,
-        confidence: result.confidence,
-        engine: result.engine,
-        needsReview: ocrNeedsReview(result),
-        tables: result.tables,
-      });
-    } catch (reason) {
-      setOcrError(
-        `${t("OCR could not run in this browser.")} ${messageOf(reason, t("Something went wrong."))}`,
-      );
-    } finally {
-      setOcrBusy("");
-    }
-  }
-
-  async function acceptOcrPreview() {
-    if (!ocrPreview) return;
-    const preview = ocrPreview;
+  async function acceptOcrPreview(preview: OcrResult) {
+    if (disabled || !currentDoc || !currentPage || currentPage.text.trim() || currentPage.ocr || !preview.text.trim()) return;
+    const needsReview = ocrNeedsReview(preview);
     await perform(t("Saving OCR text…"), async () => {
       const next: Workspace = {
         ...workspace,
         documents: workspace.documents.map((doc) =>
-          doc.id === preview.documentId
+          doc.id === currentDoc.id
             ? {
                 ...doc,
                 pages: doc.pages.map((page) =>
-                  page.number === preview.page
+                  page.number === currentPage.number
                     ? {
                         ...page,
                         text: preview.text,
@@ -1166,7 +1128,7 @@ export function ProductDesk() {
                           engine: preview.engine,
                           confidence: preview.confidence,
                           at: new Date().toISOString(),
-                          needsReview: preview.needsReview,
+                          needsReview,
                         },
                       }
                     : page,
@@ -1176,10 +1138,9 @@ export function ProductDesk() {
         ),
       };
       await commit(next);
-      setOcrPreview(null);
-      recordAudit("document.ocr", `doc=${preview.documentId} page=${preview.page} confidence=${preview.confidence}`);
+      recordAudit("document.ocr", `doc=${currentDoc.id} page=${currentPage.number} confidence=${preview.confidence}`);
       setNotice(
-        preview.needsReview
+        needsReview
           ? t("OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims.")
           : t("OCR text saved. Check it against the PDF before capturing claims."),
       );
@@ -2333,6 +2294,8 @@ export function ProductDesk() {
     await perform(t("Saving review…"), async () => {
       const claim = selectedClaim ?? workspace.claims.find((row) => row.id === field(data, "claimId"));
       if (!claim) throw new Error(t("Select a claim to review in this finding."));
+      if (!field(data, "decision")) throw new Error(t("Select a review decision"));
+      if (!field(data, "reason").trim()) throw new Error(t("Enter a reason and source references."));
       const review: Workspace["reviews"][number] = {
         id: newId("review"),
         claimId: claim.id,
@@ -2828,82 +2791,18 @@ export function ProductDesk() {
                     {currentPage.ocr.needsReview ? t("flagged for review — check against the PDF") : t("check against the PDF")}
                   </p>
                 )}
-                <section className="mt-4 border-t border-line pt-4" aria-label={t("OCR for scanned pages")}>
-                  {!currentPage.text.trim() && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Button
-                        disabled={disabled || !pdfUrl || !!ocrBusy}
-                        onClick={() => void runOcrOnCurrentPage()}
-                      >
-                        <Sparkles size={14} />
-                        {ocrBusy ? ocrBusy : t("OCR this page")}
-                      </Button>
-                      <p className="text-xs text-muted">
-                        {t("Runs on this device only. The OCR text is shown for your confirmation before it is saved.")}
-                      </p>
-                    </div>
-                  )}
-                  {ocrError && (
-                    <p role="alert" className="mt-2 text-xs text-amber-300">
-                      {ocrError}
-                    </p>
-                  )}
-                  {ocrPreview && ocrPreview.documentId === currentDoc.id && ocrPreview.page === pageNumber && (
-                    <div
-                      className="mt-3 rounded-md border border-line bg-surface-2 p-3"
-                      data-ocr-preview
-                      data-ocr-band={ocrConfidenceBand(ocrPreview.confidence)}
-                    >
-                      <p className="text-xs font-medium">
-                        {t("OCR preview")} · {t("confidence")} {ocrPreview.confidence}% · {ocrPreview.engine}
-                        {ocrPreview.needsReview && (
-                          <span className="ml-2 text-amber-300">{t("Low confidence — review carefully")}</span>
-                        )}
-                      </p>
-                      <pre className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-line bg-bg p-3 text-xs leading-relaxed">
-                        {ocrPreview.text}
-                      </pre>
-                      {ocrPreview.tables.length > 0 && (
-                        <div className="mt-3" data-ocr-tables>
-                          <p className="text-xs font-medium text-amber-300">
-                            {t("Detected table-like rows (check against the PDF):")} {ocrPreview.tables.length}
-                          </p>
-                          {ocrPreview.tables.map((table, tableIndex) => (
-                            <div key={tableIndex} className="mt-2 overflow-x-auto rounded-md border border-line bg-bg p-2">
-                              <table className="w-full text-left text-xs">
-                                <tbody>
-                                  {table.rows.map((row, rowIndex) => (
-                                    <tr key={rowIndex} className="border-b border-line last:border-b-0">
-                                      {row.map((cell, cellIndex) => (
-                                        <td key={cellIndex} className="px-2 py-1 align-top">
-                                          {cell}
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                              <p className="mt-1 text-[11px] text-muted">
-                                {t("Table confidence")}: {table.confidence}% · {t("requires human review")}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <Button variant="primary" disabled={disabled} onClick={() => void acceptOcrPreview()}>
-                          {t("Use this OCR text")}
-                        </Button>
-                        <Button variant="ghost" className="border border-line" onClick={() => setOcrPreview(null)}>
-                          {t("Discard")}
-                        </Button>
-                      </div>
-                      <p className="mt-2 text-xs text-muted">
-                        {t("OCR text is machine-generated and is not verified evidence. Confirm it against the PDF before capturing claims.")}
-                      </p>
-                    </div>
-                  )}
-                </section>
+                {!currentPage.text.trim() && !currentPage.ocr && (
+                  <OcrPanel
+                    key={`${tenant.tenantKey}:${currentDoc.id}:${currentDoc.sha256}:${pageNumber}`}
+                    locale={locale}
+                    pdfUrl={pdfUrl}
+                    page={pageNumber}
+                    disabled={disabled}
+                    language={ocrLanguage}
+                    onLanguage={setOcrLanguage}
+                    onConfirm={acceptOcrPreview}
+                  />
+                )}
               </Panel>
             </>
           ) : (
@@ -3181,7 +3080,8 @@ export function ProductDesk() {
                         .map((id) => workspace.evidence.find((item) => item.id === id))
                         .filter((item) => !!item);
                       const { review } = findingState(workspace, finding);
-                      const { status: machineStatus, alertDecision: machineAlert } = finding;
+                       const { status: machineStatus, alertDecision: machineAlert } = finding;
+                       const related = relatedComparison(finding, analysis.result.findings);
                       return (
                         <Panel key={finding.id} data-finding-id={finding.id} data-machine-status={finding.status} data-machine-alert={finding.alertDecision} data-human-decision={review?.decision ?? "none"}>
                           <div className="flex flex-wrap items-center gap-2">
@@ -3231,7 +3131,10 @@ export function ProductDesk() {
                           </div>
                           {review && <p className="mt-2 break-words text-sm">{t("Human decision")}: {review.reason}</p>}
                           <p className="mt-1 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")} · {shortId(finding.id)}</p>
-                          <p className="mt-4 max-w-prose leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>
+                          {related ? <button className="mt-4 min-h-11 text-left text-sm text-accent underline" onClick={() => document.getElementById(`finding-${related.id}`)?.focus()}>{comparisonReference(related.id, locale)}</button>
+                            : <p className="mt-4 max-w-prose leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>}
+                          <details open={!related || !!review} className="group" key={`${finding.id}:${!!related}`}>
+                          <summary className={related ? "mt-2 py-2 text-sm text-muted" : "hidden"}>{t("Audit trail")} · {t("Review decision")}</summary>
                           <p className="mt-3 border-l-2 border-accent pl-3 text-sm leading-relaxed"><strong className="font-semibold text-accent">{t("Next action:")}</strong> {translateFinding(locale, finding.nextAction)}</p>
                           <FindingDetails
                             finding={finding}
@@ -3278,14 +3181,20 @@ export function ProductDesk() {
                               <input type="hidden" name="findingReason" value={finding.reason} />
                               <p className="text-xs text-muted">{t("Record a human decision for a claim in this finding.")}</p>
                               <Field label={t("Claim to review")}>
-                                <select name="claimId" className={inputClass} defaultValue={relatedClaims[0].id}>
+                                <select name="claimId" className={inputClass} defaultValue={relatedClaims[0].id}
+                                  onChange={({currentTarget}) => {
+                                    const form = currentTarget.form!;
+                                    form.querySelector<HTMLSelectElement>('select[name="decision"]')!.value = "";
+                                    form.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!.value = "";
+                                  }}>
                                   {relatedClaims.map((claim) => (
                                     <option key={claim.id} value={claim.id}>{shortId(claim.id)}</option>
                                   ))}
                                 </select>
                               </Field>
                               <Field label={t("Review decision")}>
-                                <select name="decision" className={inputClass} defaultValue="UNVERIFIED">
+                                <select name="decision" className={inputClass} required defaultValue="">
+                                  <option value="" disabled>{t("Select a review decision")}</option>
                                   <option value="SUPPORTED">{t("Supported by the cited evidence")}</option>
                                   <option value="CONTRADICTED">{t("Contradicted — comparable counter-evidence")}</option>
                                   <option value="UNVERIFIED">{t("Unverified — insufficient evidence")}</option>
@@ -3300,6 +3209,7 @@ export function ProductDesk() {
                               </Button>
                             </form>
                           )}
+                          </details>
                         </Panel>
                       );
                     })}
@@ -3357,6 +3267,10 @@ export function ProductDesk() {
                   <p className="text-sm text-muted">
                     {t("Manually captured claims with source evidence")}
                   </p>
+                  <Button className="ml-auto" disabled={disabled || !scope.selected.length} data-print-evidence
+                    onClick={() => printReport(exportEvidenceReport(workspace, reconciliation, scope, locale), locale)}>
+                    {t("Print / Save PDF")}
+                  </Button>
                   <Button
                     disabled={disabled || !scope.selected.length}
                     data-evidence-report
@@ -3375,6 +3289,9 @@ export function ProductDesk() {
                     {scope.cutoff && ` · ${scope.cutoff}`}
                   </Button>
                 </div>
+                <EvidenceQA workspace={workspace} claims={scope.selected} locale={locale} onOpen={(claim, source) => {
+                  openDocument(claim.documentId, source.page, source.quote);
+                }} />
                 <div className="flex flex-col gap-3">
                   {!claims.length && (
                     <Empty text={t("Open a source document and capture a claim with its exact passage and page.")} />
@@ -3433,6 +3350,7 @@ export function ProductDesk() {
                       <Field label={t("Report title")}>
                         <Input
                           value={reportTitle}
+                          placeholder={reportLabels.title}
                           maxLength={200}
                           disabled={disabled}
                           onChange={(event) => {
@@ -3561,6 +3479,9 @@ export function ProductDesk() {
                             {t("Input hash")} {" "}{reportOutput.inputHash.slice(0, 16)}…
                           </p>
                         </div>
+                        <Button data-print-generated onClick={() => printReport(reportOutput.markdown, locale, reportOutput.at)}>
+                          {t("Print / Save PDF")}
+                        </Button>
                         <Button
                           onClick={() =>
                             download(

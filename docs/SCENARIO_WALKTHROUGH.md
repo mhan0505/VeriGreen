@@ -16,7 +16,7 @@ Chọn **Tiếng Việt** ở đầu trang. Mở lại **Hướng dẫn nhanh** 
 
 Vào **Tài liệu → Đọc tài liệu**. Trong **Văn bản trang**, chọn một đoạn liền mạch rồi bấm **Ghi nhận thông tin công bố**. Giữ nguyên câu trích, số liệu và đơn vị. Ghi rõ kỳ báo cáo, phạm vi và cơ sở: số thực tế đã công bố, cam kết, ước tính hay ý kiến đánh giá. Tổng của danh mục không cho biết riêng một trái phiếu đã tài trợ bao nhiêu.
 
-- Chuyển sang **PDF gốc** để kiểm tra tiêu đề cột và chú thích. Với trang quét thiếu lớp chữ, chọn **OCR trang này**, so sánh văn bản và các dòng bảng gợi ý với bản gốc trước khi chấp nhận. OCR chạy trên trình duyệt và mặc định tải dữ liệu ngôn ngữ tiếng Anh từ CDN.
+- Chuyển sang **PDF gốc** để kiểm tra tiêu đề cột và chú thích. Với trang quét thiếu lớp chữ, chọn tiếng Anh, tiếng Việt hoặc tiếng Trung phồn thể rồi chạy [OCR](OCR.md). So sánh chữ số, từ được đánh dấu và các dòng bảng với bản gốc trước khi chấp nhận. OCR chạy trên trình duyệt và mặc định tải mô hình từ CDN.
 - **Giải thích đoạn đã chọn** có từ điển cục bộ. Nếu máy chủ đã cấu hình mô hình, bạn có thể hỏi thêm về đoạn đang đọc. Câu trả lời không thay đổi hồ sơ.
 - **Trích xuất bằng AI → Chọn trang liên quan** gợi ý trang theo chủ đề và số liệu. Kiểm tra phạm vi trang, phần đã lưu trong bộ nhớ đệm, chi phí ước tính và ngân sách trước khi gửi. Các đề xuất qua bước đối chiếu trích dẫn vẫn chờ người rà soát. Kiểm tra lại số, tiền tệ, đơn vị, kỳ và phạm vi trong **Bằng chứng**.
 
@@ -57,9 +57,11 @@ Trong **Báo cáo**, kiểm tra **Ngày chốt công bố**, bộ lọc và các
 
 Xem **Tóm tắt ngoại lệ** khi thay đổi lựa chọn. Ứng dụng lập phần này cho cả hai bản Markdown, nêu tối đa ba mục và tách đề xuất của máy khỏi quyết định của người rà soát.
 
-Khi chọn **Tạo báo cáo** (`report-v5`), máy chủ ứng dụng nhận thông tin đã chọn, trích dẫn, kết quả đối chiếu, ghi chú rà soát liên quan và phát hiện đủ điều kiện. Mô hình chỉ nhận các trích đoạn đã đánh số cùng cơ sở của từng thông tin để xếp hạng. Nếu mã trích đoạn không hợp lệ và còn hạn mức, ứng dụng có thể yêu cầu mô hình chọn lại một lần. Đối chiếu **Trích đoạn nguồn được chọn** và **Nhật ký nguồn và quyết định** với hồ sơ trước khi chia sẻ.
+Khi chọn **Tạo báo cáo** (`report-v6`), máy chủ ứng dụng nhận thông tin đã chọn, trích dẫn, kết quả đối chiếu, ghi chú rà soát liên quan và phát hiện đủ điều kiện. Mô hình chỉ nhận các trích đoạn đã đánh số cùng cơ sở của từng thông tin để xếp hạng. Nếu mã trích đoạn không hợp lệ và còn hạn mức, ứng dụng có thể yêu cầu mô hình chọn lại một lần. Đối chiếu **Trích đoạn nguồn được chọn** và **Nhật ký nguồn và quyết định** với hồ sơ trước khi chia sẻ.
 
 - **Bằng chứng → Xuất báo cáo** tạo tệp Markdown cục bộ.
+- [Hỏi theo bằng chứng](EVIDENCE_QA.md) tìm trong các thông tin đã chọn. Kiểm tra tỷ lệ 51% / 49% của năm 2023 trước khi hỏi về kỳ tháng 3/2025. Mở trích dẫn để xem đúng trang nguồn.
+- **In / Lưu PDF** mở hộp thoại in của trình duyệt. Kiểm tra tên tổ chức, trái phiếu và ISIN. Khi chưa có quyết định kèm lý do, báo cáo giữ trạng thái chờ duyệt.
 - **Xuất hồ sơ** lưu JSON gồm văn bản trang, bằng chứng và lịch sử rà soát. Lưu riêng tệp PDF gốc. **Nhập gói hồ sơ (.json)** thay thế hồ sơ trái phiếu hiện tại.
 - **Nhật ký kiểm toán** có tệp xuất riêng cho các thao tác đã ghi nhận.
 
@@ -70,6 +72,7 @@ Mở **SLL & ESG** khi ngày chốt trái phiếu vẫn ở một mốc cũ. **C
 1. Chọn **Thử tình huống giả định**. Mở thông báo về cầu cảng số 7, chuyển sang mục tiêu xả thải rồi quay lại thông báo. Tại 31/01/2025 đã đến ngày đo nhưng kết quả chưa công bố. Dời mốc đến 10/04/2025 để thấy cả thông báo và số đo 1.280 m³ so với mức tối đa 1.200 m³. Kiểm tra phương pháp đo và điều khoản vay trước khi đánh giá. Ghi chú trong ví dụ chỉ lưu tạm.
 2. Chọn **Về hồ sơ của tôi**. Với **SLL · KPI / SPT**, ghi chỉ số, ngưỡng, chiều so sánh, đơn vị, ngày đo và nguồn. Thêm kết quả thực đo kèm nguồn và ngày công bố riêng khi có. Với **HKEX ESG**, nhập thủ công nội dung, mã cổ phiếu, kỳ và đường dẫn hoặc dùng **Nhập JSON**.
 3. **Cập nhật tin** lấy một số thông cáo báo chí tiếng Anh gần đây của HKMA. Có thể bật cập nhật định kỳ khi đang xem thẻ này. Đọc bản gốc rồi **Kiểm tra pháp nhân** trước khi lưu sự kiện. Ứng dụng không tự thu thập công bố HKEX.
+   [Tra cứu thông báo HKEX](HKEX.md) theo mã cổ phiếu là một thao tác riêng. So sánh 00171 (cá nhân) và 01747 (công ty và cá nhân). Đọc quyết định gốc, kiểm tra chủ thể và xác nhận pháp nhân trước khi liên kết. Ứng dụng chỉ kiểm tra tối đa năm thông báo tiếng Anh từ trang kết quả đầu tiên.
 4. Đối chiếu hai chiều giữa sự kiện và hồ sơ cùng tên pháp nhân. Tên trùng giữa nhiều tổ chức trong hồ sơ sẽ làm bước đối chiếu tạm dừng. Kiểm tra dự án và kỳ báo cáo; thứ tự công bố chưa đủ để xác định nguyên nhân.
 5. **Ghi nhận rà soát** lưu ghi chú cho dữ liệu đang xem. Bằng chứng mới có thể khiến mục đó cần rà soát lại. **Tải hồ sơ để rà soát** gồm mục đã chọn, các đối chiếu và ghi chú còn áp dụng. **Xuất JSON** chỉ chuyển bản ghi giám sát đến ngày chốt, không kèm ghi chú, hộp tin hay thông tin trái phiếu. Dữ liệu lưu trên trình duyệt, không tự đồng bộ giữa các thiết bị.
 

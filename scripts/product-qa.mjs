@@ -102,8 +102,44 @@ try {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `home overflow at ${width}`);
   }
   checks.push('Two T2 figures link to their original PDF pages, display preference survives reload and home fits six viewport widths');
+  const hero = page.locator('img[src="/pilot/t2-p10.webp"]');
+  await hero.waitFor({state:'visible'});
+  await hero.evaluate(image => image.decode());
+  assert.ok(await hero.evaluate(image => image.naturalWidth > 500));
   await page.screenshot({path: join(output, `${prefix}-welcome.png`)});
+  await page.locator('[data-t2-toggle]').click();
+  await page.locator('[data-t2-as-of="2026-08-27"]').click();
+  assert.equal(await page.locator('[data-t2-report]').count(), 1);
+  assert.doesNotMatch(await page.locator('[data-t2-update]').innerText(), /2027/);
+  await page.locator('[data-t2-as-of="2026-08-28"]').click();
+  assert.equal(await page.locator('[data-t2-report]').count(), 2);
+  assert.match(await page.locator('[data-t2-result]').innerText(), /2025.*2027/);
+  await page.locator('[data-t2-toggle]').click();
+  checks.push('Independent T2 case respects 27/28 August release boundary and shows both dated observations');
   await page.locator('[data-monitor-open]').click();
+  for (const [code, kind] of [['00171','individuals'], ['01747','both']]) {
+    await page.locator('[data-hkex-code]').fill(code);
+    const lookup = page.waitForResponse(r => r.url().includes(`/api/hkex?code=${code}&`));
+    await page.locator('[data-hkex-search]').click();
+    const reply = await lookup;
+    assert.equal(reply.status(), 200, `HKEX ${code} HTTP ${reply.status()}`);
+    const result = await reply.json();
+    assert.ok(result.items.some(item => item.scope === kind), `HKEX ${code}: ${JSON.stringify(result)}`);
+    const event = page.locator(`[data-hkex-result="${kind}"]`).first();
+    await event.waitFor({timeout:25000});
+    assert.match(await event.locator('[data-hkex-source]').getAttribute('href'), /^https:\/\/www\.hkex\.com\.hk\//);
+    assert.equal(await event.locator('[data-hkex-link]').count(),kind==='both'?1:0);
+    if (kind === 'both') {
+      await event.locator('[data-hkex-link]').click();
+      const form = page.locator('[data-monitor-editor=event]');
+      assert.equal(await form.locator('[name=entity]').inputValue(), '');
+      assert.equal(await form.locator('[name=confirmed]').isChecked(), false);
+      await page.keyboard.press('Escape');
+      await form.waitFor({state:'detached'});
+    }
+  }
+  await page.locator('[data-hkex-code]').fill('');
+  checks.push('Official HKEX decisions distinguish 00171 individuals from 01747 company and individuals; no automatic link');
   await page.locator('[data-monitor-refresh]').click();
   const feed = page.locator('[data-monitor-feed]');
   await feed.locator('[data-monitor-link]').first().waitFor({timeout:25000});
@@ -246,8 +282,19 @@ try {
     ["F-R4-B001", "F-R1-B001", "F-R2-B001", "F-R3-B001"],
   );
   const localFindings = await page.locator("main").innerText();
-  assert.match(localFindings, /up \+126 \(\+2\.1%\)/);
-  assert.match(localFindings, /17,500 → 17,100 tCO2e\/year \(-400, -2\.3%\)/);
+  assert.match(localFindings, /up \+126 \(\+2\.08%\)/);
+  assert.match(localFindings, /17,500 → 17,100 tCO2e\/year \(-400, -2\.29%\)/);
+  const r4Form = page.locator('[data-finding-id="F-R4-B001"] form');
+  const decision = r4Form.locator('select[name=decision]');
+  assert.equal(await decision.inputValue(), '');
+  assert.equal(await decision.evaluate(el => el.validity.valueMissing), true);
+  await decision.selectOption('SUPPORTED');
+  await r4Form.locator('textarea[name=reason]').fill('Temporary draft for claim 1');
+  await r4Form.locator('select[name=claimId]').selectOption({index:1});
+  assert.equal(await decision.inputValue(), '');
+  assert.equal(await r4Form.locator('textarea[name=reason]').inputValue(), '');
+  await r4Form.locator('select[name=claimId]').selectOption({index:0});
+  checks.push('A finding starts undecided and changing claims clears the previous choice and reason');
   assert.match(localFindings, /ratio for 2025-03-31/);
   assert.doesNotMatch(localFindings, /Trạng thái vốn|tăng \+126|CHUA_DU|Giữ |hiệu quả|performance improved/);
   assert.match(localFindings, /does not establish a change in measured performance/);
@@ -286,6 +333,7 @@ try {
   );
 
   await page.locator('[data-issuer-questions] summary').click();
+  assert.match(await page.locator('[data-issuer-questions] textarea').inputValue(), /51%.*49%.*2025-03-31/);
   await page.locator('[data-issuer-questions] textarea').fill('Please clarify the allocation split.');
   const questions = await exported(page, page.locator('[data-export-questions]'));
   assert.match(questions, /F-R4-B001\s+Please clarify the allocation split\./);
@@ -314,6 +362,50 @@ try {
   await page.getByRole("button", { name: /Back to (library|previous view)/, exact: false }).click();
   await page.getByRole("tab", { name: "Findings 4", exact: true }).click();
   checks.push("A finding opens its cited claim in the source PDF at the evidence page");
+
+  await page.getByRole('tab',{name:/^Evidence/}).click();
+  await page.locator('[data-evidence-qa] > summary').click();
+  await page.locator('[data-qa-example=split]').click();
+  assert.match(await page.locator('[data-qa-answer]').innerText(), /51%/);
+  await page.locator('[data-qa-example=project]').click();
+  assert.match(await page.locator('[data-qa-change]').first().innerText(), /126/);
+  await page.locator('[data-qa-example=emissions]').click();
+  assert.match(await page.locator('[data-qa-change]').first().innerText(), /400/);
+  await page.locator('[data-qa-open=EV010]').first().click();
+  assert.equal(await page.getByLabel('PDF page',{exact:true}).inputValue(), '10');
+  await page.getByRole('button',{name:/Back to (library|previous view)/}).click();
+  await page.getByRole('tab',{name:/^Evidence/}).click();
+  checks.push('Local evidence questions retrieve the split, T2 change and estimated emissions and open p.10');
+  await page.evaluate(() => { window.print = () => window.dispatchEvent(new Event('beforeprint')); });
+  await page.locator('[data-print-evidence]').click();
+  await page.locator('[data-print-evidence]').click();
+  assert.equal(await page.locator('[data-verigreen-paper]').count(), 1);
+  await page.emulateMedia({media:'print'});
+  const paper = page.locator('[data-verigreen-paper]');
+  const printed = await paper.innerText();
+  assert.match(printed, /Airport Authority.*US00946AAG94/);
+  assert.doesNotMatch(printed, /Engine: UNKNOWN|`US00946AAG94/);
+  assert.match(printed, /\+2\.08%/);
+  assert.match(printed, /4 pending, 0 recorded/);
+  assert.match(printed, /Refinancing 49%/);
+  assert.match(printed, /-2\.29%/);
+  assert.doesNotMatch(printed, /CHUA_DU|Effective status \/ alert|thay đổi từ|Ghi nhận/);
+  assert.ok((await page.pdf({preferCSSPageSize:true,path:join(output,`${prefix}-evidence.pdf`)})).length > 10000);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await page.emulateMedia({media:'screen'});
+  assert.equal(await paper.count(), 0);
+  for (const [lang, heading] of [['vi','Tóm tắt ngoại lệ'], ['zh','例外事項摘要']]) {
+    await page.locator('header select').selectOption(lang);
+    await page.locator('[data-print-evidence]').click();
+    const wording = await paper.textContent();
+    assert.ok(wording.includes(heading) && wording.includes('Refinancing 49%') && wording.includes('USY000AKAF44'));
+    assert.doesNotMatch(wording, /CHUA_DU|Effective status|Exception summary|Engine: UNKNOWN/);
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  }
+  await page.locator('header select').selectOption('en');
+  checks.push('Vietnamese and Traditional Chinese print views retain the source wording and ISIN');
+  await page.getByRole('tab',{name:/^Findings/}).click();
+  checks.push('Print layout produces a PDF with instrument, split and consistent change, then restores the desk');
 
   const replayDate = page.getByLabel("Replay as-of date (optional)");
   await replayDate.fill("2024-09-01");
@@ -479,6 +571,8 @@ try {
   checks.push("Report retains exact PDF page, unknown publication date and pending review status");
 
   await page.getByRole("tab", { name: "Review queue 1", exact: true }).click();
+  assert.equal(await page.locator("select[name=decision]").inputValue(), "");
+  assert.equal(await page.locator("select[name=decision]").evaluate(el=>el.validity.valueMissing), true);
   await page.locator("select[name=decision]").selectOption("SUPPORTED");
   await page
     .locator("textarea[name=reason]")
@@ -810,12 +904,23 @@ try {
     assert.match(reportPanel, /not verified|PENDING/i);
     const reportBody = await extract.locator("body").innerText();
     assert.match(reportBody, /Input hash/);
-    assert.match(reportBody, /report-v\d+/);
+    assert.match(reportBody, /report-v6/);
+    assert.match(reportPanel, /Statement:/);
+    assert.doesNotMatch(reportPanel, /Effective status|CHUA_DU/);
     const generated = await exported(
       extract,
       extract.getByRole("button", { name: "Export Markdown", exact: true }),
     );
     assert.match(generated, /\[Doc: [^\]]+, p\.6\]/);
+    await extract.evaluate(() => { window.print = () => window.dispatchEvent(new Event('beforeprint')); });
+    await extract.locator('[data-print-generated]').click();
+    const generatedPaper = extract.locator('[data-verigreen-paper]');
+    assert.match(await generatedPaper.textContent(), /Source and decision log/);
+    assert.match(await generatedPaper.textContent(), /\[Doc: [^\]]+, p\.6\]/);
+    assert.ok((await extract.pdf({preferCSSPageSize:true})).length > 10000);
+    await extract.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    assert.equal(await generatedPaper.count(), 0);
+    checks.push('Generated report prints its source and decision log and returns to the saved report');
     checks.push(
       "Report is generated from selected claims, cites document and page, keeps unreviewed claims pending and exports with its prompt version",
     );
@@ -897,6 +1002,40 @@ try {
   checks.push(
     "Duplicate PDF copies and malformed uploads are rejected without replacing stored sources",
   );
+  // Render a purely raster test page: there is no PDF text layer to fall back to.
+  const scan = await uploadContext.newPage();
+  await scan.setContent('<style>@page { size: 720px 360px; margin: 0 } body {margin:0}</style><canvas width="720" height="360"></canvas>');
+  await scan.evaluate(() => {
+    const ctx = document.querySelector('canvas').getContext('2d');
+    ctx.fillStyle = 'white'; ctx.fillRect(0,0,720,360);
+    ctx.fillStyle = 'black'; ctx.font = '36px Arial'; ctx.fillText('Green bonds 2026',40,95);
+    ctx.fillText('Allocation',40,172); ctx.fillText('6177',425,172);
+  });
+  const buffer = await scan.pdf({preferCSSPageSize:true});
+  await scan.close();
+  await upload.locator('input[name=pdf]').setInputFiles({name:'Synthetic scan.pdf',mimeType:'application/pdf',buffer});
+  await upload.getByRole('button',{name:'Read and save PDF',exact:true}).click();
+  const lang = upload.locator('[data-ocr-language]');
+  await lang.waitFor();
+  assert.deepEqual(await lang.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value).sort()),['chi_tra','eng','vie']);
+  await lang.selectOption('eng');
+  for (const action of ['discard','confirm']) {
+    await upload.locator('[data-ocr-run]').click();
+    const preview = upload.locator('[data-ocr-preview][data-ocr-model=eng]');
+    await preview.waitFor({timeout:90000});
+    assert.match(await preview.innerText(), /Green bonds 2026/i);
+    assert.ok(Number(await preview.locator('[data-ocr-words]').getAttribute('data-ocr-words')) >= 3);
+    await upload.locator(`[data-ocr-${action}]`).click();
+    if (action === 'discard') assert.equal(await upload.locator('[data-ocr-source]').count(),0);
+  }
+  await upload.locator('[data-ocr-source]').waitFor();
+  await upload.reload();
+  await upload.getByText('Synthetic scan.pdf',{exact:true}).first().waitFor();
+  const scanTitle = upload.getByText('Synthetic scan.pdf',{exact:true}).first();
+  await scanTitle.locator('xpath=ancestor::*[.//button[normalize-space()="Read document"]][1]').getByRole('button',{name:'Read document',exact:true}).click();
+  await upload.locator('[data-ocr-source]').waitFor();
+  assert.match(await upload.locator('.document-page').innerText(),/Green bonds 2026/i);
+  checks.push('Image-only PDF offers three OCR models, shows real word scores, discards a preview and restores confirmed English OCR after reload');
   await uploadContext.close();
   }
 
