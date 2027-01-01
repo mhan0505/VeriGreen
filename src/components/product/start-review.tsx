@@ -46,11 +46,12 @@ export function StartReview({ locale, disabled, add, sample, pilot, monitor, res
       <div className="flex min-w-0 flex-col items-start justify-center gap-4 lg:py-4">
         <p className="text-sm font-medium text-accent">{l("Public example", "Ví dụ công khai", "公開個案")} · Airport Authority Hong Kong</p>
         <h3 id="example-title" className="font-display text-3xl font-semibold leading-[1.16] tracking-tight sm:text-4xl lg:text-[2.75rem]">{l("How much more went to T2 Concourse?", "Vốn cho T2 Concourse tăng bao nhiêu?", "二號客運廊獲增撥多少資金？")}</h3>
-        <p className="text-pretty leading-relaxed text-muted">{l("The airport reported HK$126 million more from its 2023 green bond. Check both figures on page 10 of each annual report.", "Sân bay báo cáo phân bổ thêm 126 triệu HK$ từ trái phiếu xanh 2023. Xem hai con số ở trang 10 của từng báo cáo thường niên.", "機場的報告顯示，2023 年綠色債券的資金分配增加了 1.26 億港元。請查閱兩份年報的第 10 頁。")}</p>
+        <p className="text-pretty leading-relaxed text-muted">{l("Reported allocation from the 2023 green bond", "Phân bổ từ trái phiếu xanh 2023 theo báo cáo", "報告所載的 2023 年綠色債券資金分配")}<strong data-allocation-change className="mt-1 block text-xl font-semibold tabular-nums text-fg">{l("+HK$126 million (+2.08%)", "+126 triệu HK$ (+2,08%)", "+1.26 億港元（+2.08%）")}</strong></p>
         <div className="flex w-full flex-wrap gap-x-5 gap-y-2 py-1 lg:gap-x-10">
           {sources.map(({ year, amount, pdf }) => <a key={year} data-example-year={year} className="group flex min-h-11 flex-col gap-0.5 text-accent" href={`/pilot/${pdf}#page=10`} target="_blank" rel="noopener noreferrer">
             <span className="flex items-center gap-1 text-sm text-muted">{l(`31 Mar ${year}`, `31/03/${year}`, `${year} 年 3 月 31 日`)} <ArrowUpRight size={15} aria-hidden /></span>
             <span className="font-semibold tabular-nums underline-offset-4 group-hover:underline sm:text-lg lg:text-xl">{l(`HK$${amount.toLocaleString("en")} million`, `${amount.toLocaleString("vi")} triệu HK$`, `${amount.toLocaleString("en")} 百萬港元`)}</span>
+            <span className="text-xs text-muted">PDF · {l("p. 10", "tr. 10", "第 10 頁")}</span>
           </a>)}
         </div>
         <Button variant={resume ? "secondary" : "primary"} disabled={disabled} data-tour="load-dev" onClick={sample}>{t("Explore AAHK example")}</Button>

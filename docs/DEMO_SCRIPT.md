@@ -19,7 +19,7 @@ Select a finding by topic:
 
 ## 2. Let the agent choose the next check
 
-With the same cutoff, open **Agent**. Try this **Monitoring objective**:
+With the same cutoff, open **Monitoring**. Try this **Monitoring objective**:
 
 > Check evidence and compare allocations over time. If the financing split needs review, search saved pages for refinancing and draft an issuer question.
 

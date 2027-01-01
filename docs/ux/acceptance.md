@@ -2,23 +2,25 @@
 
 [Đặc tả trải nghiệm](README.md) · [Hợp đồng bằng chứng](evidence.md) · [Kiểm thử trình duyệt hiện hành](../../scripts/product-qa.mjs)
 
-**Đường cơ sở:** bản `f7c1938` có 62 ca trình duyệt. Các mã P2, P3, P4 bên dưới là yêu cầu cho thay đổi sắp tới, chưa phải kết quả chạy các tính năng mới. Bất cứ giai đoạn nào chạm tới lưu trữ, báo cáo hoặc khả năng truy cập đều phải kiểm tra ngay phần liên quan.
+**Đường cơ sở:** bản `f7c1938` có 62 ca trình duyệt. Các mã P2, P3, P4 là tiêu chí nghiệm thu. Xem [kiểm thử luồng chính](../../scripts/core-workflow-qa.mjs) và [kết quả trên bản phát hành](../../screenshots/product-production-qa.json) để biết phạm vi thực tế. P2-10 vẫn là điều kiện trước khi cho ghi trạng thái hiệu lực mới; ứng dụng chỉ diễn giải các bản ghi cũ. Chi tiết kho trong System Status và Storage & Backup thuộc Phase 4.
 
 ## 1. Khôi phục và bảo vệ hồ sơ
 
-[Kho IndexedDB](../../src/lib/product/storage.ts) lưu hồ sơ, PDF tải lên, các lần trích xuất, bộ nhớ đệm, phân tích, chu kỳ và báo cáo. [Monitoring](../../src/lib/product/monitoring.ts), lịch nhắc, tùy chọn và nhật ký thao tác dùng localStorage. Hiện `loadWorkspace` có nhánh lỗi nhưng chưa có thời hạn chờ; lỗi đọc danh sách phân tích có thể bị chuyển thành danh sách trống. Thiết kế mới phải phân biệt các tình huống sau:
+[Kho IndexedDB](../../src/lib/product/storage.ts) lưu hồ sơ, PDF tải lên, các lần trích xuất, bộ nhớ đệm, phân tích, chu kỳ và báo cáo. [Monitoring](../../src/lib/product/monitoring.ts), lịch nhắc, tùy chọn và nhật ký thao tác dùng localStorage. Phase 2 giới hạn thời gian đọc hồ sơ ở 10 giây, tách lỗi đọc lịch sử khỏi lỗi ghi phân tích. Khi mở lại, ứng dụng tìm kết quả khớp đầu vào trong năm bản gần nhất. Thử lưu lại dùng đúng ID, ngày chốt và quyết định tại thời điểm phân tích. Thời hạn đọc không áp dụng cho giao dịch ghi đang chạy.
 
 | Tín hiệu | Hiển thị và hành động | Quy tắc bảo toàn |
 |---|---|---|
 | Đang đọc | “Đang mở hồ sơ trong trình duyệt này…” với `role=status`. Trang chủ và liên kết PDF công khai vẫn đọc được. | Chặn nhập mẫu, nhập thay thế, ghi và lịch tự chạy. Không hiện số 0 tạm thời. |
-| IndexedDB bị chặn hoặc chưa xong sau 10 giây | “Chưa mở được hồ sơ. Nếu VeriGreen đang mở ở thẻ khác, hãy đóng thẻ đó rồi thử lại.” **Thử lại** | 10 giây là ngưỡng UX đề xuất. Không kết luận mất dữ liệu. Mỗi lần thử có ID riêng theo phiên và kho; đóng kết nối trả về trễ, bỏ qua kết quả cũ. Không khởi động hai lần ghi. |
+| IndexedDB bị chặn hoặc chưa xong sau 10 giây | “Chưa mở được hồ sơ. Hãy đóng các thẻ VeriGreen khác rồi thử lại.” **Thử mở lại hồ sơ** | Không kết luận mất dữ liệu. Đóng kết nối trả về trễ, bỏ qua kết quả cũ. Không khởi động hai lần ghi. |
 | Không thể truy cập hoặc hồ sơ không hợp lệ | Thông báo rõ lỗi, **Thử lại**, chi tiết kỹ thuật trong System Status | Giữ dữ liệu gốc. Không khởi tạo hồ sơ trắng đè lên dữ liệu, không gợi ý xóa dữ liệu trình duyệt. Chặn ghi tới khi xác nhận kho hợp lệ. |
 | Đọc xong, không có bản ghi | Chỉ lúc này mới hiện trạng thái bắt đầu. Nếu SLL có dữ liệu, mở được khu vực đó. | Không nhầm trạng thái chưa đăng nhập khi bật xác thực với kho trống. |
 | Đọc hồ sơ thành công, một phần lịch sử lỗi | “Đã mở hồ sơ. Chưa đọc được lịch sử phân tích.” **Tải lại lịch sử** | Cho đọc phần hợp lệ; báo riêng từng kho lỗi. Không ghi đè phần chưa đọc, không trình bày lỗi là 0 kết quả. |
 | Đang lưu → xong | “Đang lưu…” → “Đã lưu trong trình duyệt này” | Chỉ sau `transaction.oncomplete` của dữ liệu tương ứng. Với localStorage kiểm tra thao tác ghi thành công. Không suy ra nhật ký hay báo cáo cũng đã lưu. |
 | Hết dung lượng / giao dịch hủy | “Chưa lưu được. Nội dung đang sửa vẫn ở đây.” **Thử lưu lại** | Giữ biểu mẫu và nguồn trong phiên; không chuyển claim, ghi quyết định trùng, mất PDF cũ hoặc cộng số thành công. Không báo nháp tồn tại qua tải lại nếu chỉ giữ trong bộ nhớ. |
 
-Thông báo thường trực: **“Chỉ lưu trong trình duyệt này. Dữ liệu không tự đồng bộ sang thiết bị khác và có thể mất khi xóa dữ liệu trang.”** Liên kết tới Storage & Backup. Cạnh mỗi hành động từ xa nêu rõ phần gửi đi theo [bảng dịch vụ](../../README.md#data-and-services).
+**Phân tích chưa lưu:** người dùng vẫn có thể ghi quyết định. Đổi ngày, chạy lại, nạp kết quả khác và thay hồ sơ cần đợi lưu lại thành công hoặc xác nhận bỏ kết quả. Khi đọc lịch sử, nếu gặp bản ghi hỏng, ứng dụng cảnh báo và tìm tiếp bản khớp còn đọc được trong năm bản gần nhất, giữ nguyên dữ liệu trong kho.
+
+Thông báo thường trực: **“Chỉ lưu trong trình duyệt này. Dữ liệu không tự đồng bộ sang thiết bị khác và có thể mất khi xóa dữ liệu trang.”** Liên kết tới Storage & Backup thuộc Phase 4. Cạnh mỗi hành động từ xa nêu rõ phần gửi đi theo [bảng dịch vụ](../../README.md#data-and-services).
 
 **Lần xuất gần nhất:** nhật ký `workspace.export` chỉ chứng minh ứng dụng đã yêu cầu tải. Ghi “Lần yêu cầu xuất hồ sơ gần nhất” kèm thời điểm nếu đối chiếu được đúng hồ sơ; chưa biết thì “Chưa có thông tin”. Không coi việc tạo liên kết tải là bằng chứng người dùng đã lưu tệp. Nhật ký có giới hạn, thiếu dòng export không có nghĩa chưa từng xuất.
 

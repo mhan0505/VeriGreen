@@ -2,7 +2,7 @@
 
 ## Proposed user and buying decision
 
-A Hong Kong bank’s credit analyst checks new allocations and impact estimates against the last reviewed period. The analyst prepares a source-linked note for a risk lead, who decides what to escalate or ask the issuer. A credit risk head could sponsor a pilot. These roles and the proposed price need validation. We have no signed pilot, customer endorsement or observed willingness to pay.
+We are targeting banks and ESG funds. In the proposed Hong Kong bank pilot, financial and ESG analysts compare allocations and impact estimates with the last reviewed period. They prepare a source-linked note for credit risk analysts, who assess which changes to escalate or raise with the issuer. A credit risk head could sponsor a pilot. These roles and the proposed price need validation. We have no signed pilot, customer endorsement or observed willingness to pay.
 
 The [ICMA Green Bond Principles, June 2025, PDF p. 6](https://www.icmagroup.org/assets/documents/Sustainable-finance/2025-updates/Green-Bond-Principles-GBP-June-2025.pdf#page=6) recommend updated use-of-proceeds information annually until full allocation and timely updates for material developments. They are voluntary guidelines. The [HKMA’s May 2026 briefing, PDF p. 59](https://www.hkma.gov.hk/media/eng/doc/about-the-hkma/legislative-council-issues/20260504e1.pdf#page=59) estimates US$37.7 billion of green and sustainable bonds arranged in Hong Kong in 2025. That volume provides market context. It does not count prospective users or measure software demand.
 

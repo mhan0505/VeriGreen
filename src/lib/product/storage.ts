@@ -40,10 +40,33 @@ export function isAnonymousTenant(): boolean {
   return activeTenant.anonymous;
 }
 
+export class StorageUnavailable extends Error {}
+
+/** Bound read-only recovery work. Never time out a write which could still commit. */
+export async function restoreWithin<T>(task: Promise<T>, ms = 10_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([task, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new StorageUnavailable("Local read timed out")), ms);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(activeTenant.databaseName, DB_VERSION);
+    let abandoned = false;
+    function stop() {
+      clearTimeout(timer);
+      abandoned = true;
+      reject(new StorageUnavailable("Local database blocked or unavailable"));
+    }
+    const timer = setTimeout(stop, 10_000);
+    request.onblocked = stop;
     request.onupgradeneeded = () => {
+      if (abandoned) { request.transaction?.abort(); return; }
       // Preserve data saved under older schemas: only create stores that are
       // missing. v2 added runs; v3 adds the extraction cache and report snapshots.
       if (!request.result.objectStoreNames.contains(WORKSPACE_STORE))
@@ -61,26 +84,35 @@ async function openDatabase(): Promise<IDBDatabase> {
       if (!request.result.objectStoreNames.contains(AGENT_CYCLES_STORE))
         request.result.createObjectStore(AGENT_CYCLES_STORE, { keyPath: "cycleId" });
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Cannot open local storage."));
+    request.onsuccess = () => {
+      clearTimeout(timer);
+      if (abandoned) { request.result.close(); return; }
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
+    request.onerror = () => {
+      clearTimeout(timer);
+      reject(request.error ?? new Error("Cannot open local storage."));
+    };
   });
 }
 
 export async function loadWorkspace(): Promise<Workspace | null> {
   const db = await openDatabase();
   try {
-    return await new Promise((resolve, reject) => {
+    return await restoreWithin(new Promise<Workspace | null>((resolve, reject) => {
       const transaction = db.transaction(WORKSPACE_STORE, "readonly");
+      transaction.onabort = () => reject(transaction.error ?? new Error("Local read aborted"));
       const request = transaction.objectStore(WORKSPACE_STORE).get("current");
       request.onsuccess = () => {
         try {
-          resolve(request.result ? validateWorkspace(request.result) : null);
+          resolve(request.result === undefined ? null : validateWorkspace(request.result));
         } catch (error) {
           reject(error);
         }
       };
       request.onerror = () => reject(request.error);
-    });
+    }));
   } finally {
     db.close();
   }

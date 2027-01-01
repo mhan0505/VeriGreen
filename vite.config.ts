@@ -158,6 +158,19 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   resolve: { tsconfigPaths: true },
   plugins: [
+    {
+      name: "pilot-pdf-preview",
+      // The local Nitro preview otherwise recompresses each large PDF with
+      // Brotli on every open. Serve the original bytes, as the static host does.
+      configurePreviewServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (/^\/pilot\/[^/?]+\.pdf(?:\?|$)/i.test(req.url ?? "")) {
+            req.headers["accept-encoding"] = "identity";
+          }
+          next();
+        });
+      },
+    },
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),

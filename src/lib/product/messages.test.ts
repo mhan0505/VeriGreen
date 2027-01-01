@@ -16,7 +16,8 @@ test("all literal interface strings used by the workspace have VI and ZH transla
     readFileSync(new URL("../../components/product/desk.tsx", import.meta.url), "utf8"),
     readFileSync(new URL("../../components/product/passage-helper.tsx", import.meta.url), "utf8"),
   ].join("\n");
-  const keys = new Set([...source.matchAll(/\bt\("([^"]+)"\)/g)].map((match) => match[1]));
+  const keys = new Set([...source.matchAll(/\b(?:t|setNotice|setError)\(\s*"([^"]+)"/g)].map((match) => match[1]));
+  keys.add("Analysis loaded from approved file.");
   assert.ok(keys.size > 300, "expected the workspace to call t() for its interface strings");
   const missing = [...keys].filter((key) => translate("vi", key) === key || translate("zh", key) === key);
   assert.deepEqual(missing, []);
@@ -30,7 +31,8 @@ test("Vietnamese uses consistent terms for claims, findings, the agent and revie
   assert.equal(translate("vi", "Claims ·"), "Thông tin công bố ·");
   assert.equal(translate("vi", "claim"), translate("vi", "claims"));
   assert.equal(translate("vi", "findings"), "phát hiện");
-  assert.equal(`${translate("vi", "Status")}: ${translate("vi", "Pending human review")}`, "Trạng thái: Chờ rà soát");
+  assert.equal(`${translate("vi", "Status")}: ${translate("vi", "Pending human review")}`, "Trạng thái: Chưa duyệt");
+  assert.equal(translate("vi", "Needs review:"), "Cần rà soát:");
   assert.equal(`${translate("vi", "p.")} 6`, "tr. 6");
 });
 

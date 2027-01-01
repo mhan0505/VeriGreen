@@ -1,4 +1,4 @@
-﻿import { createContext, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+﻿import { createContext, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
@@ -13,6 +13,12 @@ import { repeatedSignal } from "@/lib/product/follow-up";
 import { ReaderPage } from "./reader";
 import { useReaderNavigation, useReviewSession } from "./reader-navigation";
 import { ReviewQueue } from "./reader-review";
+import { useDeskLocation, type View } from "./desk-location";
+import { WorkspaceOverview, BondWatchlist } from "./workspace-overview";
+import { EvidenceStatus } from "./evidence-status";
+import { LibraryFilters, TextCoverage } from "./library-filters";
+import { emptyFilters, filterDocuments } from "@/lib/product/library-filter";
+import { reviewScope } from "@/lib/product/overview";
 import { PageSuggestions } from "./page-rank";
 import { pdfReaderHref } from "@/lib/product/links";
 import { ocrNeedsReview, type OcrLanguage, type OcrResult } from "@/lib/product/ocr";
@@ -40,7 +46,7 @@ import {
   type AuditAction,
   type AuditEntry,
 } from "@/lib/product/audit";
-import { findingReview, findingScope, findingState, sortFindingsForTriage, validateAnalysisResult } from "@/lib/product/analysis";
+import { findingScope, findingState, sortFindingsForTriage, validateAnalysisResult } from "@/lib/product/analysis";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   AlertTriangle,
@@ -102,6 +108,8 @@ import {
   loadPdf,
   hasMatchingPdf,
   loadWorkspace,
+  StorageUnavailable,
+  restoreWithin,
   replaceWorkspace,
   saveWorkspace,
   appendExtractionRun,
@@ -160,7 +168,6 @@ import { printReport } from "./print-report";
 import { relatedComparison, comparisonReference } from "@/lib/product/related-comparison";
 import { validateGeneratedReport } from "@/lib/product/report-audit";
 
-type View = "agent" | "documents" | "claims" | "reviews" | "findings" | "report" | "monitor";
 type DialogName = "bond" | "upload" | "claim" | "metadata" | "link" | "export" | "extract" | null;
 
 type PageStatus =
@@ -249,16 +256,18 @@ async function restoredSnapshot(record: AnalysisRecord, workspace: Workspace) {
   // Reconstruct the same date-filtered, cited-pages-only input the graph saw.
   // A legacy live result with no recoverable cutoff cannot be treated as current.
   const request = createAnalysisRequest(workspace, date ?? null);
-  const result = validateAnalysisResult(record.result, request.workspace);
-  if (result.requestId !== record.requestId) throw new Error("Mismatched snapshot");
   const [inputHash, reviewHash] = await Promise.all([
     sha256Hex(stableJson(request.workspace)), sha256Hex(stableJson(workspace.reviews)),
   ]);
+  // IDs can be reused after replacing a pack. Only attach findings to the exact
+  // cited input. The original history stays available in the browser.
+  if (record.inputHash !== inputHash) return null;
+  const result = validateAnalysisResult(record.result, request.workspace);
+  if (result.requestId !== record.requestId) throw new Error("Mismatched snapshot");
   return {
     date: date ?? "",
     analysis: { result, source: record.source, recordId: record.resultId, inputHash: record.inputHash },
-    stale: date === undefined || record.inputHash !== inputHash ||
-      (record.reviewHash !== undefined && record.reviewHash !== reviewHash),
+    stale: date === undefined || (record.reviewHash === undefined ? workspace.reviews.length > 0 : record.reviewHash !== reviewHash),
   };
 }
 
@@ -684,8 +693,6 @@ export function ProductDesk() {
     [currentUser],
   );
   const t = (text: string) => translate(locale, text);
-  // Changing the interface language should not restart file reads or network requests.
-  const errorText = useEffectEvent(t);
   const countLabel = (count: number, singular: string, plural: string) =>
     t(count === 1 ? singular : plural);
   const statusLabel = (status: string) =>
@@ -704,10 +711,19 @@ export function ProductDesk() {
   const [hasMonitorRecords, setHasMonitorRecords] = useState(false);
   const [ready, setReady] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [restoreProblem, setRestoreProblem] = useState<"blocked" | "failed" | null>(null);
+  const [historyProblem, setHistoryProblem] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const [pdfMissing, setPdfMissing] = useState(false);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [claimFilter, setClaimFilter] = useState("all");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  // Keep translation keys for static notices so changing language updates
+  // the visible status without replaying the action or translating source text.
   const [notice, setNotice] = useState("");
-  const [view, setView] = useState<View>("documents");
+  const [view, setView] = useState<View>("overview");
   const [bondId, setBondId] = useState("all");
   const [showLibrary, setShowLibrary] = useState(false);
   const [query, setQuery] = useState("");
@@ -742,8 +758,21 @@ export function ProductDesk() {
     estimatedCostUsd: number;
   } | null>(null);
   const [reportHistory, setReportHistory] = useState<ReportRecord[]>([]);
-  const [analysis, setAnalysis] = useState<{ result: AnalysisResult; source: string; recordId?: string; inputHash?: string } | null>(null);
+  const [analysis, setAnalysis] = useState<{
+    result: AnalysisResult; source: string; recordId?: string; inputHash?: string;
+    pendingSave?: () => Promise<AnalysisRecord>;
+  } | null>(null);
   const [analysisStale, setAnalysisStale] = useState(false);
+  const unsavedAnalysis = Boolean(analysis?.pendingSave);
+  useEffect(() => {
+    if (!unsavedAnalysis) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsavedAnalysis]);
   const [graphConsent, setGraphConsent] = useState<boolean | null>(null);
   const graphConsentKey = tenant.storagePrefix + "verigreen.graph-consent.v1";
   const [consentDialog, setConsentDialog] = useState<"agent" | "analysis" | null>(null);
@@ -760,7 +789,7 @@ export function ProductDesk() {
   const [agentUI, setAgentUI] = useState<typeof import("./agent-activity")>();
   useEffect(() => {
     if (view === "agent" && !agentUI) {
-      void import("./agent-activity").then(setAgentUI).catch(() => setError(errorText("Agent planning is unavailable.")));
+      void import("./agent-activity").then(setAgentUI).catch(() => setError("Agent planning is unavailable."));
     }
   }, [view, agentUI]);
   const agentText = agentUI?.agentCopy(locale);
@@ -831,7 +860,7 @@ export function ProductDesk() {
   }
 
   useEffect(() => {
-    if (!home) return;
+    if (!home && view !== "overview") return;
     try {
       const saved = !tenant.anonymous && localStorage.getItem(monitorKey(tenant.storagePrefix));
       setHasMonitorRecords(!!saved && restoreMonitor(saved).entries.length > 0);
@@ -839,7 +868,7 @@ export function ProductDesk() {
       // The monitoring hub handles unavailable or invalid storage on opening.
       setHasMonitorRecords(false);
     }
-  }, [home, tenant.anonymous, tenant.storagePrefix]);
+  }, [home, view, tenant.anonymous, tenant.storagePrefix]);
 
   function navigateHome(next: boolean) {
     setHome(next);
@@ -858,13 +887,15 @@ export function ProductDesk() {
   }
 
   function startGuide() {
+    setDocId(null);
     setHome(false);
     setGuide("steps");
   }
 
   function enterLibrary() {
-    if (!home) return;
     setQuery("");
+    setFilters(emptyFilters);
+    setClaimFilter("all");
     setDocId(null);
     setReturnView(null);
     setCitation(null);
@@ -885,12 +916,90 @@ export function ProductDesk() {
     if (step >= 5) setView("claims");
   }
 
+  const historyGeneration = useRef(0);
+  async function retryAnalysisSave(save: () => Promise<AnalysisRecord>) {
+    const record = await save();
+    setAnalysis(current => current?.pendingSave === save ? {
+      result: record.result, source: record.source, inputHash: record.inputHash, recordId: record.resultId,
+    } : current);
+    if (currentHandoff && agentRun && agentGraph) {
+      setAgentSteps({ ...agentRun, steps: agentRun.steps.map(step => step.graph === agentGraph
+        ? { ...step, graph: { ...agentGraph, savedId: record.resultId }, missingSnapshot: false } : step) });
+    }
+    await restoreHistory(workspace, false);
+  }
+
+  async function restoreHistory(saved: Workspace, attach = !analysis) {
+    const generation = ++historyGeneration.current;
+    const current = () => historyGeneration.current === generation;
+    try {
+      const records = await restoreWithin(listAnalyses(5));
+      if (!current()) return;
+      // A damaged entry must not hide an older usable comparison. Leave the
+      // original store untouched and show a warning for a partial read.
+      const ids = (values: unknown) => Array.isArray(values) && values.every(id => typeof id === "string");
+      const readable = records.filter(record => typeof record?.resultId === "string" &&
+        typeof record.at === "string" && Number.isFinite(Date.parse(record.at)) &&
+        (record.source === "http" || record.source === "file") &&
+        (record.asOfDate == null || (typeof record.asOfDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(record.asOfDate))) &&
+        typeof record.requestId === "string" && record.result?.requestId === record.requestId &&
+        typeof record.inputHash === "string" && Array.isArray(record.result?.findings) &&
+        record.result.findings.every(finding => ids(finding?.claimIds) && ids(finding.evidenceIds) &&
+          typeof finding.id === "string" && typeof finding.reason === "string" && typeof finding.nextAction === "string" &&
+          typeof finding.status === "string" && typeof finding.alertDecision === "string") &&
+        (!record.result.engine || typeof record.result.engine.version === "string"));
+      let incomplete = readable.length !== records.length;
+      setStoredAnalyses(readable);
+      if (attach) {
+        // Imports share the browser's history. Walk the five visible entries in
+        // descending order; never attach a result based on a reused ID alone.
+        const snapshot = await restoreWithin((async () => {
+          for (const record of readable) {
+            if (!current()) break;
+            try {
+              const match = await restoredSnapshot(record, saved);
+              if (match) return match;
+            } catch {
+              incomplete = true;
+            }
+          }
+        })());
+        if (!current()) return;
+        if (snapshot) {
+          setAsOfDate(snapshot.date);
+          setAnalysis(snapshot.analysis);
+          setAnalysisStale(snapshot.stale);
+        }
+      }
+      setHistoryProblem(incomplete);
+    } catch {
+      if (current()) setHistoryProblem(true);
+    }
+  }
+
   useEffect(() => {
     let active = true;
+    const generation = historyGeneration;
+    generation.current++;
     configureStorageTenant(tenant);
+    setReady(false);
+    setRestoreProblem(null);
+    setHistoryProblem(false);
+    setSaveState("idle");
+    setError("");
+    setNotice("");
+    setDocId(null);
+    setBondId("all");
+    setView("overview");
+    setFilters(emptyFilters);
+    setClaimFilter("all");
+    setQuery("");
+    setReportHistory([]);
+    setReportOutput(null);
     setHome(true);
     setStorageReady(false);
     setAnalysis(null);
+    setAnalysisStale(false);
     setStoredAnalyses([]);
     setWorkspace(emptyWorkspace);
     setAsOfDate("");
@@ -906,68 +1015,54 @@ export function ProductDesk() {
       setReady(true);
       return () => { active = false; };
     }
-    loadWorkspace()
+    restoreWithin(loadWorkspace())
       .then(async (saved) => {
         if (!active) return;
         if (saved) {
           setWorkspace(saved);
           if (saved.documents.length === 5 && saved.documents.every(doc => doc.origin === "PINNED_PILOT") && saved.claims.length === 16)
             setAsOfDate("2025-12-31");
-          const records = await listAnalyses(5).catch(() => []);
+          await restoreHistory(saved, true);
           if (!active) return;
-          setStoredAnalyses(records);
-          if (records[0]) {
-            const snapshot = await restoredSnapshot(records[0], saved).catch(() => null);
-            if (!active) return;
-            if (snapshot) {
-              setAsOfDate(snapshot.date);
-              setAnalysis(snapshot.analysis);
-              setAnalysisStale(snapshot.stale);
-            }
-          }
         }
         setStorageReady(true);
       })
       .catch((reason) => {
-        if (active)
-          setError(
-            `${t("Cannot restore browser workspace:")} ${messageOf(reason, t("Something went wrong."))}. ${t("Existing data has not been overwritten.")}`,
-          );
+        if (active) setRestoreProblem(reason instanceof StorageUnavailable ? "blocked" : "failed");
       })
       .finally(() => {
         if (active) setReady(true);
       });
     return () => {
       active = false;
+      generation.current++;
     };
     // Re-scope storage whenever the tenant changes (sign-in/out or user switch).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenant.tenantKey, tenant.anonymous]);
+  }, [tenant.tenantKey, tenant.anonymous, restoreAttempt]);
 
   const activeBond = workspace.bonds.find((bond) => bond.id === bondId);
-  const documents = useMemo(
-    () =>
-      workspace.documents.filter(
-        (doc) =>
-          (!activeBond || doc.issuerId === activeBond.issuerId) &&
-          `${doc.title} ${doc.publisher} ${doc.type}`.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [workspace.documents, activeBond, query],
-  );
+  const scopedDocuments = useMemo(() => workspace.documents.filter((doc) =>
+    !activeBond || doc.issuerId === activeBond.issuerId), [workspace.documents, activeBond]);
+  const documents = useMemo(() => filterDocuments(scopedDocuments, filters).filter((doc) =>
+    `${doc.title} ${doc.publisher} ${doc.type} ${translate(locale, pretty(doc.type))}`.toLowerCase().includes(query.trim().toLowerCase())),
+    [scopedDocuments, filters, query, locale]);
   const currentDoc = workspace.documents.find((doc) => doc.id === docId);
   const currentPage = currentDoc?.pages.find((page) => page.number === pageNumber);
-  const claims = workspace.claims.filter((claim) =>
-      (!activeBond ||
-        (claim.issuerId === activeBond.issuerId &&
-          (!claim.bondId || claim.bondId === activeBond.id))) &&
-      `${claim.text} ${claim.scopeDescription}`.toLowerCase().includes(query.toLowerCase()),
-  );
-  const pending = claims.filter((claim) => {
-    const related = analysis?.result.findings.filter((finding) => finding.claimIds.includes(claim.id)) ?? [];
-    if (related.length && related.every((finding) => findingReview(workspace, finding) && findingState(workspace, finding).alertDecision === "NO")) return false;
-    if (related.some((finding) => findingState(workspace, finding).alertDecision !== "NO")) return true;
-    const review = latestReview(workspace, claim);
-    return !review || review.decision === "UNVERIFIED";
+  const scopedClaims = useMemo(() => workspace.claims.filter((claim) => !activeBond ||
+    (claim.issuerId === activeBond.issuerId && (!claim.bondId || claim.bondId === activeBond.id))), [workspace.claims, activeBond]);
+  const claims = scopedClaims.filter((claim) =>
+    `${claim.id} ${claim.text} ${claim.scopeDescription}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const { pending: scopedPending, unassessed, insufficient, open } = useMemo(
+    () => reviewScope(workspace, scopedClaims, analysis?.result.findings), [workspace, scopedClaims, analysis]);
+  const visibleIds = new Set(claims.map(claim => claim.id));
+  const pending = scopedPending.filter(claim => visibleIds.has(claim.id));
+  const openAlerts = (claim: Claim) => open.get(claim.id) ?? [];
+  const shownClaims = claims.filter(claim => {
+    if (claimFilter === "pending") return unassessed.has(claim.id);
+    if (claimFilter === "more") return insufficient.has(claim.id);
+    if (claimFilter === "alerts") return openAlerts(claim).length > 0;
+    return true;
   });
   const reconciliation = useMemo(() => workspaceReconciliation(workspace), [workspace]);
   const budgetUsd = Number(budgetInput);
@@ -979,13 +1074,13 @@ export function ProductDesk() {
     let active = true;
     fetch("/api/extract")
       .then(async (response) => {
-        if (!response.ok) throw new Error(errorText("The extraction service is not available right now."));
+        if (!response.ok) throw new Error("The extraction service is not available right now.");
         const info = (await response.json()) as ServerInfo;
         if (active) setServerInfo(info);
       })
       .catch((reason) => {
         if (active) {
-          setExtractError(messageOf(reason, errorText("Something went wrong.")));
+          setExtractError(messageOf(reason, "Something went wrong."));
           setPlanning(false);
         }
       });
@@ -1066,6 +1161,7 @@ export function ProductDesk() {
     let active = true;
     let objectUrl: string | null = null;
     setPdfUrl(null);
+    setPdfMissing(false);
     if (!currentDoc) return;
     if (currentDoc.pdfPath) {
       setPdfUrl(currentDoc.pdfPath);
@@ -1073,6 +1169,7 @@ export function ProductDesk() {
     }
     loadPdf(currentDoc.id)
       .then((blob) => {
+        if (active && !blob) setPdfMissing(true);
         if (active && blob) {
           objectUrl = URL.createObjectURL(blob);
           setPdfUrl(objectUrl);
@@ -1080,7 +1177,7 @@ export function ProductDesk() {
       })
       .catch(() => {
         if (active)
-          setError(errorText("Cannot open the stored PDF. The extracted page text is still available."));
+          setError("Cannot open the stored PDF. The extracted page text is still available.");
       });
     return () => {
       active = false;
@@ -1127,7 +1224,15 @@ export function ProductDesk() {
     if (!storageReady)
       throw new Error(t("Local storage is unavailable. Reload before editing to protect existing data."));
     const checked = validateWorkspace(next);
-    await saveWorkspace(checked, pdf);
+    setSaveState("saving");
+    try {
+      await saveWorkspace(checked, pdf);
+      setSaveState("saved");
+    } catch (reason) {
+      setSaveState("failed");
+      throw new Error(`${t("Could not save. Check browser storage and retry.")} ${messageOf(reason, "")}`);
+    }
+    historyGeneration.current++;
     setWorkspace(checked);
     // Keep the previous result visible but mark it stale: the workspace no
     // longer matches the snapshot the analysis ran against. The user can
@@ -1189,8 +1294,8 @@ export function ProductDesk() {
       recordAudit("document.ocr", `doc=${currentDoc.id} page=${currentPage.number} confidence=${preview.confidence}`);
       setNotice(
         needsReview
-          ? t("OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims.")
-          : t("OCR text saved. Check it against the PDF before capturing claims."),
+          ? "OCR text saved with a review flag (low confidence). Check it against the PDF before capturing claims."
+          : "OCR text saved. Check it against the PDF before capturing claims.",
       );
     });
   }
@@ -1206,7 +1311,7 @@ export function ProductDesk() {
       const response = await fetch("/pilot/workspace.json");
       if (!response.ok) throw new Error(t("The pinned pilot package could not be loaded."));
       const pilot = validateWorkspace(await response.json());
-      if (home && hasPinnedSources(pilot)) {
+      if (hasPinnedSources(pilot)) {
         setBondId(pilot.bonds[0]?.id ?? "all");
         enterLibrary();
         return;
@@ -1236,7 +1341,7 @@ export function ProductDesk() {
       if (home) setBondId(pilot.bonds[0]?.id ?? "all");
       enterLibrary();
       setNotice(
-        t("Three pinned AAHK PDFs added. Publication dates and bond applicability await review."),
+        "Three pinned AAHK PDFs added. Publication dates and bond applicability await review.",
       );
     });
   }
@@ -1247,7 +1352,7 @@ export function ProductDesk() {
       if (!response.ok) throw new Error(t("The pinned AAHK DEV package could not be loaded."));
       const pack = validateWorkspace(await response.json());
       // Reopen the existing example, including added decisions and other bonds.
-      if (home && hasPinnedSources(pack)) {
+      if (hasPinnedSources(pack)) {
         setBondId(pack.bonds[0]?.id ?? "all");
         enterLibrary();
         return;
@@ -1284,21 +1389,19 @@ export function ProductDesk() {
       if (matchesLegacyPilot) {
         if (!storageReady)
           throw new Error(t("Local storage is unavailable. Reload before loading the DEV package."));
-        await replaceWorkspace(pack);
-        setWorkspace(pack);
-        enterLibrary();
+        if (!await confirmReplacement(pack, new Set(), 0)) return;
+        await applyReplacement(pack);
         setAsOfDate("2025-12-31");
-        setAnalysis(null);
         setBondId(pack.bonds[0]?.id ?? "all");
         recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
-        setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
+        setNotice("Loaded the AAHK DEV sample: 5 documents, 16 claims.");
         return;
       }
       const matchesExistingDevPack = stableJson(workspace) === stableJson(pack);
       if (matchesExistingDevPack) {
         enterLibrary();
         setBondId(pack.bonds[0]?.id ?? "all");
-        setNotice(t("The AAHK DEV sample is already loaded: 5 documents, 16 claims."));
+        setNotice("The AAHK DEV sample is already loaded: 5 documents, 16 claims.");
         return;
       }
       if (incomingRows.some((row) => currentRows.some((existing) => existing.id === row.id))) {
@@ -1320,8 +1423,44 @@ export function ProductDesk() {
       enterLibrary();
       setBondId(pack.bonds[0]?.id ?? "all");
       recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
-      setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
+      setNotice("Loaded the AAHK DEV sample: 5 documents, 16 claims.");
     });
+  }
+
+  async function applyReplacement(next: Workspace, retainedPdfIds?: ReadonlySet<string>) {
+    setSaveState("saving");
+    try {
+      await replaceWorkspace(next, retainedPdfIds);
+    } catch (reason) {
+      setSaveState("failed");
+      throw reason;
+    }
+    historyGeneration.current++;
+    setSaveState("saved");
+    resetPages();
+    reviewSession.drafts.clear();
+    reviewSession.setClaimId("");
+    reviewSession.setSourceId("");
+    setSelection("");
+    setReportTitle("");
+    setReportSelection(null);
+    setReportOutput(null);
+    setAgentSteps([]);
+    setAgentGoal(null);
+    setAnalysisStale(false);
+    setWorkspace(next);
+    enterLibrary();
+    setAnalysis(null);
+    setBondId("all");
+    setAsOfDate("");
+  }
+
+  async function confirmReplacement(imported: Workspace, retainedPdfIds: ReadonlySet<string>, missingPdfs: number) {
+    if (unsavedAnalysis) throw new Error(t("Save or discard the unsaved analysis before replacing records."));
+    if (!hasPortfolio) return true;
+    const removed = await Promise.all(workspace.documents.filter(doc => !doc.pdfPath && !retainedPdfIds.has(doc.id)).map(async doc => Boolean(await loadPdf(doc.id))));
+    const summary = `${imported.documents.length} ${t("documents")} · ${imported.claims.length} ${t("claims")} · ${imported.reviews.length} ${t("review decisions.")}\n${t("Uploaded PDFs retained:")} ${retainedPdfIds.size} · ${t("Missing:")} ${missingPdfs} · ${t("Uploaded PDFs to remove:")} ${removed.filter(Boolean).length}`;
+    return window.confirm(`${t("Replace the current bond records and review decisions? Uploaded PDFs that do not match the imported records will be removed. Cancel to keep your workspace.")}\n\n${summary}`);
   }
 
   async function importRecords(file: File) {
@@ -1336,13 +1475,9 @@ export function ProductDesk() {
       }
       if (!storageReady)
         throw new Error(t("Local storage is unavailable. Reload before restoring records."));
-      if (hasPortfolio && !window.confirm(t("Replace the current bond records and review decisions? Uploaded PDFs that do not match the imported records will be removed. Cancel to keep your workspace."))) return;
-      await replaceWorkspace(imported, retainedPdfIds);
-      setWorkspace(imported);
-      enterLibrary();
-      setAnalysis(null);
-      setBondId("all");
-      setAsOfDate("");
+      if (!await confirmReplacement(imported, retainedPdfIds, missingPdfs)) return;
+      await applyReplacement(imported, retainedPdfIds);
+      recordAudit("workspace.import", `documents=${imported.documents.length} claims=${imported.claims.length}`);
       setNotice(
         `${t("Imported")} ${imported.documents.length} ${t("documents")}, ${imported.claims.length} ${t("claims")}, ${imported.reviews.length} ${t("review decisions.")}${missingPdfs ? ` ${missingPdfs} ${t("documents have metadata only and need the original PDF to verify.")}` : ""}`,
       );
@@ -1355,6 +1490,7 @@ export function ProductDesk() {
   }
 
   async function runAnalysis(keepAgentView = false, consentOverride = false, agentAnalyze?: AgentAnalyze) {
+    if (unsavedAnalysis) return null;
     const completedResult = await perform(t("Running graph analysis…"), async () => {
       // Sending workspace text to a graph service is opt-in. The approved DEV
       // replay file stays local and never leaves the browser.
@@ -1409,39 +1545,46 @@ export function ProductDesk() {
           if (result.requestId !== providerRequest.requestId)
             throw new Error(t("AnalysisResult.requestId does not match the current request."));
           const source = provider.name;
+          historyGeneration.current++;
           setAnalysis({ result, source });
           if (source === "http") setGraphEngine("connected");
           setAnalysisStale(false);
           recordAudit("analysis.run", `request=${result.requestId} findings=${result.findings.length} source=${source}`);
           // Persist the result locally with a canonical workspace hash so a
           // reload restores the last analysis instead of dropping it.
-          let savedId: string | null = null;
-          try {
+          const resultId = newId("analysis");
+          const at = new Date().toISOString();
+          // Capture the original input and decisions. Retrying never re-runs the
+          // graph or incorporates reviews recorded after the comparison.
+          const save = async (): Promise<AnalysisRecord> => {
             const [inputHash, reviewHash] = await Promise.all([
               sha256Hex(stableJson(request.workspace)),
               sha256Hex(stableJson(workspace.reviews)),
             ]);
-            const resultId = newId("analysis");
-            await appendAnalysis({
+            const record: AnalysisRecord = {
               resultId,
-              at: new Date().toISOString(),
+              at,
               source,
               inputHash,
               reviewHash,
               asOfDate: request.asOfDate,
               requestId: result.requestId,
               result,
-            });
+            };
+            await appendAnalysis(record);
+            return record;
+          };
+          let savedId: string | null = null;
+          try {
+            const { inputHash } = await save();
             savedId = resultId;
             setAnalysis({ result, source, recordId: resultId, inputHash });
-            setStoredAnalyses(await listAnalyses(5));
+            await restoreHistory(workspace, false);
           } catch {
-            // Local persistence failure must not hide a valid in-memory result.
+            setAnalysis({ result, source, pendingSave: save });
           }
           if (!keepAgentView) setView("findings");
-          setNotice(
-            `${t("Analysis loaded from")} ${t(source === "http" ? "graph service" : "approved file")}.`,
-          );
+          setNotice(source === "http" ? "Analysis loaded from graph service." : "Analysis loaded from approved file.");
           return {
             savedId,
             engineVersion: result.engine?.version ?? null,
@@ -1476,7 +1619,7 @@ export function ProductDesk() {
   }
 
   async function runAgentCycle(consentOverride = false, automatic = false) {
-    if (cycleActive.current || busy || !storageReady) return;
+    if (cycleActive.current || busy || !storageReady || unsavedAnalysis) return;
     if (!workspace.documents.length) {
       setAgentSteps([]);
       setError(t("The agent needs at least one source document. DEV sample is optional."));
@@ -1561,7 +1704,7 @@ export function ProductDesk() {
   }
 
   useEffect(() => {
-    if (!ready || !storageReady || !schedule.autoRun || busy || runningCycle || consentDialog || dialog) return;
+    if (!ready || !storageReady || !schedule.autoRun || analysis?.pendingSave || busy || runningCycle || consentDialog || dialog) return;
     const tick = () => {
       const due = shouldAutoRun(schedule, {
         active: cycleActive.current,
@@ -1578,7 +1721,7 @@ export function ProductDesk() {
     // runAgentCycle closes over current workspace/goal; re-arm when those or
     // the schedule change. The timer only exists while this tab is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, storageReady, schedule, graphConsent, workspace, agentGoal, asOfDate, busy, runningCycle, consentDialog, dialog]);
+  }, [ready, storageReady, schedule, graphConsent, workspace, agentGoal, asOfDate, busy, runningCycle, consentDialog, dialog, analysis?.pendingSave]);
 
   function openExtraction() {
     if (!currentDoc || !currentPage) return;
@@ -2100,7 +2243,7 @@ export function ProductDesk() {
   const analysisCutoff = snapshot?.asOfDate !== undefined
     ? snapshot.asOfDate : asOfDate || null;
   const scope = reportScope(
-    workspace, claims, view === "report" ? reportAsOf || null : analysis ? analysisCutoff : null,
+    workspace, view === "claims" ? shownClaims : claims, view === "report" ? reportAsOf || null : analysis ? analysisCutoff : null,
     view === "report" ? reportSelection : null,
     analysis && {
       ...analysis,
@@ -2173,12 +2316,16 @@ export function ProductDesk() {
       tokens,
       estimatedCostUsd: record.estimatedCostUsd,
     });
-    setReportHistory(await listReports(15).catch(() => []));
+    await listReports(15).then(setReportHistory).catch(() => setError(t("Could not load saved reports. Reopen Reports to retry.")));
     setNotice(reportLabels.generated(selected.length, reportFindings.length));
   }
 
   function switchView(value: View) {
+    setNotice("");
     setView(value);
+    setDocId(null);
+    setCitation(null);
+    setShowLibrary(false);
     if (value !== "documents") setReturnView(null);
     if (value === "report") {
       setReportAsOf(analysisCutoff ?? "");
@@ -2186,8 +2333,47 @@ export function ProductDesk() {
       setReportOutput(null);
       listReports(15)
         .then(setReportHistory)
-        .catch(() => setReportHistory([]));
+        .catch(() => setError(t("Could not load saved reports. Reopen Reports to retry.")));
     }
+  }
+
+  const resetPages = useDeskLocation(tenant.tenantKey, storageReady, home, view,
+    view === "documents" && docId ? { docId, pageNumber, citation, returnView } : null,
+    { bondId, query, filters, claimFilter, claimId: reviewSession.claimId, sourceId: reviewSession.sourceId },
+    (target, page, invalid, savedScope) => {
+      if (!target) {
+        if (!home) goHome();
+        if (invalid) setNotice("Unknown workspace section. Choose a starting point below.");
+        return;
+      }
+      if (!page && docId && !home) readerNavigation.restore();
+      if (savedScope) {
+        setBondId(savedScope.bondId);
+        setQuery(savedScope.query);
+        setFilters(savedScope.filters);
+        setClaimFilter(savedScope.claimFilter);
+        reviewSession.setClaimId(savedScope.claimId);
+        reviewSession.setSourceId(savedScope.sourceId);
+      }
+      switchView(target);
+      setHome(false);
+      if (page && workspace.documents.some(doc => doc.id === page.docId)) {
+        readerNavigation.remember();
+        setDocId(page.docId);
+        setPageNumber(page.pageNumber);
+        setReturnView(page.returnView);
+        setCitation(page.citation);
+      } else if (!docId || home) {
+        document.getElementById("review-workspace")?.focus({ preventScroll: true });
+      }
+    });
+
+  function openQueue(claim?: Claim) {
+    if (!claim) setQuery("");
+    reviewSession.setClaimId(claim?.id ?? scopedPending[0]?.id ?? "");
+    reviewSession.setSourceId("");
+    switchView("reviews");
+    navigateHome(false);
   }
 
   function openDocument(documentId: string, page = 1, quote?: string) {
@@ -2241,7 +2427,7 @@ export function ProductDesk() {
         await commit({ ...workspace, issuers, bonds: [...workspace.bonds, bond] });
         setBondId(bond.id);
         enterLibrary();
-        setNotice(t("Bond added. Identity awaits source review."));
+        setNotice("Bond added. Identity awaits source review.");
         nextDialog = "upload";
       } else if (dialog === "upload") {
         const file = data.get("pdf");
@@ -2275,8 +2461,8 @@ export function ProductDesk() {
         openDocument(document.id);
         setNotice(
           result.pages.some((page) => page.text.trim())
-            ? t("PDF saved with page text. Capture evidence to create a claim.")
-            : t("PDF saved. No selectable text found; this document needs OCR before claims can be captured."),
+            ? "PDF saved with page text. Capture evidence to create a claim."
+            : "PDF saved. No selectable text found; this document needs OCR before claims can be captured.",
         );
       } else if (dialog === "claim" && currentDoc && currentPage) {
         const evidence = {
@@ -2310,7 +2496,7 @@ export function ProductDesk() {
           evidence: [...workspace.evidence, evidence],
         });
         recordAudit("claim.capture", `claim=${claim.id} doc=${claim.documentId} page=${evidence.page}`);
-        setNotice(t("Evidence-backed claim saved. Human review pending."));
+        setNotice("Evidence-backed claim saved. Human review pending.");
       } else if (dialog === "metadata" && currentDoc) {
         const publicationDate = field(data, "publicationDate") || null;
         await commit({
@@ -2328,7 +2514,7 @@ export function ProductDesk() {
               : doc,
           ),
         });
-        setNotice(t("Document metadata saved."));
+        setNotice("Document metadata saved.");
       } else if (dialog === "link" && currentDoc) {
         const link: Workspace["documentBondLinks"][number] = {
           id: newId("link"),
@@ -2343,7 +2529,7 @@ export function ProductDesk() {
           quote: field(data, "quote"),
         };
         await commit({ ...workspace, documentBondLinks: [...workspace.documentBondLinks, link] });
-        setNotice(t("Document–bond link proposed with source evidence. Confirmation pending."));
+        setNotice("Document–bond link proposed with source evidence. Confirmation pending.");
       } else if (dialog === "export") {
         const asOfDate = field(data, "asOfDate") || null;
         const request = createAnalysisRequest(workspace, asOfDate);
@@ -2380,7 +2566,7 @@ export function ProductDesk() {
       await commit({ ...workspace, reviews: [...workspace.reviews, review] });
       recordAudit("review.record", `claim=${claim.id} decision=${review.decision}${review.findingId ? ` finding=${review.findingId}` : ""}`);
       form.reset();
-      setNotice(t("Human review recorded. Earlier decisions remain in the history."));
+      setNotice("Human review recorded. Earlier decisions remain in the history.");
     });
   }
 
@@ -2423,7 +2609,7 @@ export function ProductDesk() {
                 ))}
               </select>
             </label>
-            <Button ref={guideButton} variant="ghost" className="px-3" aria-label={t("Quick guide")} title={t("Quick guide")} onClick={startGuide}>
+            <Button ref={guideButton} disabled={!storageReady} variant="ghost" className="px-3" aria-label={t("Quick guide")} title={t("Quick guide")} onClick={startGuide}>
               <BookOpen size={17} /><span className="hidden sm:inline">{t("Quick guide")}</span>
             </Button>
           </div>
@@ -2447,7 +2633,7 @@ export function ProductDesk() {
           </div>
         </div>
       </header>
-      {guide && (
+      {guide && storageReady && (
         <QuickGuide
           locale={locale}
           asking={guide === "ask"}
@@ -2481,7 +2667,8 @@ export function ProductDesk() {
           {currentDoc && <Button onClick={() => { setDocId(null); switchView("monitor"); setShowLibrary(false); }}>SLL & ESG</Button>}
         </div>
         <div id="portfolio-nav" className={`${showLibrary || guide === "steps" ? "block" : "hidden"} order-3 min-h-0 w-full p-4 lg:block lg:flex-1 lg:overflow-y-auto lg:p-5`}>
-          <p className="mb-2 px-2.5 text-sm font-semibold text-muted">{t("Watchlist")}</p>
+          <Button className="w-full justify-start" variant="ghost" aria-current={view === "overview" ? "page" : undefined} onClick={() => { switchView("overview"); navigateHome(false); }}>{t("Overview")}</Button>
+          <Button className="mb-2 w-full justify-start" variant="ghost" aria-current={view === "bonds" ? "page" : undefined} onClick={() => { switchView("bonds"); navigateHome(false); }}>{t("Bonds & Watchlist")}</Button>
           <Button
             variant="ghost"
             aria-pressed={bondId === "all"}
@@ -2545,39 +2732,12 @@ export function ProductDesk() {
                   {t("Explore AAHK example")}
                 </Button>
               </div>
-              {workspace.documents.length > 0 && (
-                <Button
-                  variant="ghost"
-                  className="justify-start"
-                  disabled={disabled}
-                  onClick={() => {
-                    download(
-                      "sentinel-evidence-pack.json",
-                      JSON.stringify(workspace, null, 2),
-                      "application/json",
-                    );
-                    recordAudit("workspace.export", `documents=${workspace.documents.length} claims=${workspace.claims.length} reviews=${workspace.reviews.length}`);
-                    setNotice(
-                      t("Evidence pack exported with page text and review history. Original uploaded PDF bytes remain on this device."),
-                    );
-                  }}
-                >
-                  <ArrowDownToLine size={14} />
-                  {t("Export records")}
-                </Button>
-              )}
-              <RestoreRecords locale={locale} disabled={disabled} restore={importRecords} />
-              <Button
-                className="justify-start"
-                variant="ghost"
-                disabled={disabled || !workspace.documents.length}
-                onClick={() => setDialog("export")}
-              >
-                <Link2 size={14} />
-                {t("Export analysis input")}
+              <Button className="justify-start" variant="ghost" data-settings-data aria-current={view === "data" ? "page" : undefined}
+                onClick={() => { switchView("data"); navigateHome(false); }}>
+                <ArrowDownToLine size={15} />{t("Data import / export")}
               </Button>
             </div>
-            <p className="mt-3 hidden px-2.5 text-xs leading-relaxed text-muted lg:block">{t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}</p>
+            <p className="mt-3 px-2.5 text-xs leading-relaxed text-muted">{t("This browser only. Clearing site data can erase your records. Keep original PDFs separately.")}</p>
             {auditLog.length > 0 && (
               <details className="mt-4 px-2.5 text-xs" data-audit-log>
                 <summary className="cursor-pointer text-muted">
@@ -2611,17 +2771,17 @@ export function ProductDesk() {
           {!home && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="break-words text-xl font-semibold leading-tight tracking-tight lg:text-2xl">
-                {view === "monitor" ? (locale === "vi" ? "Theo dõi cam kết" : locale === "zh" ? "承諾監察" : "Commitment monitoring") : view === "agent" ? t("Monitoring agent") : activeBond ? activeBond.name : workspace.documents.length ? t("Disclosure monitoring") : t("Evidence starts here.")}
+                {view === "data" ? t("Settings") : view === "bonds" ? t("Bonds & Watchlist") : view === "overview" ? t("Overview") : view === "monitor" ? (locale === "vi" ? "Theo dõi cam kết" : locale === "zh" ? "承諾監察" : "Commitment monitoring") : view === "agent" ? t("Monitoring agent") : activeBond ? activeBond.name : workspace.documents.length ? t("Disclosure monitoring") : t("Evidence starts here.")}
               </h2>
             </div>
-            {workspace.documents.length > 0 && !currentDoc && view !== "monitor" && (
+            {workspace.documents.length > 0 && !currentDoc && ["documents", "claims", "reviews", "report"].includes(view) && (
               <label className="relative w-full sm:w-80">
                 <Search size={16} aria-hidden className="absolute left-3 top-3.5 text-muted" />
                 <Input type="search" autoComplete="off" name="search" aria-label={t("Search workspace")} className="border-0 bg-bg pl-9" placeholder={t("Search documents or claims")} value={query} onChange={(event) => setQuery(event.target.value)} />
               </label>
             )}
           </div>}
-          {!home && activeBond && view !== "monitor" && (
+          {!home && activeBond && ["documents", "claims", "reviews", "report"].includes(view) && (
             <details className="mb-2 text-sm">
               <summary className="cursor-pointer py-1.5 text-muted">
               <Badge accent>{t(pretty(activeBond.identityStatus))}</Badge>
@@ -2657,9 +2817,26 @@ export function ProductDesk() {
               {t(error)}
             </p>
           )}
-          {!ready ? (
-            <Panel>{t("Restoring your workspace…")}</Panel>
-           ) : home || (!workspace.documents.length && !currentDoc && view !== "agent" && view !== "monitor") ? (
+          {!ready && <p role="status" className="text-sm text-muted">{t("Restoring your workspace…")}</p>}
+          {restoreProblem && <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            <p>{t(restoreProblem === "blocked" ? "Could not open records. Close other VeriGreen tabs and retry." : "Could not restore the records in this browser.")} {t("Existing data has not been overwritten.")}</p>
+            <Button data-retry-workspace onClick={() => setRestoreAttempt(n => n + 1)}>{t("Retry opening workspace")}</Button>
+          </div>}
+          {analysis?.pendingSave ? <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            {t("Analysis not saved. Retry before reloading or changing the result.")}
+            <Button disabled={disabled} onClick={() => void perform(t("Retry saving analysis"), () => retryAnalysisSave(analysis.pendingSave!))}>{t("Retry saving analysis")}</Button>
+            <Button disabled={disabled} variant="ghost" onClick={() => {
+              if (!window.confirm(t("Discard this unsaved analysis? Your records and review decisions will be kept."))) return;
+              setAnalysis(null);
+              setAnalysisStale(false);
+              setError("");
+            }}>{t("Discard unsaved analysis")}</Button>
+          </div> : historyProblem && <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            {t(analysis ? "The analysis is available for this visit. Its saved history could not be confirmed." : "Records opened. The latest analysis could not be restored.")}
+            <Button disabled={disabled} onClick={() => void perform(t("Retry history"), () => restoreHistory(workspace))}>{t("Retry history")}</Button>
+          </div>}
+          {!home && saveState !== "idle" && <p role="status" data-workspace-save={saveState} className="my-1 text-xs text-muted">{t(saveState === "saving" ? "Saving records…" : saveState === "saved" ? "Records saved in this browser" : "Could not save. Check browser storage and retry.")}</p>}
+          {home ? (
             <StartReview locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot}
               restore={home ? importRecords : undefined}
               resume={canResume ? () => {
@@ -2700,6 +2877,7 @@ export function ProductDesk() {
                       {t("Open PDF")} {" "}<ExternalLink size={13} />
                     </a>
                   )}
+                  {pdfMissing && <span role="status" className="text-sm">{t("Original PDF missing. Only saved page text is available.")}</span>}
                   {currentDoc.sourceUrl && (
                     <a
                       className="source-link"
@@ -2892,18 +3070,18 @@ export function ProductDesk() {
               </Panel>
             </>
           ) : (
-            <Tabs.Root value={view} onValueChange={(value) => switchView(value as View)}>
+            <Tabs.Root activationMode="manual" value={view} onValueChange={(value) => switchView(value as View)}>
               <div className="mb-5">
                 <Tabs.List aria-label={t("Workspace sections")} className="flex flex-wrap gap-x-3 gap-y-1 lg:gap-x-5">
                   {(
                     [
-                      ["agent", t("Agent"), analysis?.result.findings.length ?? 0],
-                      ["documents", t("Documents"), documents.length],
-                       ["claims", t("Evidence"), claims.length],
-                      ["reviews", t("Review queue"), pending.length],
-                      ["findings", t("Findings"), analysis?.result.findings.length ?? 0],
-                      ["report", t("Report"), reportHistory.length],
+                      ["documents", t("Documents"), scopedDocuments.length],
+                      ["claims", t("Evidence"), scopedClaims.length],
+                      ["reviews", t("Review queue"), scopedPending.length],
+                      ["agent", t("Monitoring"), null],
+                      ["findings", t("Findings"), analysis?.result.findings.length ?? null],
                       ["monitor", "SLL & ESG", null],
+                      ["report", t("Report"), null],
                     ] as const
                   ).map(([key, label, count]) => (
                      <Tabs.Trigger
@@ -2918,6 +3096,41 @@ export function ProductDesk() {
                   ))}
                 </Tabs.List>
               </div>
+              {view === "overview" && <WorkspaceOverview workspace={workspace} bondId={bondId} documents={scopedDocuments}
+                claims={scopedClaims} pending={scopedPending} locale={locale} disabled={disabled} hasMonitorRecords={hasMonitorRecords}
+                findings={analysis?.result.findings.length ?? null} stale={analysisStale} cutoff={analysis ? analysisCutoff ?? "" : ""}
+                source={analysis?.source} historyProblem={historyProblem}
+                onAction={action => {
+                  if (action === "bond" || action === "upload") return setDialog(action);
+                  if (action === "sample") return void importDevPack();
+                  if (action === "pilot") return void importPilot();
+                  if (action === "reviews") return openQueue();
+                  setQuery("");
+                  if (action === "documents") setFilters(emptyFilters);
+                  if (action === "claims") setClaimFilter("all");
+                  switchView(action);
+                  navigateHome(false);
+                }} />}
+              {view === "bonds" && <BondWatchlist workspace={workspace} bondId={bondId} locale={locale} disabled={disabled}
+                onChoose={id => { setBondId(id); switchView("overview"); navigateHome(false); }} onAdd={startOwnDocuments} />}
+              {view === "data" && <section className="max-w-2xl space-y-4 py-3">
+                <h3 className="font-display text-2xl font-semibold">{t("Data import / export")}</h3>
+                <p className="text-muted">{t("This browser only. Clearing site data can erase your records. Keep original PDFs separately.")}</p>
+                <p>{workspace.documents.length} {t("documents")} · {workspace.claims.length} {t("claims")} · {workspace.reviews.length} {t("review decisions.")}</p>
+                <p className="text-sm text-muted">{t("JSON includes page text and decisions for all bonds. PDFs, analysis runs, audit logs, reports and SLL records are separate.")}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" disabled={disabled || !hasPortfolio} onClick={() => {
+                    download("sentinel-evidence-pack.json", JSON.stringify(workspace, null, 2), "application/json");
+                    recordAudit("workspace.export", `documents=${workspace.documents.length} claims=${workspace.claims.length} reviews=${workspace.reviews.length}`);
+                    setNotice("Download requested. Keep your original PDFs separately.");
+                  }}><ArrowDownToLine size={15} />{t("Export records")}</Button>
+                  <RestoreRecords locale={locale} disabled={disabled || unsavedAnalysis} restore={importRecords} />
+                </div>
+                <p className="pt-4 text-sm text-muted">{t("Analysis input contains cited pages only. It excludes reviewer decisions and cannot restore your workspace.")}</p>
+                <Button disabled={disabled || !workspace.documents.length} onClick={() => setDialog("export")}>
+                  <Link2 size={14} />{t("Export analysis input")}
+                </Button>
+              </section>}
               <Tabs.Content value="monitor">
                 <Suspense fallback={<Panel role="status">{t("Restoring your workspace…")}</Panel>}>
                   {/* Live monitoring has its own Hong Kong cutoff; a historical bond replay must not hide new releases. */}
@@ -2940,7 +3153,7 @@ export function ProductDesk() {
                     <div className="flex flex-wrap gap-2">
                        {workspace.documents.length === 0 && <Button variant="primary" data-tour="source-start" disabled={disabled} onClick={startOwnDocuments}><FilePlus2 size={15} />{t("Add my bond and source")}</Button>}
                        {workspace.documents.length === 0 && <Button disabled={disabled} onClick={importDevPack}><Plus size={15} />{t("Explore AAHK example")}</Button>}
-                      <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || !agentUI || !workspace.documents.length || agentGoal.trim().length < 8} onClick={() => void runAgentCycle()}>{runningCycle ? <LoaderCircle size={15} className="motion-safe:animate-spin" /> : <Sparkles size={15} />}{t("Run monitoring cycle")}</Button>
+                      <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || unsavedAnalysis || !agentUI || !workspace.documents.length || agentGoal.trim().length < 8} onClick={() => void runAgentCycle()}>{runningCycle ? <LoaderCircle size={15} className="motion-safe:animate-spin" /> : <Sparkles size={15} />}{t("Run monitoring cycle")}</Button>
                     </div>
                   </div>
                   <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? agentText?.limits : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")} · {asOfDate || t("Document review")}</p>
@@ -3053,7 +3266,7 @@ export function ProductDesk() {
                     >
                       <Input
                         data-tour="asof-date"
-                        disabled={disabled}
+                        disabled={disabled || unsavedAnalysis}
                         type="date"
                         value={asOfDate}
                         onChange={(event) => {
@@ -3064,7 +3277,7 @@ export function ProductDesk() {
                     </Field>
                     <Button
                       variant="primary"
-                      disabled={disabled || !workspace.documents.length}
+                      disabled={disabled || unsavedAnalysis || !workspace.documents.length}
                       data-tour="run-analysis"
                       onClick={() => void runAnalysis()}
                     >
@@ -3093,8 +3306,8 @@ export function ProductDesk() {
                   <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
                     <Badge tone="warning">{t("Stale")}</Badge>
                     <p className="mr-auto">{t("Workspace changed since this analysis — re-run to refresh, or clear it.")}</p>
-                    <Button disabled={disabled} onClick={() => void runAnalysis()}>{t("Re-run analysis")}</Button>
-                    <Button variant="ghost" onClick={() => { setAnalysis(null); setAnalysisStale(false); }}>{t("Clear result")}</Button>
+                    <Button disabled={disabled || unsavedAnalysis} onClick={() => void runAnalysis()}>{t("Re-run analysis")}</Button>
+                    <Button disabled={disabled || unsavedAnalysis} variant="ghost" onClick={() => { setAnalysis(null); setAnalysisStale(false); }}>{t("Clear result")}</Button>
                   </div>
                 )}
                 {storedAnalyses.length > 0 && (
@@ -3107,7 +3320,7 @@ export function ProductDesk() {
                           <Button
                            
                             variant="ghost"
-                            disabled={disabled || record.resultId === analysis?.recordId}
+                            disabled={disabled || unsavedAnalysis || record.resultId === analysis?.recordId}
                             onClick={() => void perform(t("Load"), async () => {
                               const snapshot = await restoredSnapshot(record, workspace).catch(() => null);
                               if (!snapshot) throw new Error(t("This saved analysis does not match the current workspace and cannot be restored."));
@@ -3121,15 +3334,15 @@ export function ProductDesk() {
                           <Button
                            
                             variant="ghost"
-                            onClick={() => {
-                              void deleteAnalysisRecord(record.resultId).then(() => {
+                            disabled={disabled}
+                            onClick={() => void perform(t("Delete"), async () => {
+                                await deleteAnalysisRecord(record.resultId);
                                 setStoredAnalyses((rows) => rows.filter((row) => row.resultId !== record.resultId));
                                 if (analysis?.recordId === record.resultId) {
                                   setAnalysis(null);
                                   setAnalysisStale(false);
                                 }
-                              }).catch(() => {});
-                            }}
+                            })}
                           >
                             {t("Delete")}
                           </Button>
@@ -3284,7 +3497,7 @@ export function ProductDesk() {
                                   <option value="SUPPORTED">{t("Supported by the cited evidence")}</option>
                                   <option value="CONTRADICTED">{t("Contradicted — comparable counter-evidence")}</option>
                                   <option value="UNVERIFIED">{t("Unverified — insufficient evidence")}</option>
-                                  <option value="OUTDATED">{t("Outdated — explicit correction or replacement")}</option>
+                                  <option value="OUTDATED">{t("Outdated — explicit correction or replacement (legacy)")}</option>
                                 </select>
                               </Field>
                               <Field label={t("Reason and source references")}>
@@ -3303,9 +3516,11 @@ export function ProductDesk() {
                 )}
               </Tabs.Content>
               <Tabs.Content value="documents">
+                {scopedDocuments.length > 0 && <LibraryFilters locale={locale} documents={scopedDocuments} filters={filters}
+                  onChange={setFilters} onClear={() => { setFilters(emptyFilters); setQuery(""); }} />}
                 <div className="library-head text-sm font-medium text-muted">
-                  <p>
-                    {t("Source library ·")} {" "}{documents.length} {" "}{t("documents")}
+                  <p role="status">
+                    {t("Source library ·")} {documents.length} / {scopedDocuments.length} {t("documents")}
                   </p>
                   {!!documents.length && <span className="hidden md:block" aria-hidden>{t("Published")}</span>}
                 </div>
@@ -3317,7 +3532,7 @@ export function ProductDesk() {
                   )}
                 <div className="space-y-1">
                   {!documents.length && (
-                    <Empty text={t("No matching documents. Import a PDF or adjust your search.")} />
+                    <Empty text={t(scopedDocuments.length ? "No matching documents. Clear the filters or change your search." : "No matching documents. Import a PDF or adjust your search.")} />
                   )}
                   {documents.map((doc) => {
                     const claimCount = workspace.claims.filter((claim) => claim.documentId === doc.id).length;
@@ -3329,6 +3544,7 @@ export function ProductDesk() {
                             <span translate="no">{doc.publisher}</span>
                             <span className="first-letter:uppercase">{t(pretty(doc.type))}</span>
                             <span className="tabular-nums">{doc.pages.length} {t("pages ·")} {claimCount} {countLabel(claimCount, "claim", "claims")}</span>
+                            <TextCoverage locale={locale} doc={doc} />
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-x-2 text-sm tabular-nums md:flex-col md:gap-y-1">
@@ -3350,8 +3566,14 @@ export function ProductDesk() {
               </Tabs.Content>
               <Tabs.Content value="claims">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted">
-                    {t("Manually captured claims with source evidence")}
+                  <select className={`${inputClass} w-auto max-w-full`} value={claimFilter} aria-label={t("Filter claims")} onChange={event => setClaimFilter(event.target.value)}>
+                    <option value="all">{t("All claims")}</option>
+                    <option value="pending">{t("Pending human review")}</option>
+                    <option value="more">{t("Insufficient evidence")}</option>
+                    <option value="alerts">{t("Open alerts")}</option>
+                  </select>
+                  <p role="status" className="text-sm text-muted">
+                    {shownClaims.length} {countLabel(shownClaims.length, "claim", "claims")} · {t("Citations:")} {new Set(shownClaims.flatMap(claim => claim.evidenceIds)).size}
                   </p>
                   <Button className="ml-auto" disabled={disabled || !scope.selected.length} data-print-evidence
                     onClick={() => printReport(exportEvidenceReport(workspace, reconciliation, scope, locale), locale)}>
@@ -3379,10 +3601,10 @@ export function ProductDesk() {
                   openDocument(claim.documentId, source.page, source.quote);
                 }} />
                 <div className="flex flex-col gap-3">
-                  {!claims.length && (
-                    <Empty text={t("Open a source document and capture a claim with its exact passage and page.")} />
+                  {!shownClaims.length && (
+                    <Empty text={t(scopedClaims.length ? "No claims match these filters." : "Open a source document and capture a claim with its exact passage and page.")} />
                   )}
-                  {claims.map((claim, index) => (
+                  {shownClaims.map((claim, index) => (
                     <ClaimCard
                       key={claim.id}
                       claim={claim}
@@ -3390,16 +3612,22 @@ export function ProductDesk() {
                       issues={reconciliation.get(claim.id)}
                       openDocument={openDocument}
                       evidenceTourTarget={index === 0 ? "first-evidence" : undefined}
-                    />
+                      findings={analysisStale ? undefined : analysis?.result.findings}
+                    >
+                      <Button data-review-direct={claim.id} className="mt-3" disabled={disabled} onClick={() => openQueue(claim)}>{t("Review this claim")}</Button>
+                    </ClaimCard>
                   ))}
                 </div>
               </Tabs.Content>
               <Tabs.Content value="reviews">
-                <p className="mb-4 text-sm text-muted">
-                  {t("Human review · decisions keep their reason and history")}
+                <p role="status" data-queue-counts className="mb-4 text-sm text-muted">
+                  {t("Needs review:")} {pending.length} · {t("Pending human review")}: {claims.filter(claim => unassessed.has(claim.id)).length}
+                  {" · "}{t("Insufficient evidence")}: {claims.filter(claim => insufficient.has(claim.id)).length}
+                  {analysis && ` · ${t("Open alerts")}: ${claims.filter(claim => openAlerts(claim).length).length}`}
+                  {analysis && analysisStale && ` · ${t("Stale")}: ${t("Workspace changed since this analysis — re-run to refresh, or clear it.")}`}
                 </p>
                 {!claims.length ? (
-                  <Empty text={t("Captured claims will appear here for review. No analysis findings have been generated.")} />
+                  <Empty text={t(scopedClaims.length ? "No claims match these filters." : "Open a source document and capture a claim with its exact passage and page.")} />
                 ) : (
                   <ReviewQueue
                     claims={claims}
@@ -3410,15 +3638,23 @@ export function ProductDesk() {
                     session={reviewSession}
                     onReview={reviewClaim}
                   >
-                    {(claim, form) => (
+                    {(claim) => (
                       <ClaimCard
                         key={claim.id}
                         claim={claim}
                         workspace={workspace}
+                        findings={analysisStale ? undefined : analysis?.result.findings}
                         issues={reconciliation.get(claim.id)}
                         openDocument={openDocument}
                       >
-                        {form}
+                        {openAlerts(claim).map(finding => <Button key={finding.id} variant="ghost" className="px-0 text-accent" onClick={() => {
+                          switchView("findings");
+                          requestAnimationFrame(() => {
+                            const heading = document.getElementById(`finding-${finding.id}`);
+                            heading?.focus();
+                            heading?.scrollIntoView({ block: "start" });
+                          });
+                        }}>{t("Open alerts")} · {findingTopic(finding.id, locale)}</Button>)}
                       </ClaimCard>
                     )}
                   </ReviewQueue>
@@ -3523,7 +3759,7 @@ export function ProductDesk() {
                                 <span className="block">{claim.text}</span>
                                 <span className="mt-1 block text-xs text-muted">
                                   {t(pretty(claim.basis))} ·{" "}
-                                  {review ? t(pretty(review.decision)) : t("Review pending")} ·{" "}
+                                  {review ? t(pretty(review.decision)) : t("Pending human review")} ·{" "}
                                   {claim.valueRaw
                                     ? localizedValue(locale, claim)
                                     : t("no figure")}
@@ -3884,7 +4120,7 @@ export function ProductDesk() {
                   className="flex items-start gap-2 rounded-md border border-accent p-3 text-sm text-fg"
                 >
                   <AlertTriangle size={16} className="mt-0.5 shrink-0 text-accent" />
-                  <span>{extractError}</span>
+                  <span>{t(extractError)}</span>
                 </p>
               )}
             </>
@@ -4211,6 +4447,7 @@ function Empty({ text }: { text: string }) {
 
 function ClaimCard({
   claim,
+  findings,
   workspace,
   openDocument,
   issues,
@@ -4223,6 +4460,7 @@ function ClaimCard({
   issues?: ReconciliationIssue[];
   children?: ReactNode;
   evidenceTourTarget?: string;
+  findings?: AnalysisFinding[];
 }) {
   const locale = useContext(LocaleContext);
   const t = (text: string) => translate(locale, text);
@@ -4231,7 +4469,7 @@ function ClaimCard({
   return (
     <Panel data-reader-claim={claim.id}>
       <div className="flex flex-wrap gap-2">
-        <Badge accent={!review}>{review ? t(pretty(review.decision)) : t("Review pending")}</Badge>
+        {!review && <Badge accent>{t("Pending human review")}</Badge>}
         <Badge>{locale === "en" ? claim.scope : t(pretty(claim.scope))}</Badge>
         <Badge>{t(pretty(claim.basis))}</Badge>
         <Badge
@@ -4267,9 +4505,12 @@ function ClaimCard({
         {claim.text}
       </h3>
       <p className="mt-2 text-xs text-muted">
-        {claim.scopeDescription} · {t(pretty(claim.eventType))} ·{" "}
+        {shortId(claim.id)} · {claim.scopeDescription} · {t(pretty(claim.eventType))} ·{" "}
         {claim.reportingPeriod || t("Period not recorded")}
       </p>
+      {claim.valueRaw && <p className="mt-2 text-sm font-medium tabular-nums">
+        {claim.metricName && `${localizedMetric(locale, claim.metricName)} · `}{localizedValue(locale, claim)}
+      </p>}
       {claim.extractionUncertainty && (
         <p className="mt-3 rounded-md border border-line bg-surface-2 p-3 text-xs">
           <span className="font-medium">{t("Extraction uncertainty:")}</span>{" "}
@@ -4285,12 +4526,13 @@ function ClaimCard({
           <ul className="mt-1 list-disc space-y-1 pl-5 text-muted">
             {issues.map((issue, index) => (
               <li key={`${issue.code}-${index}`}>
-                <span className="text-fg">{issue.code}</span>: {issue.message}
+              <span className="text-fg">{issue.code}</span>: {issue.code === "SCOPE_NOT_BOND" && locale !== "en" ? t("This figure is not scoped to the bond. Check the stated scope before comparing amounts.") : issue.message}
               </li>
             ))}
           </ul>
         </div>
       )}
+      <EvidenceStatus workspace={workspace} claim={claim} locale={locale} findings={findings} />
       {claim.evidenceIds.map((ref) => {
         const evidence = workspace.evidence.find((row) => row.id === ref)!;
         const doc = workspace.documents.find((row) => row.id === evidence.documentId)!;
@@ -4327,7 +4569,7 @@ function ClaimCard({
           </summary>
           {history.map((item) => (
             <p key={item.id} className="mb-2">
-              {item.reviewedAt} · {item.decision} · {item.reason}
+              {item.reviewedAt} · {item.findingId ?? claim.id} · {item.decision} · {item.reason}
             </p>
           ))}
         </details>

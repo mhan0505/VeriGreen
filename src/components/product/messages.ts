@@ -8,6 +8,42 @@ const rows = `Resolved|Đã xử lý|已解決
 Original automated result|Kết quả tự động ban đầu|原始自動分析結果
 Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
 Home|Trang chủ|首頁
+Overview|Tổng quan|概覽
+Bonds & Watchlist|Trái phiếu và danh sách theo dõi|債券及監察清單
+Settings|Cài đặt|設定
+Monitoring|Giám sát|監察
+Data import / export|Nhập / xuất dữ liệu|匯入及匯出資料
+This browser only. Clearing site data can erase your records. Keep original PDFs separately.|Chỉ lưu trong trình duyệt này. Xóa dữ liệu trang có thể làm mất hồ sơ. Hãy giữ riêng PDF gốc.|資料只儲存在此瀏覽器。清除網站資料可能會刪除記錄。請另存原始 PDF。
+JSON includes page text and decisions for all bonds. PDFs, analysis runs, audit logs, reports and SLL records are separate.|JSON chứa văn bản trang và quyết định của tất cả trái phiếu. PDF, lịch sử phân tích, nhật ký, báo cáo và hồ sơ SLL được lưu riêng.|JSON 包含所有債券的頁面文字及決定。PDF、分析歷史、操作紀錄、報告及 SLL 記錄另行儲存。
+Download requested. Keep your original PDFs separately.|Đã yêu cầu tải xuống. Hãy lưu riêng PDF gốc.|已要求下載。請另存原始 PDF。
+Analysis input contains cited pages only. It excludes reviewer decisions and cannot restore your workspace.|Đầu vào phân tích chỉ kèm các trang được trích dẫn, không có quyết định của người duyệt và không thể dùng để khôi phục hồ sơ.|分析輸入只包括引述的頁面，並不包含覆核決定，亦不能用於還原工作區。
+Could not open records. Close other VeriGreen tabs and retry.|Chưa mở được hồ sơ. Hãy đóng các thẻ VeriGreen khác rồi thử lại.|無法開啟記錄。請關閉其他 VeriGreen 分頁後重試。
+Retry opening workspace|Thử mở lại hồ sơ|重試開啟工作區
+Records opened. The latest analysis could not be restored.|Đã mở hồ sơ. Chưa khôi phục được lần phân tích gần nhất.|已開啟記錄，未能還原最近一次分析。
+Retry history|Tải lại lịch sử|重新載入歷史記錄
+Analysis not saved. Retry before reloading or changing the result.|Chưa lưu được phân tích. Hãy thử lưu lại trước khi tải lại trang hoặc đổi kết quả.|分析尚未儲存。請先重試儲存，再重新載入頁面或更換結果。
+Retry saving analysis|Thử lưu lại phân tích|重試儲存分析
+Discard unsaved analysis|Bỏ phân tích chưa lưu|捨棄未儲存的分析
+Discard this unsaved analysis? Your records and review decisions will be kept.|Bỏ phân tích chưa lưu này? Hồ sơ và quyết định rà soát sẽ được giữ nguyên.|要捨棄這次未儲存的分析嗎？記錄及覆核決定將會保留。
+Save or discard the unsaved analysis before replacing records.|Hãy lưu hoặc bỏ phân tích chưa lưu trước khi thay hồ sơ.|請先儲存或捨棄未儲存的分析，再更換記錄。
+Saving records…|Đang lưu hồ sơ…|正在儲存記錄…
+Records saved in this browser|Đã lưu hồ sơ trong trình duyệt này|記錄已儲存在此瀏覽器
+Could not save. Check browser storage and retry.|Chưa lưu được. Hãy kiểm tra dung lượng trình duyệt và thử lưu lại.|未能儲存。請檢查瀏覽器儲存空間，然後重試。
+Uploaded PDFs retained:|PDF tải lên được giữ lại:|保留的已上載 PDF：
+Missing:|Còn thiếu:|缺少：
+Could not load saved reports. Reopen Reports to retry.|Chưa tải được báo cáo đã lưu. Hãy mở lại Báo cáo để thử lại.|無法載入已儲存的報告。請重新開啟報告以重試。
+Unknown workspace section. Choose a starting point below.|Không tìm thấy mục này. Hãy chọn một mục bên dưới.|找不到此工作區項目。請在下方選擇起點。
+Original PDF missing. Only saved page text is available.|Thiếu PDF gốc. Chỉ có văn bản trang đã lưu.|缺少原始 PDF。只有已儲存的頁面文字。
+No matching documents. Clear the filters or change your search.|Không có tài liệu phù hợp. Hãy xóa bộ lọc hoặc đổi từ khóa.|找不到相符的文件。請清除篩選條件或更改搜尋字詞。
+Filter claims|Lọc phát biểu|篩選陳述
+All claims|Tất cả phát biểu|所有陳述
+This figure is not scoped to the bond. Check the stated scope before comparing amounts.|Số liệu này không đại diện cho toàn bộ trái phiếu. Hãy kiểm tra phạm vi trước khi so sánh số tiền.|此數字並非整筆債券的金額。比較金額前請先核對涵蓋範圍。
+Insufficient evidence|Chưa đủ bằng chứng|證據不足
+Open alerts|Cảnh báo chưa xử lý|待處理警示
+Citations:|Trích dẫn:|引文：
+No claims match these filters.|Không có phát biểu phù hợp với bộ lọc.|沒有符合篩選條件的陳述。
+Review this claim|Rà soát phát biểu này|覆核此項陳述
+Needs review:|Cần rà soát:|須覆核：
 Resume workspace|Tiếp tục làm việc|繼續工作
 Add bond|Thêm trái phiếu|新增債券
 Import PDF|Nhập PDF|匯入 PDF
@@ -88,7 +124,11 @@ Print / Save PDF|In / Lưu PDF|列印／儲存 PDF
 Supported by the cited evidence|Được bằng chứng trích dẫn hỗ trợ|所引證據支持
 Contradicted — comparable counter-evidence|Bị bác bỏ — có bằng chứng đối lập so sánh được|有矛盾 — 有可比較的反證
 Unverified — insufficient evidence|Chưa xác minh — chưa đủ bằng chứng|未核實 — 證據不足
-Outdated — explicit correction or replacement|Lỗi thời — đã được đính chính hoặc thay thế|已過時 — 有明確更正或替代
+Outdated — explicit correction or replacement (legacy)|Lỗi thời — có đính chính hoặc thay thế (cách ghi cũ)|已過時 — 有明確更正或替代（舊格式）
+Uploaded PDFs to remove:|PDF tải lên sẽ bị xóa:|將移除的已上載 PDF：
+The analysis is available for this visit. Its saved history could not be confirmed.|Có thể xem kết quả trong phiên này. Chưa xác nhận được việc lưu lịch sử phân tích.|本次可檢視分析，未能確認是否已儲存分析歷史。
+Analysis history unavailable|Chưa đọc được lịch sử phân tích|無法讀取分析記錄
+Could not restore the records in this browser.|Chưa thể mở hồ sơ trong trình duyệt này.|未能還原此瀏覽器的記錄。
 Reason and source references|Lý do và nguồn tham chiếu|理由及來源引文
 Explain the evidence and any remaining uncertainty.|Giải thích bằng chứng và những điểm còn chưa chắc chắn.|說明證據及仍未確定之處。
 Record human review|Lưu quyết định rà soát|記錄人工覆核
@@ -276,7 +316,6 @@ OCR text saved with a review flag (low confidence). Check it against the PDF bef
 OCR text saved. Check it against the PDF before capturing claims.|Đã lưu văn bản OCR. Hãy đối chiếu với PDF trước khi ghi nhận bằng chứng.|OCR 文字已儲存。擷取陳述前請對照 PDF。
 PDF saved with page text. Capture evidence to create a claim.|Đã lưu PDF kèm văn bản theo trang. Hãy chọn bằng chứng để ghi nhận thông tin công bố.|PDF 已儲存並含頁面文字。請擷取證據以建立陳述。
 PDF saved. No selectable text found; this document needs OCR before claims can be captured.|Đã lưu PDF. Không tìm thấy văn bản có thể chọn; tài liệu này cần OCR trước khi ghi nhận thông tin công bố.|PDF 已儲存。找不到可選取文字；此文件須先進行 OCR 才能擷取陳述。
-Review pending|Chờ rà soát|待覆核
 Batch stopped:|Đã dừng lô:|批次已停止：
 Accepted claims from finished pages were saved.|Đã lưu thông tin công bố được chấp nhận từ những trang đã xử lý xong.|已完成頁面所接受的陳述已儲存。
 Review reminder|Nhắc rà soát|覆核提醒
@@ -397,6 +436,7 @@ Failed|Thất bại|失敗
 Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
 Analysis loaded from|Đã tải kết quả phân tích từ|已載入分析結果，來源：
 Analysis loaded from graph service.|Đã tải kết quả phân tích từ dịch vụ đồ thị.|已載入分析結果，來源：圖譜服務。
+Analysis loaded from approved file.|Đã tải kết quả phân tích từ tệp đã duyệt.|已載入分析結果，來源：已審閱的檔案。
 Imported|Đã nhập|已匯入
 review decisions.|quyết định rà soát.|項覆核決定。
 documents have metadata only and need the original PDF to verify.|tài liệu chỉ có metadata, cần PDF gốc để đối chiếu.|份文件只有中繼資料，須原始 PDF 核對。
@@ -511,7 +551,7 @@ Status update — no alert|Cập nhật trạng thái — không cảnh báo|狀
 Open cited page|Mở trang được dẫn|開啟引用頁面
 Handled by|Trạng thái|覆核狀態
 Status|Trạng thái|狀態
-Pending human review|Chờ rà soát|待人工覆核
+Pending human review|Chưa duyệt|待人手覆核
 p.|tr.|頁
 Audit trail|Dấu vết kiểm toán|審計軌跡
 Rule|Luật|規則

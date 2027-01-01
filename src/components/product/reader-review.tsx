@@ -30,7 +30,7 @@ export function ReviewQueue({ claims, pending, workspace, locale, disabled, sess
   disabled: boolean;
   session: ReturnType<typeof useReviewSession>;
   onReview: (event: FormEvent<HTMLFormElement>, claim: Claim) => Promise<void>;
-  children: (claim: Claim, form: ReactNode) => ReactNode;
+  children: (claim: Claim) => ReactNode;
 }) {
   const copy = labels[locale];
   const t = (key: string) => translate(locale, key);
@@ -74,12 +74,12 @@ export function ReviewQueue({ claims, pending, workspace, locale, disabled, sess
       }}
     >
       <Field label={t("Review decision")}>
-        <select name="decision" className={inputClass} required defaultValue={draft?.decision ?? ""}>
+        <select name="decision" className={inputClass} required disabled={disabled} defaultValue={draft?.decision ?? ""}>
           <option value="" disabled>{t("Select a review decision")}</option>
           <option value="UNVERIFIED">{t("Unverified — insufficient evidence")}</option>
           <option value="SUPPORTED">{t("Supported by the cited evidence")}</option>
           <option value="CONTRADICTED">{t("Contradicted — comparable counter-evidence")}</option>
-          <option value="OUTDATED">{t("Outdated — explicit correction or replacement")}</option>
+          <option value="OUTDATED">{t("Outdated — explicit correction or replacement (legacy)")}</option>
         </select>
       </Field>
       <Field
@@ -88,6 +88,7 @@ export function ReviewQueue({ claims, pending, workspace, locale, disabled, sess
       >
         <Textarea
           name="reason"
+          disabled={disabled}
           required
           maxLength={5000}
           defaultValue={draft?.reason}
@@ -124,11 +125,12 @@ export function ReviewQueue({ claims, pending, workspace, locale, disabled, sess
         </Button>
       </div>
       <div className="grid items-start gap-4 md:grid-cols-2" data-review-claim={claim.id}>
-        <div className="min-w-0 break-words">{children(claim, form)}</div>
-        <Panel className="min-w-0 md:sticky md:top-4">
+        <div className="min-w-0 break-words">{children(claim)}</div>
+        <Panel className="min-w-0 md:sticky md:top-4 md:col-start-2 md:row-span-2 md:row-start-1">
           <p className="break-words text-sm font-medium" aria-live="polite">
             {doc.title} · {t("Page")} {page.number}
           </p>
+          <p className="mt-1 text-sm text-muted">{t("Published")} · {doc.publicationDate ?? t("Date unknown")}</p>
           {sources.length > 1 && (
             <select
               aria-label={copy.source}
@@ -143,6 +145,7 @@ export function ReviewQueue({ claims, pending, workspace, locale, disabled, sess
           )}
           <ReaderPage preview doc={doc} page={page} quote={source.quote} locale={locale} />
         </Panel>
+        <div className="min-w-0 px-5 md:col-start-1">{form}</div>
       </div>
     </div>
   );

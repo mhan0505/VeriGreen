@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { chromium } from "playwright";
 import { checkedUrl } from "./browser-guard.mjs";
 import { projectRoot } from "./with-app-env.mjs";
+import { checkCoreWorkflow } from "./core-workflow-qa.mjs";
 
 // Isolated browser contexts exercise source reading and storage without changing user data.
 const baseUrl = checkedUrl(process.argv[2] || "http://127.0.0.1:8080/");
@@ -87,6 +88,13 @@ async function resumeSaved(page) {
   await page.getByRole('button', { name: 'Resume workspace', exact: true }).click();
 }
 
+async function reloadHome(page) {
+  // Workspace URLs now restore a section; the bare URL must still open T2.
+  await page.locator('[data-brand-home]').click();
+  await page.waitForURL(url => !url.searchParams.has('section'));
+  await page.reload();
+}
+
 async function replaceFromHome(page, accept) {
   await page.locator('[data-resume-workspace]').waitFor();
   const confirmation = page.waitForEvent('dialog', {timeout: 5000}).then(async dialog => {
@@ -102,6 +110,7 @@ async function replaceFromHome(page, accept) {
 try {
   const scheduleKey = "verigreen.monitoring-schedule.v1";
   if (!process.argv.includes('--guide-only')) {
+  await checkCoreWorkflow({browser, baseUrl, checks, observe, output, prefix, noOverflow});
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     acceptDownloads: true,
@@ -214,7 +223,7 @@ try {
   await review.locator('[name=note]').fill('Recheck the reporting period');
   await review.locator('button[type=submit]').click();
   await page.locator('[data-monitor-reviewed]').waitFor();
-  await page.reload();
+  await reloadHome(page);
   await page.locator('[data-tour=load-dev]:enabled').first().waitFor();
   await resumeSaved(page);
   await page.locator('[data-monitoring-hub]').waitFor();
@@ -255,10 +264,8 @@ try {
   assert.deepEqual(devPack.reviews, []);
   for (const doc of devPack.documents) {
     assert.equal(doc.pdfPath, `/pilot/${doc.filename}`);
-    // Ask for the PDF uncompressed. The local built-preview server compresses
-    // large PDFs with brotli on the fly (slow enough to time out a 9 MB read),
-    // which says nothing about the deployed static CDN. The app itself never
-    // fetches PDF bytes during review: it renders the pinned page text.
+    // Verify the source asset independently of transport compression. The
+    // Original PDF check below uses the browser's normal request headers.
     const response = await page.request.get(new URL(doc.pdfPath, baseUrl).href, {
       headers: { "accept-encoding": "identity" },
     });
@@ -267,8 +274,17 @@ try {
   }
   checks.push("DEV workspace exposes five pinned PDFs, 16 claims, 16 evidence rows and four links");
 
-  await page.getByRole("button", { name: "Explore AAHK example", exact: true }).first().click();
-  await page.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
+  for (const accept of [false,true]) {
+    const confirmation = page.waitForEvent('dialog',{timeout:8000}).then(async dialog => {
+      const summary = dialog.message();
+      if (accept) await dialog.accept(); else await dialog.dismiss();
+      assert.match(summary,/5 documents · 16 claims/);
+      assert.match(summary,/Uploaded PDFs retained: 0 · Missing: 0 · Uploaded PDFs to remove: 0/);
+    });
+    await Promise.all([confirmation, page.getByRole('button',{name:'Explore AAHK example',exact:true}).first().click()]);
+    await page.getByRole('tab',{name:`Documents ${accept ? 5 : 3}`,exact:true}).waitFor();
+  }
+  checks.push('Switching from the three practice PDFs to the prepared example requires confirmation; cancel keeps all three sources');
   await page.getByRole("tab", { name: "Evidence 16", exact: true }).waitFor();
   assert.doesNotMatch(await page.locator("main").innerText(), /\b1 claims\b/);
   assert.match(await page.locator("main").innerText(), /\b1 claim\b/);
@@ -279,9 +295,21 @@ try {
   await search.fill('2022/23');
   assert.equal(await library.count(), 1);
   await search.fill('no matching source title');
-  await page.getByText('No matching documents. Import a PDF or adjust your search.', {exact:true}).waitFor();
+  await page.getByText('No matching documents. Clear the filters or change your search.', {exact:true}).waitFor();
   await search.clear();
   assert.equal(await library.count(), 5);
+  for (const locale of ['vi','zh','en']) {
+    await page.locator('header select').selectOption(locale);
+    await page.getByRole('status').filter({hasText: {
+      vi: 'Đã nạp gói DEV AAHK', zh: '已載入 AAHK 開發示範', en: 'Loaded the AAHK DEV sample',
+    }[locale]}).waitFor();
+    const fits = await page.getByRole('searchbox').evaluate(el => {
+      const s = getComputedStyle(el), ctx = document.createElement('canvas').getContext('2d');
+      ctx.font = `${s.fontSize} ${s.fontFamily}`;
+      return ctx.measureText(el.placeholder).width <= el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    });
+    assert.ok(fits, locale);
+  }
   checks.push('Document rows match all five publication dates and search restores the library after one or zero matches');
   await page.locator('[data-tour="source-choice"]').getByRole('button', {name:'Add my bond and source'}).click();
   await page.getByRole('heading', {name:'Add a green bond'}).waitFor();
@@ -311,7 +339,7 @@ try {
   checks.push('Home and logo reopen the T2 landing page, resume keeps the PDF page, and reopening AAHK avoids duplicates in EN/VI/ZH-HK');
   await page.getByRole('button', {name:'Read document',exact:true}).nth(4).click();
   await page.getByRole("button", { name: "Back to library", exact: true }).click();
-  await page.getByRole("tab", { name: "Findings 0", exact: true }).click();
+  await page.getByRole("tab", { name: "Findings", exact: true }).click();
   await runAnalysis(page);
   for (const findingId of ["F-R1-B001", "F-R2-B001", "F-R3-B001", "F-R4-B001"]) {
     await page.locator(`[data-finding-id="${findingId}"] h3[id="finding-${findingId}"]`).waitFor({ timeout: 12000 });
@@ -361,15 +389,9 @@ try {
   console.log('1280x800 first finding:', layout);
   for (const locale of ['vi','zh','en']) {
     await page.locator('header select').selectOption(locale);
-    const fits = await page.locator('main input[placeholder]').first().evaluate(el => {
-      const s = getComputedStyle(el), ctx = document.createElement('canvas').getContext('2d');
-      ctx.font = `${s.fontSize} ${s.fontFamily}`;
-      return ctx.measureText(el.placeholder).width <= el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-    });
-    assert.ok(fits, locale);
     const result = await page.locator('[data-finding-id="F-R2-B001"]').innerText();
     if (locale === 'vi') {
-      assert.match(result, /Trạng thái: Chờ rà soát/);
+      assert.match(result, /Trạng thái: Chưa duyệt/);
       assert.match(result, /6\.177 triệu HK\$/);
       assert.match(result, /\+2,08%/);
       assert.match(result, /31\/03\/2025/);
@@ -402,7 +424,7 @@ try {
   assert.match(await page.locator('.document-page mark').innerText(), /Total\s+7,850\s+million/);
   assert.equal(await page.getByLabel('PDF page',{exact:true}).inputValue(),'6');
   await page.getByRole('button',{name:'Original PDF',exact:true}).click();
-  await page.waitForFunction(() => document.querySelector('main canvas')?.width > 320, null, {timeout:60000});
+  await page.waitForFunction(() => document.querySelector('main canvas:not([hidden])')?.width > 320, null, {timeout:60000});
   await page.getByRole('button',{name:'Back to previous view'}).click();
   await page.waitForFunction(y => Math.abs(scrollY-y)<5 && document.activeElement?.textContent.includes('C002'),origin);
   checks.push('C002 highlights across line breaks, opens PDF table and returns to exact button and scroll offset');
@@ -468,7 +490,7 @@ try {
   assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
   assert.match(await page.locator("main").innerText(), /through 2024-03-31/);
   await page.getByText(/Saved analysis history · 2/).waitFor();
-  await page.reload();
+  await reloadHome(page);
   await resumeSaved(page);
   await page.getByRole("tab", { name: "Findings 1", exact: true }).click();
   assert.equal(await replayDate.inputValue(), "2024-09-01");
@@ -532,9 +554,53 @@ try {
   await page.getByRole("button", { name: "Back to library", exact: true }).click();
   checks.push("D004 page 6 and D005 page 6 render their own cited allocation statements");
 
+  await page.locator('[data-settings-data]').click();
   const devRecords = JSON.parse(
     await exported(page, page.getByRole("button", { name: "Export records", exact: true })),
   );
+  // Reuse IDs on purpose. A saved run from the original workspace must be
+  // inspectable in history, but unavailable for the replaced input.
+  const changed = structuredClone(devRecords);
+  const replacement = changed.documents.find(doc => doc.id === 'D003');
+  replacement.origin = 'UPLOAD';
+  delete replacement.pdfPath;
+  replacement.sha256 = 'a'.repeat(64);
+  changed.documents.find(doc => doc.id === 'D004').title += ' (QA revision)';
+  const c6 = changed.claims.find(claim => claim.id === 'C006');
+  c6.evidenceIds.push('QA-SECOND');
+  changed.evidence.push({id:'QA-SECOND',documentId:'D003',page:6,quote:replacement.pages[5].text.trim().slice(0,50)});
+  changed.reviews.push({id:'legacy-qa', claimId:'C006', decision:'OUTDATED', reason:'QA: legacy correction', reviewedAt:'2026-01-01T00:00:00Z'});
+  await page.getByRole('tab',{name:/^Evidence/}).click();
+  await page.locator('[data-review-direct=C006]').click();
+  await page.locator('textarea[name=reason]').fill('QA: discard this draft on replacement');
+  await page.locator('[data-settings-data]').click();
+  const confirmation = page.waitForEvent('dialog',{timeout:8000}).then(async dialog => {
+    const text = dialog.message();
+    await dialog.accept();
+    assert.match(text, /Missing: 1 .*Uploaded PDFs to remove: 0/);
+  });
+  await Promise.all([confirmation,page.locator('main input[accept=".json,application/json"]').setInputFiles({
+    name:'qa-revision.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(changed)),
+  })]);
+  await page.locator('article.library-row').first().waitFor();
+  await page.getByRole('tab',{name:/^Review queue/}).click();
+  await page.getByLabel('Go to claim').selectOption('C006');
+  assert.equal(await page.locator('textarea[name=reason]').inputValue(),'');
+  const legacy = page.locator('[data-evidence-status=C006]');
+  await legacy.getByText(/Original PDF missing/).first().waitFor();
+  assert.match(await legacy.innerText(),/Legacy decision: Outdated/);
+  assert.equal(await legacy.locator('[data-quote-match=MATCHED]').count(),2);
+  await page.getByLabel('Cited page',{exact:true}).selectOption('QA-SECOND');
+  await page.locator('[data-review-claim=C006] [data-explain-page="6"] mark').waitFor();
+  await page.getByRole('tab',{name:/^Findings/}).click();
+  await page.waitForURL(url => url.searchParams.get('section') === 'findings');
+  await page.reload();
+  await page.getByText(/Saved analysis history · [1-5]/).click();
+  assert.equal(await page.locator('[data-finding-id]').count(),0);
+  await page.getByRole('button',{name:'Load',exact:true}).first().click();
+  await page.getByText(/does not match the current workspace/).waitFor();
+  assert.equal(await page.locator('[data-finding-id]').count(),0);
+  checks.push('Replacing records with reused IDs clears drafts, keeps legacy decisions, distinguishes two matched quotes from a missing PDF and rejects unrelated saved findings');
   await page.evaluate(async () => {
     await new Promise((resolve, reject) => {
       const request = indexedDB.deleteDatabase("fingraph-product-v1");
@@ -543,7 +609,7 @@ try {
       request.onblocked = () => reject(new Error("Could not clear the isolated QA workspace."));
     });
   });
-  await page.reload();
+  await reloadHome(page);
   await page.waitForFunction(() => {
     const input = document.querySelector('input[type="file"][accept=".json,application/json"]');
     return Boolean(input && !input.disabled);
@@ -569,7 +635,7 @@ try {
       request.onblocked = () => reject(new Error("Could not clear the isolated QA workspace."));
     });
   });
-  await page.reload();
+  await reloadHome(page);
 
   await page.getByRole("button", { name: "Open 3 PDFs", exact: true }).click();
   await page.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
@@ -614,7 +680,7 @@ try {
 
   await page.getByRole("button", { name: "Back to library", exact: true }).click();
   await page.getByRole("tab", { name: "Evidence 1", exact: true }).click();
-  await page.getByText("Review pending", { exact: true }).waitFor();
+  await page.locator('[data-evidence-status]').getByText('Pending human review',{exact:true}).waitFor();
   const report = await exported(
     page,
     page.getByRole("button", { name: "Export report", exact: true }),
@@ -643,7 +709,7 @@ try {
     );
   await page.getByRole("button", { name: "Record human review", exact: true }).click();
   await page.getByText("Review history (2)", { exact: true }).waitFor();
-  await page.reload();
+  await reloadHome(page);
   await resumeSaved(page);
   await page.getByRole("tab", { name: "Evidence 1", exact: true }).click();
   await page.getByText("Review history (2)", { exact: true }).waitFor();
@@ -674,11 +740,43 @@ try {
     name: "review-regression.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(reviewPack)),
   });
   await reviewPage.getByRole("tab", { name: "Evidence 1", exact: true }).waitFor();
-  await reviewPage.getByRole("tab", { name: "Findings 0", exact: true }).click();
+  await reviewPage.getByRole("tab", { name: "Findings", exact: true }).click();
+  let graphRequests = 0;
+  reviewPage.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/analyze')) graphRequests++;
+  });
+  await reviewPage.evaluate(() => {
+    const digest = SubtleCrypto.prototype.digest;
+    SubtleCrypto.prototype.digest = function(...args) {
+      SubtleCrypto.prototype.digest = digest;
+      return Promise.reject(new Error('QA: digest unavailable'));
+    };
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(...args) {
+      if (this.name === 'analyses') {
+        window.qaUnsavedAnalysis = structuredClone(args[0]);
+        IDBObjectStore.prototype.put = put;
+        this.transaction.abort();
+        throw new DOMException('QA failed analysis write','QuotaExceededError');
+      }
+      return put.apply(this,args);
+    };
+  });
   await runAnalysis(reviewPage);
   const firstFinding = reviewPage.locator(`[data-finding-id="${fakeFindings[0].id}"]`);
   await firstFinding.getByRole('heading',{name:'Different figures for one period'}).waitFor();
   assert.match(await firstFinding.innerText(), /Portfolio scope/);
+  const retrySave = reviewPage.getByRole('button',{name:'Retry saving analysis',exact:true});
+  await retrySave.waitFor();
+  assert.ok(await reviewPage.locator('[data-tour=asof-date]').isDisabled());
+  assert.ok(await reviewPage.locator('[data-tour=run-analysis]').isDisabled());
+  assert.equal(await reviewPage.evaluate(() => Boolean(window.qaUnsavedAnalysis)),false);
+  const discard = reviewPage.getByRole('button',{name:'Discard unsaved analysis',exact:true});
+  reviewPage.once('dialog', dialog => dialog.dismiss());
+  await discard.click();
+  await retrySave.click();
+  await reviewPage.waitForFunction(() => Boolean(window.qaUnsavedAnalysis));
+  checks.push('An interrupted digest keeps the result, blocks cutoff changes and reruns, and allows cancelling discard before retry');
   const record = async (card) => {
     await card.locator("select[name=decision]").selectOption("SUPPORTED");
     await card.locator("textarea[name=reason]").fill("QA: source reviewed; alert dismissed with evidence.");
@@ -686,6 +784,39 @@ try {
     await card.locator('[data-human-decision="SUPPORTED"]').waitFor();
   };
   await record(firstFinding);
+  assert.ok(await reviewPage.getByRole('button',{name:'Clear result',exact:true}).isDisabled());
+  await reviewPage.getByRole('button',{name:'Retry saving analysis',exact:true}).click();
+  await reviewPage.getByText(/Saved analysis history · 1/).waitFor();
+  assert.equal(graphRequests,1);
+  await reviewPage.getByText('Stale',{exact:true}).waitFor();
+  await reviewPage.evaluate(async () => {
+    const db = await new Promise((resolve,reject) => {
+      const open = indexedDB.open('fingraph-product-v1');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      const tx = db.transaction('analyses','readwrite');
+      const store = tx.objectStore('analyses');
+      const get = store.getAll();
+      await new Promise((resolve,reject) => {
+        get.onsuccess = () => {
+          const [saved] = get.result;
+          if (get.result.length !== 1 || JSON.stringify(saved) !== JSON.stringify(window.qaUnsavedAnalysis)) {
+            reject(new Error('Retry changed the analysis record')); return;
+          }
+          store.put({...saved, resultId:'qa-foreign', inputHash:'0'.repeat(64), at:new Date(Date.parse(saved.at)+1000).toISOString()});
+          store.put({...saved, resultId:'qa-damaged', result:null, at:new Date(Date.parse(saved.at)+2000).toISOString()});
+          const malformed = structuredClone(saved);
+          malformed.result.findings[0].claimIds = [{id:'bad-ref'}];
+          store.put({...malformed, resultId:'qa-invalid-ref', at:new Date(Date.parse(saved.at)+3000).toISOString()});
+        };
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  });
+  checks.push('After an aborted analysis save, retry stores the original snapshot once, preserves the later review and makes no second graph request');
   await reviewPage.getByRole("tab", { name: "Review queue 1", exact: true }).waitFor();
   assert.match(await firstFinding.innerText(), /QA: source reviewed/);
   // The machine proposal stays visible beside the human decision.
@@ -696,10 +827,48 @@ try {
   assert.equal(await secondFinding.getByText('Alert raised', {exact:true}).count(), 1);
   await record(secondFinding);
   await reviewPage.getByRole("tab", { name: "Review queue 0", exact: true }).waitFor();
-  await reviewPage.reload();
+  await reloadHome(reviewPage);
   await resumeSaved(reviewPage);
   await reviewPage.getByRole("tab", { name: "Findings 2", exact: true }).click();
   await reviewPage.getByText("Stale", { exact: true }).waitFor();
+  await reviewPage.getByRole('button',{name:'Retry history',exact:true}).waitFor();
+  await reviewPage.getByText(/Saved analysis history · 2/).click();
+  const historyLoads = reviewPage.getByRole('button',{name:'Load',exact:true});
+  assert.equal(await historyLoads.count(),2);
+  assert.ok(await historyLoads.first().isEnabled());
+  assert.ok(await historyLoads.last().isDisabled());
+  await reviewPage.getByText(/Saved analysis history · 2/).click();
+  checks.push('Recovery skips a newer unrelated analysis and attaches the latest matching input with its original review status');
+  await reviewPage.evaluate(async () => {
+    const db = await new Promise((resolve,reject) => {
+      const open = indexedDB.open('fingraph-product-v1');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      const tx = db.transaction('analyses','readwrite');
+      const store = tx.objectStore('analyses');
+      const get = store.get('qa-damaged');
+      await new Promise((resolve,reject) => {
+        get.onsuccess = () => {
+          if (get.result?.result !== null) return reject(new Error('Restore changed damaged history'));
+          store.delete('qa-damaged');
+          const nested = store.get('qa-invalid-ref');
+          nested.onsuccess = () => {
+            if (nested.result?.result.findings[0].claimIds[0].id !== 'bad-ref') return reject(new Error('Restore changed nested history'));
+            store.delete('qa-invalid-ref');
+          };
+        };
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  });
+  const retryHistory = reviewPage.getByRole('button',{name:'Retry history',exact:true});
+  await retryHistory.click();
+  await retryHistory.waitFor({state:'detached'});
+  await reviewPage.getByText('Stale',{exact:true}).waitFor();
+  checks.push('Damaged history warns without overwriting the affected entry or hiding an older matching analysis');
   await reviewPage.getByRole("tab", { name: /^Report/ }).click();
   assert.match(await reviewPage.locator('[data-report-analysis=stale]').innerText(), /Stale findings are excluded/);
   assert.match(await reviewPage.locator('[data-report-brief]').innerText(), /Stale findings are excluded/);
@@ -718,7 +887,7 @@ try {
   await reviewPage.evaluate(([key, lastRunAt]) => localStorage.setItem(key, JSON.stringify({
     cadence: "daily", lastRunAt, configuredAt: lastRunAt, autoRun: true,
   })), [scheduleKey, previousRun]);
-  await reviewPage.reload();
+  await reloadHome(reviewPage);
   await resumeSaved(reviewPage);
   await reviewPage.getByText(/Auto-run paused after a failed cycle/).waitFor();
   await reviewPage.locator('[data-schedule-state="due"]').waitFor();
@@ -751,7 +920,7 @@ try {
       sessionStorage.setItem('qaStatus', JSON.stringify(statuses));
       localStorage.setItem(key, JSON.stringify({ cadence:'daily', lastRunAt, configuredAt:lastRunAt, autoRun:true }));
     }, [scheduleKey, previousRun, statuses]);
-    await reviewPage.reload();
+    await reloadHome(reviewPage);
     await resumeSaved(reviewPage);
     await reviewPage.locator('[data-agent-tool=human_handoff]').waitFor({timeout:15000});
     await reviewPage.waitForFunction(([key, previous]) => {
@@ -774,6 +943,7 @@ try {
   checks.push('Injected HTTP faults: 503 retries once with identical input, 403 and 429 stop, attributed reasons display and only success advances the schedule');
   await reviewContext.close();
 
+  await page.locator('[data-settings-data]').click();
   const records = JSON.parse(
     await exported(page, page.getByRole("button", { name: "Export records", exact: true })),
   );
@@ -788,7 +958,7 @@ try {
       request.onblocked = () => reject(new Error("Could not clear the isolated QA workspace."));
     });
   });
-  await page.reload();
+  await reloadHome(page);
   await page.waitForFunction(() => {
     const input = document.querySelector('input[type="file"][accept=".json,application/json"]');
     return Boolean(input && !input.disabled);
@@ -805,6 +975,7 @@ try {
   assert.match(await page.locator(".document-page").innerText(), /fully allocated\s+as\s+of\s+31\s+March\s+2025/);
   checks.push("Record-pack restore returns the workspace and pinned PDF page after clearing IndexedDB");
   await page.getByRole("button", { name: "Back to library", exact: true }).click();
+  await page.locator('[data-settings-data]').click();
   await page.getByRole("button", { name: "Export analysis input", exact: true }).click();
   await page.locator("input[name=asOfDate]").fill("2025-12-31");
   const replay = JSON.parse(
@@ -983,7 +1154,7 @@ try {
       "Report is generated from selected claims, cites document and page, keeps unreviewed claims pending and exports with its prompt version",
     );
 
-    await extract.reload();
+    await reloadHome(extract);
     await resumeSaved(extract);
     await extract.getByRole("tab", { name: /^Report/ }).click();
     await extract.getByRole("heading", { name: "Saved report snapshots" }).waitFor();
@@ -1008,6 +1179,13 @@ try {
   await upload.getByRole("button", { name: "Save", exact: true }).click();
   // Adding the first bond continues straight into the source import dialog.
   await upload.locator("input[name=pdf]").waitFor();
+  await upload.keyboard.press('Escape');
+  await upload.getByRole('dialog').waitFor({state:'hidden'});
+  await upload.reload();
+  await upload.getByRole('tab',{name:'Documents 0',exact:true}).waitFor();
+  await upload.getByText('Green Bond 2023 — QA upload workflow',{exact:true}).first().waitFor();
+  await upload.getByRole('button',{name:'Import PDF',exact:true}).click();
+  checks.push('Cancelling the first upload and reloading preserves the newly created bond with zero documents');
   const sourceFile = join(root, "public/pilot/D001_AAHK_Framework.pdf");
   await upload.locator("input[name=pdf]").setInputFiles(sourceFile);
   await upload.getByRole("button", { name: "Read and save PDF", exact: true }).click();
@@ -1016,10 +1194,11 @@ try {
   await uploadedPages.nth(14).waitFor({ state: "attached" });
   assert.equal(await uploadedPages.count(), 15);
   assert.ok((await upload.locator(".document-page").innerText()).length > 50);
-  await upload.reload();
+  await reloadHome(upload);
   await replaceFromHome(upload, false);
   await upload.reload();
   await resumeSaved(upload);
+  await upload.getByRole('tab', {name:'Documents 1', exact:true}).click();
   await upload.getByRole("button", { name: "Read document", exact: true }).click();
   await upload.getByRole("link", { name: "Open PDF", exact: true }).waitFor();
   assert.match(
@@ -1093,8 +1272,9 @@ try {
     if (action === 'discard') assert.equal(await upload.locator('[data-ocr-source]').count(),0);
   }
   await upload.locator('[data-ocr-source]').waitFor();
-  await upload.reload();
+  await reloadHome(upload);
   await resumeSaved(upload);
+  await upload.getByRole('tab', {name:/^Documents/}).click();
   await upload.getByText('Synthetic scan.pdf',{exact:true}).first().waitFor();
   const scanTitle = upload.getByText('Synthetic scan.pdf',{exact:true}).first();
   await scanTitle.locator('xpath=ancestor::*[.//button[normalize-space()="Read document"]][1]').getByRole('button',{name:'Read document',exact:true}).click();

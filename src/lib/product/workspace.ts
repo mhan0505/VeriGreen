@@ -2,10 +2,10 @@ import {
   SCHEMA_VERSION,
   workspaceSchema,
   type AnalysisRequest,
-  type Claim,
-  type ClaimReview,
   type Workspace,
 } from "./contracts.ts";
+import { checkQuote, evidenceStatus, evidenceText } from "./evidence-status.ts";
+export { latestReview, normalizeQuote } from "./evidence-status.ts";
 import type { ReconciliationIssue } from "./reconcile.ts";
 import { stableReportJson } from "./report.ts";
 import { findingState } from "./analysis.ts";
@@ -28,10 +28,6 @@ export function emptyWorkspace(): Workspace {
 
 export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`;
-}
-
-export function normalizeQuote(text: string): string {
-  return text.normalize("NFKC").replace(/\s+/g, " ").trim();
 }
 
 /** Validate all references at the boundary, including restored and imported packs. */
@@ -65,7 +61,7 @@ export function validateWorkspace(input: unknown): Workspace {
   }
   for (const item of value.evidence) {
     const page = documents.get(item.documentId)?.pages.find((row) => row.number === item.page);
-    if (!page || !normalizeQuote(page.text).includes(normalizeQuote(item.quote)))
+    if (checkQuote(page?.text, item.quote) !== "MATCHED")
       throw new Error("Evidence quote must match its source page.");
   }
   for (const claim of value.claims) {
@@ -83,21 +79,12 @@ export function validateWorkspace(input: unknown): Workspace {
     if (!doc || !bonds.has(link.bondId) || bonds.get(link.bondId)?.issuerId !== doc.issuerId)
       throw new Error("Invalid document–bond link.");
     const page = doc.pages.find((row) => row.number === link.page);
-    if (!page || !normalizeQuote(page.text).includes(normalizeQuote(link.quote)))
+    if (checkQuote(page?.text, link.quote) !== "MATCHED")
       throw new Error("Document–bond link needs a matching source quote.");
   }
   for (const review of value.reviews)
     if (!claims.has(review.claimId)) throw new Error("Unknown claim on review.");
   return value;
-}
-
-export function latestReview(workspace: Workspace, claim: Claim): ClaimReview | undefined {
-  const rows = workspace.reviews.filter((row) => row.claimId === claim.id && !row.findingId);
-  rows.sort((left, right) => {
-    if (left.reviewedAt !== right.reviewedAt) return left.reviewedAt < right.reviewedAt ? -1 : 1;
-    return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
-  });
-  return rows.at(-1);
 }
 
 /** A date-only publication is available after that entire calendar day in replay. */
@@ -165,6 +152,7 @@ export function renderReport(
   locale: ReportLocale = "en",
 ): string {
   const t = reportText[locale];
+  const labels = evidenceText[locale];
   const l = (en: string, vi: string, zh: string) => locale === "en" ? en : locale === "vi" ? vi : zh;
   const provenance = l("Extraction provenance", "Nguồn trích xuất", "擷取來源");
   const lines = [
@@ -177,11 +165,15 @@ export function renderReport(
       ? []
       : ["No automated graph analysis has been run."]),
     l("Extraction uncertainty describes source ambiguity only; it is not a verification confidence.", "Độ bất định khi trích xuất chỉ phản ánh điểm chưa rõ trong nguồn, không thể hiện mức xác minh.", "擷取的不確定性只反映來源的歧義，並不代表核實程度。"),
+    labels.textOnly,
     "",
   ];
   for (const claim of workspace.claims) {
-    const doc = workspace.documents.find((row) => row.id === claim.documentId)!;
-    const review = latestReview(workspace, claim);
+    const { document: doc, review, reviewLabel, citations, summary } = evidenceStatus(
+      workspace, claim, locale, analysis?.result.findings,
+    );
+    if (!doc) throw new Error("Unknown source document on claim.");
+    const extraction = [claim.extractionModel, claim.extractionPromptVersion, claim.extractionAt].filter(Boolean).join(" · ");
     const issues = reconciliation?.get(claim.id) ?? [];
     lines.push(
       `## ${claim.text}`,
@@ -192,15 +184,17 @@ export function renderReport(
       `- ${t.basis}: ${claim.basis}`,
       `- ${l("Reporting period", "Kỳ báo cáo", "報告期")}: ${claim.reportingPeriod || "UNKNOWN"}`,
       `- ${l("Publication date", "Ngày công bố", "公布日期")}: ${doc.publicationDate || "UNKNOWN"}`,
-      `- ${t.human}: ${review?.decision || t.pending}`,
+      `- ${t.human}: ${review ? `${review.decision} — ${reviewLabel} · ${review.reviewedAt}` : t.pending}`,
       ...(review ? [`- ${t.reason}: ${review.reason}`] : []),
       `- ${l("Extraction uncertainty", "Độ bất định khi trích xuất", "擷取不確定性")}: ${claim.extractionUncertainty ? `${claim.extractionUncertainty.kind} — ${claim.extractionUncertainty.reason}` : l("none flagged", "chưa ghi nhận", "無標記")}`,
       ...(claim.extractionMethod === "LLM"
         ? [
-            `- ${provenance}: ${claim.extractionModel ?? "UNKNOWN"} · ${claim.extractionPromptVersion ?? "UNKNOWN"} · ${claim.extractionAt ?? "UNKNOWN"}`,
+            ...(extraction ? [`- ${provenance}: ${extraction}`] : []),
             ...(claim.extractionRunId ? [`- ${l("Extraction run", "Lượt trích xuất", "擷取批次")}: ${claim.extractionRunId}`] : []),
+            ...(claim.extractionBatchId ? [`- ${l("Extraction batch", "Lô trích xuất", "擷取分批")}: ${claim.extractionBatchId}`] : []),
           ]
-        : [`- ${provenance}: ${l("manual capture", "ghi nhận thủ công", "手動記錄")}`]),
+        : []),
+      ...(citations.length > 1 ? [`- ${labels.local}: ${summary}`] : []),
       ...(issues.length
         ? [
             l("- Reconciliation issues (for human review, claim unchanged):", "- Điểm cần kiểm tra (giữ nguyên nội dung):", "- 待核對事項（保留原陳述）："),
@@ -209,12 +203,19 @@ export function renderReport(
         : []),
       "",
     );
-    for (const ref of claim.evidenceIds) {
-      const item = workspace.evidence.find((row) => row.id === ref)!;
+    for (const citation of citations) {
+      const { item } = citation;
+      if (!item) throw new Error("Unknown or mismatched evidence on claim.");
       lines.push(
         `${t.source}: ${doc.title}, ${l("PDF page", "trang PDF", "PDF 頁碼")} ${item.page}`,
         `URL: ${doc.sourceUrl || l("Local upload", "Tệp trên thiết bị", "本機檔案")}`,
         `SHA-256: ${doc.sha256}`,
+        `- ${labels.citation} ${citation.number}: ${item.id}`,
+        `- ${labels.origin}: ${citation.origin}`,
+        ...(citation.ocrDetails ? [`- ${citation.ocrDetails}`] : []),
+        `- ${labels.local}: ${citation.check}`,
+        ...(citation.g7Mismatch ? [`- ${labels.g7}`] : []),
+        `- ${labels.freshness}: ${labels[citation.freshness]}`,
         "",
         ...item.quote.split("\n").map((line) => `> ${line}`),
         "",
