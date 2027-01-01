@@ -2,6 +2,10 @@
   "ok": true,
   "baseUrl": "http://127.0.0.1:8080/",
   "checks": [
+    "Home rejects zero codes in all three languages and focuses the padded HKEX code without searching",
+    "Home validates the objective, opens monitoring and retains the private draft after adding sample sources without running AI",
+    "Home asks before pausing automatic reviews, preserves the draft on cancel and disables the timer on confirmation",
+    "Home carries a PDF through bond creation, opens the saved document and allows changing the file for an existing issuer",
     "All 15 workspace destinations accept Enter, identify the active section, focus the heading and support Back/Forward",
     "System status separates seven services, unchecked operations and a dated graph response",
     "Report selection and Evidence export share bond, search, cutoff and only complete comparisons through print and history",
@@ -106,6 +110,30 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
