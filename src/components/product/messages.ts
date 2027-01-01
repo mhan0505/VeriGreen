@@ -7,6 +7,8 @@ export type Locale = keyof typeof locales;
 const rows = `Resolved|Đã xử lý|已解決
 Original automated result|Kết quả tự động ban đầu|原始自動分析結果
 Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
+Home|Trang chủ|首頁
+Resume workspace|Tiếp tục làm việc|繼續工作
 Add bond|Thêm trái phiếu|新增債券
 Import PDF|Nhập PDF|匯入 PDF
 Watchlist|Danh sách theo dõi|監察清單

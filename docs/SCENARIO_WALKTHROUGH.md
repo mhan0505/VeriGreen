@@ -6,7 +6,9 @@ Bạn vừa nhận báo cáo mới. Trước khi cập nhật hồ sơ, hãy xá
 
 ## 1. Chọn nguồn
 
-Chọn **Tiếng Việt** ở đầu trang. Mở lại **Hướng dẫn nhanh** khi cần. Có thể bắt đầu theo một trong các cách sau:
+Chọn **Tiếng Việt** ở đầu trang. Mỗi lần mở hoặc tải lại ứng dụng, bạn sẽ thấy trang chủ có ảnh T2 Concourse. Nếu trình duyệt đã lưu hồ sơ, chọn **Tiếp tục làm việc**. Trong cùng phiên, bấm **Trang chủ** hoặc logo **VeriGreen** rồi chọn **Tiếp tục làm việc** để quay lại thẻ hoặc trang PDF đang xem.
+
+Mở lại **Hướng dẫn nhanh** khi cần. Có thể bắt đầu theo một trong các cách sau:
 
 - **Thêm trái phiếu**: nhập tên pháp nhân, tên trái phiếu, ISIN nếu có và căn cứ nhận diện. Chọn **Lưu** để tự động mở biểu mẫu nhập PDF. Chọn tệp rồi bấm **Đọc và lưu PDF**. Chỉ ghi ngày công bố khi có nguồn xác nhận. Kỳ báo cáo và ngày công bố có thể khác nhau.
 - **Mở ví dụ AAHK**: so sánh các kỳ với 5 tệp PDF và 16 thông tin có trích dẫn. Để tự trích xuất, chọn **Mở 3 tệp PDF**; bộ này chưa có ngày công bố.

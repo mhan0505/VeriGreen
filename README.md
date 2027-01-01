@@ -6,6 +6,8 @@ VeriGreen helps reviewers compare green bond disclosures across reporting period
 
 ## Start a review
 
+Opening or reloading the app shows the T2 Concourse home page. **Resume workspace** opens records saved in this browser. Use **Home** or the **VeriGreen** logo to return. During the same visit, resuming also keeps the active tab and PDF page.
+
 Choose English, Tiếng Việt or 繁體中文（香港）. **Quick guide** reopens the first-run tour. The interface can change language while quotations keep their source wording. The home page links the T2 Concourse amounts to page 10 of each annual report. The illustration is cropped from [AAHK’s 2023/24 report, PDF p. 10](public/pilot/D004_AAHK_Report_2023_24.pdf#page=10).
 
 | Start with | What to try |

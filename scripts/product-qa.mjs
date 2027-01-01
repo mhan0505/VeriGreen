@@ -81,6 +81,12 @@ async function runAnalysis(page) {
   await allowGraphConsent(page);
 }
 
+async function resumeSaved(page) {
+  await page.locator('main [data-example-year="2025"]').waitFor();
+  assert.equal(await page.getByRole('tab').count(), 0);
+  await page.getByRole('button', { name: 'Resume workspace', exact: true }).click();
+}
+
 try {
   const scheduleKey = "verigreen.monitoring-schedule.v1";
   if (!process.argv.includes('--guide-only')) {
@@ -101,6 +107,7 @@ try {
   await page.locator('html[data-theme=dark] main [data-tour=load-dev]').waitFor();
   await theme.click();
   await page.locator('html[data-theme=light] main [data-tour=load-dev]').waitFor();
+  assert.equal(await page.locator('[data-resume-workspace]').count(), 0);
   for (const width of [320, 390, 768, 1024, 1440, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.evaluate(() => document.fonts.ready);
@@ -197,7 +204,7 @@ try {
   await page.locator('[data-monitor-reviewed]').waitFor();
   await page.reload();
   await page.locator('[data-tour=load-dev]:enabled').first().waitFor();
-  await page.locator('[data-monitor-open]').click();
+  await resumeSaved(page);
   await page.locator('[data-monitoring-hub]').waitFor();
   await page.locator('[data-monitor-row=esg]').waitFor();
   await page.locator('[data-monitor-reviewed]').waitFor();
@@ -262,6 +269,24 @@ try {
   assert.match(await page.locator(".document-page").innerText(), /fully allocated\s+or\s+earmarked\s+as\s+of\s+31\s+March\s+2023/);
   await page.screenshot({ path: join(output, `${prefix}-dev-pack.png`) });
   checks.push("DEV loader opens D005 at the source page with its 2023 wording");
+  await page.getByRole('button', {name:'Home', exact:true}).click();
+  await page.locator('main [data-example-year="2024"]').waitFor();
+  assert.equal(await page.locator('.document-page').count(), 0);
+  for (const [lang, label, width] of [['vi','Tiếp tục làm việc',390], ['zh','繼續工作',320], ['en','Resume workspace',1280]]) {
+    await page.setViewportSize({ width, height:800 });
+    await page.locator('header select').selectOption(lang);
+    await page.getByRole('button', {name:label, exact:true}).waitFor();
+    await noOverflow(page);
+  }
+  await resumeSaved(page);
+  assert.equal(await page.getByLabel('PDF page', {exact:true}).inputValue(), '6');
+  await page.locator('[data-brand-home]').click();
+  await page.locator('[data-resume-workspace]').waitFor();
+  await page.locator('main [data-tour=load-dev]').click();
+  await page.getByRole('tab', {name:'Documents 5',exact:true}).waitFor();
+  await page.getByRole('tab', {name:'Evidence 16',exact:true}).waitFor();
+  checks.push('Home and logo reopen the T2 landing page, resume keeps the PDF page, and reopening AAHK avoids duplicates in EN/VI/ZH-HK');
+  await page.getByRole('button', {name:'Read document',exact:true}).nth(4).click();
   await page.getByRole("button", { name: "Back to library", exact: true }).click();
   await page.getByRole("tab", { name: "Findings 0", exact: true }).click();
   await runAnalysis(page);
@@ -421,6 +446,7 @@ try {
   assert.match(await page.locator("main").innerText(), /through 2024-03-31/);
   await page.getByText(/Saved analysis history · 2/).waitFor();
   await page.reload();
+  await resumeSaved(page);
   await page.getByRole("tab", { name: "Findings 1", exact: true }).click();
   assert.equal(await replayDate.inputValue(), "2024-09-01");
   assert.equal(await page.getByText("Stale", { exact: true }).count(), 0);
@@ -595,6 +621,7 @@ try {
   await page.getByRole("button", { name: "Record human review", exact: true }).click();
   await page.getByText("Review history (2)", { exact: true }).waitFor();
   await page.reload();
+  await resumeSaved(page);
   await page.getByRole("tab", { name: "Evidence 1", exact: true }).click();
   await page.getByText("Review history (2)", { exact: true }).waitFor();
   checks.push("Human review history and captured claim survive a full reload");
@@ -647,6 +674,7 @@ try {
   await record(secondFinding);
   await reviewPage.getByRole("tab", { name: "Review queue 0", exact: true }).waitFor();
   await reviewPage.reload();
+  await resumeSaved(reviewPage);
   await reviewPage.getByRole("tab", { name: "Findings 2", exact: true }).click();
   await reviewPage.getByText("Stale", { exact: true }).waitFor();
   await reviewPage.getByRole("tab", { name: /^Report/ }).click();
@@ -668,6 +696,7 @@ try {
     cadence: "daily", lastRunAt, configuredAt: lastRunAt, autoRun: true,
   })), [scheduleKey, previousRun]);
   await reviewPage.reload();
+  await resumeSaved(reviewPage);
   await reviewPage.getByText(/Auto-run paused after a failed cycle/).waitFor();
   await reviewPage.locator('[data-schedule-state="due"]').waitFor();
   const paused = await reviewPage.evaluate((key) => JSON.parse(localStorage.getItem(key)), scheduleKey);
@@ -700,6 +729,7 @@ try {
       localStorage.setItem(key, JSON.stringify({ cadence:'daily', lastRunAt, configuredAt:lastRunAt, autoRun:true }));
     }, [scheduleKey, previousRun, statuses]);
     await reviewPage.reload();
+    await resumeSaved(reviewPage);
     await reviewPage.locator('[data-agent-tool=human_handoff]').waitFor({timeout:15000});
     await reviewPage.waitForFunction(([key, previous]) => {
       const state = JSON.parse(localStorage.getItem(key));
@@ -931,6 +961,7 @@ try {
     );
 
     await extract.reload();
+    await resumeSaved(extract);
     await extract.getByRole("tab", { name: /^Report/ }).click();
     await extract.getByRole("heading", { name: "Saved report snapshots" }).waitFor();
     assert.match(await extract.locator("body").innerText(), /Green bond disclosure review/);
@@ -963,6 +994,7 @@ try {
   assert.equal(await uploadedPages.count(), 15);
   assert.ok((await upload.locator(".document-page").innerText()).length > 50);
   await upload.reload();
+  await resumeSaved(upload);
   await upload.getByRole("button", { name: "Read document", exact: true }).click();
   await upload.getByRole("link", { name: "Open PDF", exact: true }).waitFor();
   assert.match(
@@ -1037,6 +1069,7 @@ try {
   }
   await upload.locator('[data-ocr-source]').waitFor();
   await upload.reload();
+  await resumeSaved(upload);
   await upload.getByText('Synthetic scan.pdf',{exact:true}).first().waitFor();
   const scanTitle = upload.getByText('Synthetic scan.pdf',{exact:true}).first();
   await scanTitle.locator('xpath=ancestor::*[.//button[normalize-space()="Read document"]][1]').getByRole('button',{name:'Read document',exact:true}).click();

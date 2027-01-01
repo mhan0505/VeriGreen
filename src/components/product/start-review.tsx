@@ -22,19 +22,25 @@ const sources = [
   { year: 2025, amount: 6177, pdf: "D003_AAHK_Report_2024_25.pdf" },
 ];
 
-export function StartReview({ locale, disabled, add, sample, pilot, monitor, restore }: {
+export function StartReview({ locale, disabled, add, sample, pilot, monitor, restore, resume }: {
   locale: Locale; disabled: boolean; add: () => void; sample: () => void; pilot: () => void; monitor: () => void;
   restore?: (file: File) => void;
+  resume?: () => void;
 }) {
   const t = (s: string) => translate(locale, s);
   const l = (en: string, vi: string, zh: string) => locale === "vi" ? vi : locale === "zh" ? zh : en;
   return <div className="space-y-4 sm:space-y-6 lg:pt-4">
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <div>
+      <div className="min-w-0 flex-auto sm:flex-1 sm:basis-96">
         <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">{l("Review a green bond", "Rà soát trái phiếu xanh", "覆核綠色債券")}</h2>
         <p className="mt-2 text-muted">{l("Compare disclosures, check the original pages and decide what to ask the issuer.", "So sánh các kỳ công bố, kiểm tra trang gốc rồi chọn câu hỏi cho tổ chức phát hành.", "比對各期披露，查閱原文，再決定向發行人查詢甚麼。")}</p>
       </div>
-      <Button disabled={disabled} onClick={add}><FilePlus2 size={17} />{t("Add bond")}</Button>
+      <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:grow">
+        {resume && <Button variant="primary" data-resume-workspace onClick={resume}>
+          {t("Resume workspace")} <ArrowRight size={17} aria-hidden />
+        </Button>}
+        <Button disabled={disabled} onClick={add}><FilePlus2 size={17} aria-hidden />{t("Add bond")}</Button>
+      </div>
     </div>
     <section aria-labelledby="example-title" className="grid overflow-hidden rounded-2xl bg-ink text-paper md:grid-cols-[1.12fr_1fr]">
       <div className="flex flex-col items-start justify-center gap-3 p-5 sm:gap-4 sm:p-8 lg:p-10">

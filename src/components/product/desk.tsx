@@ -20,6 +20,7 @@ import { OcrPanel } from "./ocr-panel";
 import { authEnabled } from "@/lib/auth/client";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { resolveTenant } from "@/lib/product/tenant";
+import { monitorKey, restoreMonitor } from "@/lib/product/monitoring";
 import {
   loadSchedule,
   markCycleCompleted,
@@ -52,6 +53,7 @@ import {
   FilePlus2,
   FileText,
   FolderOpen,
+  House,
   Leaf,
   Link2,
   LoaderCircle,
@@ -697,6 +699,9 @@ export function ProductDesk() {
             ? t("Outdated")
             : status;
   const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
+  // Restoring browser data must never navigate away from the landing page.
+  const [home, setHome] = useState(true);
+  const [hasMonitorRecords, setHasMonitorRecords] = useState(false);
   const [ready, setReady] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const [busy, setBusy] = useState("");
@@ -825,6 +830,48 @@ export function ProductDesk() {
     try { localStorage.setItem(languageKey, value); } catch { /* Session preference still works. */ }
   }
 
+  useEffect(() => {
+    if (!home) return;
+    try {
+      const saved = !tenant.anonymous && localStorage.getItem(monitorKey(tenant.storagePrefix));
+      setHasMonitorRecords(!!saved && restoreMonitor(saved).entries.length > 0);
+    } catch {
+      // The monitoring hub handles unavailable or invalid storage on opening.
+      setHasMonitorRecords(false);
+    }
+  }, [home, tenant.anonymous, tenant.storagePrefix]);
+
+  function navigateHome(next: boolean) {
+    setHome(next);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    document.getElementById("review-workspace")?.focus({ preventScroll: true });
+  }
+
+  function goHome() {
+    if (guide === "steps") closeGuide();
+    if (!home) {
+      setNotice("");
+      setError("");
+      setShowLibrary(false);
+    }
+    navigateHome(true);
+  }
+
+  function startGuide() {
+    setHome(false);
+    setGuide("steps");
+  }
+
+  function enterLibrary() {
+    if (!home) return;
+    setQuery("");
+    setDocId(null);
+    setReturnView(null);
+    setCitation(null);
+    setView("documents");
+    navigateHome(false);
+  }
+
   function closeGuide() {
     setGuide(null);
     try { localStorage.setItem(guideKey, "1"); } catch { /* Closing still works for this visit. */ }
@@ -841,6 +888,7 @@ export function ProductDesk() {
   useEffect(() => {
     let active = true;
     configureStorageTenant(tenant);
+    setHome(true);
     setStorageReady(false);
     setAnalysis(null);
     setStoredAnalyses([]);
@@ -1147,11 +1195,22 @@ export function ProductDesk() {
     });
   }
 
+  function hasPinnedSources(pack: Workspace) {
+    return pack.documents.length > 0 && pack.documents.every(source => workspace.documents.some(doc =>
+      doc.origin === "PINNED_PILOT" && doc.id === source.id && doc.sha256 === source.sha256,
+    ));
+  }
+
   async function importPilot() {
     await perform(t("Loading AAHK documents…"), async () => {
       const response = await fetch("/pilot/workspace.json");
       if (!response.ok) throw new Error(t("The pinned pilot package could not be loaded."));
       const pilot = validateWorkspace(await response.json());
+      if (home && hasPinnedSources(pilot)) {
+        setBondId(pilot.bonds[0]?.id ?? "all");
+        enterLibrary();
+        return;
+      }
       if (
         workspace.documents.some((doc) =>
           pilot.documents.some((item) => item.sha256 === doc.sha256),
@@ -1174,6 +1233,8 @@ export function ProductDesk() {
         documents: [...workspace.documents, ...pilot.documents],
       });
       recordAudit("workspace.import", `pack=pilot documents=${pilot.documents.length}`);
+      if (home) setBondId(pilot.bonds[0]?.id ?? "all");
+      enterLibrary();
       setNotice(
         t("Three pinned AAHK PDFs added. Publication dates and bond applicability await review."),
       );
@@ -1185,6 +1246,12 @@ export function ProductDesk() {
       const response = await fetch("/pilot/workspace.dev.json");
       if (!response.ok) throw new Error(t("The pinned AAHK DEV package could not be loaded."));
       const pack = validateWorkspace(await response.json());
+      // Reopen the existing example, including added decisions and other bonds.
+      if (home && hasPinnedSources(pack)) {
+        setBondId(pack.bonds[0]?.id ?? "all");
+        enterLibrary();
+        return;
+      }
       const legacyResponse = await fetch("/pilot/workspace.json");
       if (!legacyResponse.ok) throw new Error(t("The pinned legacy pilot could not be verified."));
       const legacyPilot = validateWorkspace(await legacyResponse.json());
@@ -1219,6 +1286,7 @@ export function ProductDesk() {
           throw new Error(t("Local storage is unavailable. Reload before loading the DEV package."));
         await replaceWorkspace(pack);
         setWorkspace(pack);
+        enterLibrary();
         setAsOfDate("2025-12-31");
         setAnalysis(null);
         setBondId(pack.bonds[0]?.id ?? "all");
@@ -1228,6 +1296,7 @@ export function ProductDesk() {
       }
       const matchesExistingDevPack = stableJson(workspace) === stableJson(pack);
       if (matchesExistingDevPack) {
+        enterLibrary();
         setBondId(pack.bonds[0]?.id ?? "all");
         setNotice(t("The AAHK DEV sample is already loaded: 5 documents, 16 claims."));
         return;
@@ -1248,6 +1317,7 @@ export function ProductDesk() {
         reviews: [...workspace.reviews, ...pack.reviews],
       });
       if (workspace.documents.length === 0) setAsOfDate("2025-12-31");
+      enterLibrary();
       setBondId(pack.bonds[0]?.id ?? "all");
       recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
       setNotice(t("Loaded the AAHK DEV sample: 5 documents, 16 claims."));
@@ -1268,6 +1338,7 @@ export function ProductDesk() {
         throw new Error(t("Local storage is unavailable. Reload before restoring records."));
       await replaceWorkspace(imported, retainedPdfIds);
       setWorkspace(imported);
+      enterLibrary();
       setAnalysis(null);
       setBondId("all");
       setAsOfDate("");
@@ -2168,6 +2239,7 @@ export function ProductDesk() {
         };
         await commit({ ...workspace, issuers, bonds: [...workspace.bonds, bond] });
         setBondId(bond.id);
+        enterLibrary();
         setNotice(t("Bond added. Identity awaits source review."));
         nextDialog = "upload";
       } else if (dialog === "upload") {
@@ -2312,7 +2384,8 @@ export function ProductDesk() {
   }
 
   const disabled = !ready || !!busy || runningCycle || !storageReady;
-  const home = !workspace.bonds.length && !workspace.documents.length && !currentDoc && view !== "agent" && view !== "monitor" && guide !== "steps";
+  const hasPortfolio = workspace.bonds.length > 0 || workspace.documents.length > 0;
+  const canResume = home && storageReady && (hasPortfolio || hasMonitorRecords);
   const themeLabel = locale === "vi" ? "Chế độ tối" : locale === "zh" ? "深色模式" : "Dark mode";
   return (
     <LocaleContext.Provider value={locale}>
@@ -2327,14 +2400,15 @@ export function ProductDesk() {
       <a href="#review-workspace" className="sr-only focus:not-sr-only focus:block focus:bg-surface focus:p-3 focus:text-accent">{locale === "vi" ? "Tới nội dung chính" : locale === "zh" ? "跳至主要內容" : "Skip to workspace"}</a>
       <header className="border-b border-line bg-surface">
         <div className={`mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3 lg:px-6 ${home ? "max-w-6xl" : "max-w-screen-2xl"}`}>
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-ink">
-              <Leaf size={22} className="text-mint" />
-            </div>
-            <div>
-              <h1 className="font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">VeriGreen</h1>
-            </div>
-          </div>
+          <h1 className="font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">
+            <button type="button" data-brand-home onClick={goHome} aria-label={`VeriGreen · ${t("Home")}`}
+              className="flex min-h-11 items-center gap-3 rounded-xl transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-ink">
+                <Leaf size={22} className="text-mint" aria-hidden />
+              </span>
+              VeriGreen
+            </button>
+          </h1>
           <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
           <div className="flex items-center">
             <Button variant="ghost" aria-label={themeLabel} aria-pressed={dark} title={themeLabel} className="w-11 px-0" onClick={() => {
@@ -2350,11 +2424,14 @@ export function ProductDesk() {
                 ))}
               </select>
             </label>
-            <Button ref={guideButton} variant="ghost" className="px-3" aria-label={t("Quick guide")} title={t("Quick guide")} onClick={() => setGuide("steps")}>
+            <Button ref={guideButton} variant="ghost" className="px-3" aria-label={t("Quick guide")} title={t("Quick guide")} onClick={startGuide}>
               <BookOpen size={17} /><span className="hidden sm:inline">{t("Quick guide")}</span>
             </Button>
           </div>
           {!home && <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>button]:grow">
+            <Button variant="ghost" data-workspace-home onClick={goHome} className="px-3 max-sm:px-2" aria-label={t("Home")} title={t("Home")}>
+              <House size={17} aria-hidden /><span className="max-sm:sr-only">{t("Home")}</span>
+            </Button>
             <Button disabled={disabled} onClick={() => setDialog("bond")}>
               <Plus size={16} />
               {t("Add bond")}
@@ -2375,7 +2452,7 @@ export function ProductDesk() {
         <QuickGuide
           locale={locale}
           asking={guide === "ask"}
-          onStart={() => setGuide("steps")}
+          onStart={startGuide}
           onClose={closeGuide}
           onStepChange={changeGuideStep}
         />
@@ -2412,6 +2489,7 @@ export function ProductDesk() {
             onClick={() => {
               setBondId("all");
               setDocId(null);
+              if (!hasPortfolio) goHome();
               if (view === "monitor") switchView("documents");
               setShowLibrary(false);
             }}
@@ -2541,7 +2619,7 @@ export function ProductDesk() {
               </label>
             )}
           </div>}
-          {activeBond && view !== "monitor" && (
+          {!home && activeBond && view !== "monitor" && (
             <details className="mb-2 text-sm">
               <summary className="cursor-pointer py-1.5 text-muted">
               <Badge accent>{t(pretty(activeBond.identityStatus))}</Badge>
@@ -2579,8 +2657,14 @@ export function ProductDesk() {
           )}
           {!ready ? (
             <Panel>{t("Restoring your workspace…")}</Panel>
-           ) : !workspace.documents.length && !currentDoc && view !== "agent" && view !== "monitor" ? (
-            <StartReview locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot} restore={home ? importRecords : undefined} monitor={() => switchView("monitor")} />
+           ) : home || (!workspace.documents.length && !currentDoc && view !== "agent" && view !== "monitor") ? (
+            <StartReview locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot}
+              restore={home ? importRecords : undefined}
+              resume={canResume ? () => {
+                if (!hasPortfolio) switchView("monitor");
+                navigateHome(false);
+              } : undefined}
+              monitor={() => { setDocId(null); switchView("monitor"); navigateHome(false); }} />
           ) : view === "documents" && currentDoc && currentPage ? (
             <>
               <div className="sticky top-0 z-20 mb-4 bg-bg py-1.5">
