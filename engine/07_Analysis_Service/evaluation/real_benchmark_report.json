@@ -1,6 +1,6 @@
 {
   "suite": "verigreen-real-document-benchmark",
-  "generatedAt": "2026-12-31T21:39:32+00:00",
+  "generatedAt": "2027-01-01T07:38:41+00:00",
   "source": "FinGraph_GreenBond_Data/02_Ban_nop_MinhAnh/greenbond/GreenBond_MinhAnh/C02_MTR/MTR_Sustainable_Finance_Rpt_2024.pdf",
   "engineVersion": "1.2.2",
   "disclaimer": "Single real issuer document (MTR Sustainable Finance Report 2024), reviewer-verified quotes. Not a gold-labelled accuracy benchmark across issuers. The bond id is a benchmark placeholder because the report is issuer-level.",

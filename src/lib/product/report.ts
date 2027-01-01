@@ -5,7 +5,7 @@ import { groundingProblem } from "./report-grounding.ts";
 
 /** Legacy prompt contract; live generation uses extractive selection. */
 export const REPORT_PROMPT_VERSION = "report-v2";
-export const REPORT_GENERATION_VERSION = "report-v4";
+export const REPORT_GENERATION_VERSION = "report-v5";
 export const REPORT_MAX_FINDINGS = 60;
 export const REPORT_MAX_CLAIMS = REPORT_MAX_FINDINGS;
 export const REPORT_MAX_GRAPH_FINDINGS = 80;

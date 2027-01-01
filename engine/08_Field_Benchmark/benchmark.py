@@ -178,8 +178,8 @@ def benchmark(pages, repeat):
     for rule in QUESTIONS:
         keys = {key for key in CASES if key.startswith(rule + ':')}
         per_rule[rule] = scores(keys & POSITIVE, keys & found.keys(), keys)
-    source = (HERE.parent / '07_Analysis_Service/generic_rules.py').read_text(encoding='utf-8')
-    return dict(engine=ENGINE_VERSION, genericRulesSha256=hashlib.sha256(source.encode()).hexdigest(),
+    source = (HERE.parent / '07_Analysis_Service/generic_rules.py').read_bytes()
+    return dict(engine=ENGINE_VERSION, genericRulesSha256=hashlib.sha256(source).hexdigest(),
                 python=platform.python_version(), os=platform.system(),
                 observations=dict(Counter(issuer(i) for i in BY_ID)), comparisons=len(CASES),
                 pdfsVerified=len({d for d, _ in pages}), pagesVerified=len(pages), quotesChecked=checked,
@@ -188,6 +188,8 @@ def benchmark(pages, repeat):
                 selfAuthored=scores(POSITIVE, found, CASES), byRule=per_rule,
                 missed=sorted(POSITIVE - found.keys()), unexpected=sorted(found.keys() - POSITIVE),
                 decisions={k: f['alertDecision'] for k, f in sorted(found.items())},
+                decisionCounts=dict(Counter(f['alertDecision'] for f in found.values())),
+                g6Statuses={k: f['status'] for k, f in sorted(found.items()) if f['rule'] == 'G6'},
                 g9Reasons=reason_checks(found), designedControls=controls(requests['MTR']),
                 threeRequestsMs=dict(repeats=repeat, median=round(statistics.median(timings), 3),
                                      p95=round(sorted(timings)[math.ceil(.95 * repeat) - 1], 3)))

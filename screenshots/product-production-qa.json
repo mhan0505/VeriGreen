@@ -2,6 +2,7 @@
   "ok": true,
   "baseUrl": "https://baseproduct.vercel.app/",
   "checks": [
+    "Two T2 figures link to their original PDF pages, display preference survives reload and home fits six viewport widths",
     "Live HKMA releases retain official links and require an explicit entity and reviewer confirmation",
     "Monitoring records and reviews survive reload, exports separate notes, and a new linked notice reopens review without duplicate imports",
     "Synthetic SLL target, ESG disclosure and event cross-link in both directions; dates prevent look-ahead and demo exits cleanly",
@@ -9,6 +10,7 @@
     "DEV workspace exposes five pinned PDFs, 16 claims, 16 evidence rows and four links",
     "Singular claim labels and add-bond flow are correct with existing holdings",
     "DEV loader opens D005 at the source page with its 2023 wording",
+    "Plain-language topics replace rule codes in all four headings and the jump link moves keyboard focus to the T2 result",
     "First result, unobstructed helper, EN/VI/ZH search fit and R2/R3/R4 localization at 1280x800",
     "Pinned DEV replay loads four approved findings; R4 is UNVERIFIED/NEEDS_REVIEW and no alert is YES",
     "Issuer questions can be edited and exported with source references for open items only",
@@ -25,6 +27,7 @@
     "Report retains exact PDF page, unknown publication date and pending review status",
     "Human review history and captured claim survive a full reload",
     "Review isolates rules on the same claim, preserves machine badges and marks old snapshots stale for reports after reload",
+    "Injected HTTP faults: 503 retries once with identical input, 403 and 429 stop, attributed reasons display and only success advances the schedule",
     "Record-pack restore returns the workspace and pinned PDF page after clearing IndexedDB",
     "Evidence export includes history; analysis exports exclude human decisions and gate replay by publication date",
     "Library, source reader and claim dialog fit a 390px mobile viewport",
@@ -54,6 +57,26 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"

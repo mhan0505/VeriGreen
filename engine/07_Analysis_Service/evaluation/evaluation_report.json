@@ -1,6 +1,6 @@
 {
   "suite": "verigreen-synthetic-evaluation",
-  "generatedAt": "2026-12-31T21:38:12+00:00",
+  "generatedAt": "2027-01-01T07:26:50+00:00",
   "disclaimer": "Hand-built evaluation suite — not an accuracy claim on real-world or issuer data. Most cases are synthetic; the real_data_mtr family is hand-labelled from verified quotes of the real MTR Sustainable Finance Report 2024 (see demo_claims_candidates.md). Figures describe this suite only.",
   "service": {
     "healthHttpStatus": 200,
@@ -26,7 +26,8 @@
         "G7",
         "G8",
         "G9"
-      ]
+      ],
+      "genericRulesSha256": "13f34f7d1aa81cc4c33ab308fe154609ce467472b8d70b4fb6b7efcf2f720905"
     },
     "engine": "verigreen-graph",
     "version": "1.2.2",
@@ -83,7 +84,7 @@
           "label": "rich-live-3x",
           "repeatCount": 3,
           "identical": true,
-          "responseSha256": "64aeb700bbbcdd1ad2463d18121b6490ed3876d98e7e81cf055018802b6a99c8"
+          "responseSha256": "2d7311856efa0ea8ffb83fbd3a60dd91a9aa96268053c8309f408d24dda79828"
         }
       ]
     }
@@ -970,7 +971,7 @@
     {
       "name": "g6_same_period_contradiction",
       "family": "generic_findings",
-      "description": "Two dated claims for the same metric/scope/period report 150 vs 155; expect G6 CONTRADICTED / YES.",
+      "description": "Preliminary and restated reports show 150 vs 155 for one period; expect G6 UNVERIFIED / NEEDS_REVIEW.",
       "kind": "analysis",
       "pass": true,
       "failures": [],
@@ -987,8 +988,8 @@
                 "C-G6-2"
               ],
               "id": "F-G6-B-EVAL-1-1",
-              "status": "CONTRADICTED",
-              "alert": "YES",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
               "evidenceIds": [
                 "EV-C-G6-1",
                 "EV-C-G6-2"
@@ -1048,8 +1049,8 @@
                 "EV-C-G6-1",
                 "EV-C-G6-2"
               ],
-              "status": "CONTRADICTED",
-              "alertDecision": "YES",
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
               "reason": "Hai claim cùng kỳ FY2024 của metric \"Proceeds allocated\" (bond B-EVAL-1) ghi giá trị khác nhau: 150 HK$ million (tại 2024-06-30) và 155 HK$ million (tại 2024-09-30)."
             }
           ],
@@ -1061,7 +1062,7 @@
     {
       "name": "rich_workspace_live_fires_G1_G2_G3_G5_G6",
       "family": "generic_findings",
-      "description": "Non-AAHK workspace with a chain, a basis change, a scope clash, an undated document and a same-period contradiction fires exactly G1, G2, G3, G5, G6 with stable ids and verdicts.",
+      "description": "Non-AAHK workspace with a chain, a basis change, a scope clash, an undated document and a same-period discrepancy across pages fires exactly G1, G2, G3, G5, G6 with stable ids and verdicts.",
       "kind": "analysis",
       "pass": true,
       "failures": [],
@@ -1144,8 +1145,8 @@
                 "C-RICH-4"
               ],
               "id": "F-G6-B-RICH-1-1",
-              "status": "CONTRADICTED",
-              "alert": "YES",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
               "evidenceIds": [
                 "EV-C-RICH-1",
                 "EV-C-RICH-4"
@@ -1263,8 +1264,8 @@
                 "EV-C-RICH-1",
                 "EV-C-RICH-4"
               ],
-              "status": "CONTRADICTED",
-              "alertDecision": "YES",
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
               "reason": "Hai claim cùng kỳ FY2023 của metric \"Proceeds allocated\" (bond B-RICH-1) ghi giá trị khác nhau: 100 HK$ million (tại 2023-06-30) và 150 HK$ million (tại 2023-06-30)."
             }
           ],
@@ -1477,8 +1478,8 @@
                 "C-G6-2"
               ],
               "id": "F-G6-B-MIX-1-1",
-              "status": "CONTRADICTED",
-              "alert": "YES",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
               "evidenceIds": [
                 "EV-C-G6-1",
                 "EV-C-G6-2"
@@ -1580,8 +1581,8 @@
                 "EV-C-G6-1",
                 "EV-C-G6-2"
               ],
-              "status": "CONTRADICTED",
-              "alertDecision": "YES",
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
               "reason": "Hai claim cùng kỳ FY2024 của metric \"Proceeds allocated\" (bond B-MIX-1) ghi giá trị khác nhau: 150 HK$ million (tại 2024-06-30) và 155 HK$ million (tại 2024-09-30)."
             }
           ],
@@ -1718,8 +1719,8 @@
                 "C-RICH-4"
               ],
               "id": "F-G6-B-RICH-1-1",
-              "status": "CONTRADICTED",
-              "alert": "YES",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
               "evidenceIds": [
                 "EV-C-RICH-1",
                 "EV-C-RICH-4"
@@ -1741,7 +1742,7 @@
           "httpStatus": 200,
           "repeatCount": 3,
           "repeatedResponsesByteIdentical": true,
-          "responseSha256": "64aeb700bbbcdd1ad2463d18121b6490ed3876d98e7e81cf055018802b6a99c8",
+          "responseSha256": "2d7311856efa0ea8ffb83fbd3a60dd91a9aa96268053c8309f408d24dda79828",
           "engine": {
             "name": "verigreen-graph",
             "version": "1.2.2",
@@ -1840,8 +1841,8 @@
                 "EV-C-RICH-1",
                 "EV-C-RICH-4"
               ],
-              "status": "CONTRADICTED",
-              "alertDecision": "YES",
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
               "reason": "Hai claim cùng kỳ FY2023 của metric \"Proceeds allocated\" (bond B-RICH-1) ghi giá trị khác nhau: 100 HK$ million (tại 2023-06-30) và 150 HK$ million (tại 2023-06-30)."
             }
           ],
@@ -2439,7 +2440,7 @@
     {
       "name": "word_order_variant_g6_still_fires",
       "family": "metric_normalization",
-      "description": "Word-order variants of one metric ('Proceeds allocated' vs 'allocated_proceeds') reporting two values for one period must still be grouped into one G6 contradiction.",
+      "description": "Word-order variants of one metric ('Proceeds allocated' vs 'allocated_proceeds') reporting two values for one period across reports still yield one G6 review.",
       "kind": "analysis",
       "pass": true,
       "failures": [],
@@ -2455,8 +2456,8 @@
                 "C-FZ-1",
                 "C-FZ-2"
               ],
-              "status": "CONTRADICTED",
-              "alert": "YES",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
               "reasonContains": [
                 "cùng kỳ FY2024",
                 "100 HK$ million",
@@ -2512,8 +2513,8 @@
                 "EV-C-FZ-1",
                 "EV-C-FZ-2"
               ],
-              "status": "CONTRADICTED",
-              "alertDecision": "YES",
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
               "reason": "Hai claim cùng kỳ FY2024 của metric \"Proceeds allocated\" (bond B-EVAL-1) ghi giá trị khác nhau: 100 HK$ million (tại 2024-06-30) và 150 HK$ million (tại 2024-06-30)."
             }
           ],
@@ -3469,8 +3470,8 @@
                 "C-RICH-4"
               ],
               "id": "F-G6-B-RICH-1-1",
-              "status": "CONTRADICTED",
-              "alert": "YES",
+              "status": "UNVERIFIED",
+              "alert": "NEEDS_REVIEW",
               "evidenceIds": [
                 "EV-C-RICH-1",
                 "EV-C-RICH-4"
@@ -3588,8 +3589,8 @@
                 "EV-C-RICH-1",
                 "EV-C-RICH-4"
               ],
-              "status": "CONTRADICTED",
-              "alertDecision": "YES",
+              "status": "UNVERIFIED",
+              "alertDecision": "NEEDS_REVIEW",
               "reason": "Hai claim cùng kỳ FY2023 của metric \"Proceeds allocated\" (bond B-RICH-1) ghi giá trị khác nhau: 100 HK$ million (tại 2023-06-30) và 150 HK$ million (tại 2023-06-30)."
             }
           ],

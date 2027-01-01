@@ -25,10 +25,9 @@ G3  basis-change       consecutive chain claims change the basis
 G4  missing-evidence   claims without any linked evidence record.
 G5  unknown-pub-date   source document has no publication date, so its claims
                        are excluded from historical replay.
-G6  period-contradict  two claims of the same metric/bond/scope/reporting
-                       period report different values -> CONTRADICTED / YES.
-                       Groups with mixed bases (commitment vs reported actual)
-                       are left to G8 instead.
+G6  period-contradict  same-period discrepancy -> UNVERIFIED / NEEDS_REVIEW
+                       unless matching source rows establish a like-for-like
+                       contradiction. Commitment vs actual is left to G8.
 G7  quote-verification evidence quote is not found in the page text carried in
                        the request (server-side re-check; mirrors the client's
                        validateWorkspace, so it only fires for payloads that
@@ -90,6 +89,9 @@ G6_REASON = (
 )
 G6_NEXT = (
     "Rà báo cáo gốc để xác định giá trị đúng; giữ NEEDS_REVIEW đến khi xử lý."
+)
+G6_REVIEW_NEXT = (
+    "Đối chiếu bảng, mục và cơ sở tính của hai số liệu trước khi kết luận có mâu thuẫn."
 )
 
 G7_REASON = (
@@ -446,8 +448,75 @@ def rule_g5_unknown_pub_date(graph: Any, bond_id: str, counter: dict[str, int]) 
     ]
 
 
+class _SourceRow(NamedTuple):
+    document: str
+    page: int
+    date: str
+    label: str
+    position: int
+
+
+def _g6_source_row(graph: Graph, claim: dict[str, Any]) -> _SourceRow | None:
+    """Locate one unambiguous labelled quantity in the supplied source text.
+
+    The graph has no table/section IDs. A shared page alone cannot establish
+    comparability: require a complete, unique row with an explicit metric,
+    value and unit. Never infer the column of a bare number in a table.
+    """
+    ids = graph.evidence_for(claim["id"])
+    if (len(ids) != 1 or claim.get("extractionUncertainty") is not None
+            or claim.get("basis") not in ("REPORTED_ACTUAL", "ESTIMATE", "COMMITMENT")
+            or claim.get("scope") in (None, "", "UNKNOWN")
+            or any(_text(claim.get(k)).casefold() in ("", "unknown", "n/a")
+                   for k in ("scopeDescription", "reportingPeriod", "eventDate"))):
+        return None
+    evidence = graph.evidence[ids[0]]
+    doc, page = evidence.get("documentId"), evidence.get("page")
+    text = evidence.get("pageText")
+    if (not doc or doc != claim.get("documentId") or type(page) is not int or page < 1
+            or not isinstance(text, str) or evidence.get("ocrSource")):
+        return None
+    quote = _normalize_quote(evidence.get("quote"))
+    amount = _normalize_quote(f'{claim.get("valueRaw")} {claim.get("unit")}')
+    label, sep, tail = quote.removesuffix(".").rpartition(amount)
+    metric = _normalize_quote(claim.get("metricName"))
+    if (not sep or tail or not label.endswith((" ", ":")) or not metric
+            or not re.search(r"(?<!\w)" + re.escape(metric) + r"(?!\w)", label, re.IGNORECASE)):
+        return None
+    rows = [i for i, line in enumerate(text.splitlines()) if _normalize_quote(line) == quote]
+    if len(rows) != 1:
+        return None
+    return _SourceRow(doc, page, _text(claim["eventDate"]), label.casefold(), rows[0])
+
+
+def _g6_conflict(
+    graph: Graph, ordered: list[dict[str, Any]],
+) -> tuple[dict[str, Any], dict[str, Any], bool] | None:
+    """Prefer a demonstrated conflict to the first ambiguous difference."""
+    review = next(
+        ((left, right, False) for index, left in enumerate(ordered)
+         for right in ordered[index + 1:] if _different_quantities(left, right)),
+        None,
+    )
+    if review is None:
+        return None
+    # Adjacent rows only: even a heading or blank line between them can
+    # mark a change of section, table or reporting basis.
+    seen: dict[_SourceRow, dict[str, Any]] = {}
+    for right in ordered:
+        row = _g6_source_row(graph, right)
+        if row is None:
+            continue
+        for offset in (-1, 1):
+            left = seen.get(row._replace(position=row.position + offset))
+            if left and _different_quantities(left, right):
+                return left, right, True
+        seen[row] = right
+    return review
+
+
 def rule_g6_period_contradiction(graph: Any, bond_id: str, counter: dict[str, int]) -> list[dict[str, Any]]:
-    groups: dict[tuple[Any, Any, Any, Any], list[dict[str, Any]]] = {}
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for claim in graph.claims.values():
         if claim.get("bondId") != bond_id:
             continue
@@ -469,24 +538,20 @@ def rule_g6_period_contradiction(graph: Any, bond_id: str, counter: dict[str, in
         groups.items(), key=lambda item: (str(item[0][0]), str(item[0][3]))
     ):
         ordered = sorted(claims, key=graph.claim_sort_key)
-        conflict = next(
-            ((left, right) for index, left in enumerate(ordered)
-             for right in ordered[index + 1:] if _different_quantities(left, right)),
-            None,
-        )
+        conflict = _g6_conflict(graph, ordered)
         if conflict is None:
             continue
-        first, second = conflict
+        first, second, same_basis = conflict
         counter["G6"] = counter.get("G6", 0) + 1
         findings.append(
             _finding(
                 "G6",
                 bond_id,
                 counter["G6"],
-                [c["id"] for c in ordered],
-                [ev for c in ordered for ev in graph.evidence_for(c["id"])],
-                "CONTRADICTED",
-                "YES",
+                [first["id"], second["id"]],
+                graph.evidence_for(first["id"]) + graph.evidence_for(second["id"]),
+                "CONTRADICTED" if same_basis else "UNVERIFIED",
+                "YES" if same_basis else "NEEDS_REVIEW",
                 G6_REASON.format(
                     period=_text(period),
                     metric=_text(first.get("metricName")),
@@ -496,7 +561,7 @@ def rule_g6_period_contradiction(graph: Any, bond_id: str, counter: dict[str, in
                     value_b=f'{_fmt(second.get("valueRaw"))} {_text(second.get("unit"))}',
                     date_b=second.get("eventDate"),
                 ),
-                G6_NEXT,
+                G6_NEXT if same_basis else G6_REVIEW_NEXT,
             )
         )
     return findings

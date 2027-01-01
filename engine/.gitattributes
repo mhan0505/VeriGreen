@@ -1,0 +1,2 @@
+# /health fingerprints the exact bytes deployed; keep checkouts reproducible.
+07_Analysis_Service/generic_rules.py text eol=lf

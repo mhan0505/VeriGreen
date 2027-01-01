@@ -1,0 +1,292 @@
+{
+  "startedUtc": "2027-01-01T07:31:20.948Z",
+  "origin": "https://baseproduct.vercel.app",
+  "node": "v24.8.0",
+  "localHead": "9783f692412e76ff824916e0378264f38d3d9988",
+  "extractionSourceSha256": "c9d6cd25138501d566bf5601577197ffb74357e5dd42c51b5e7b3a9cce8e60ec",
+  "scriptSha256": "03f5b47f5f06c0d274a37172993b4e19edbbba7afed2c604a0324eb69f4d47e0",
+  "criteriaSha256": "4688dca0e1fdadca41e41b4beb922292073da78837913b3426697a92be79d5b2",
+  "maxRequests": 15,
+  "requests": 15,
+  "halted": null,
+  "extraction": [
+    {
+      "id": "D005",
+      "page": 6,
+      "targetCount": 2,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 10,
+      "grounded": 10,
+      "rejected": {},
+      "targets": {
+        "refinancing": "match",
+        "new": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 6,
+      "targetCount": 2,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 6,
+      "grounded": 6,
+      "rejected": {
+        "QUOTE_NOT_ON_PAGE": 1
+      },
+      "targets": {
+        "buildings": "match",
+        "transport": "match"
+      }
+    },
+    {
+      "id": "D004",
+      "page": 10,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 6,
+      "grounded": 6,
+      "rejected": {},
+      "targets": {
+        "allocation": "match",
+        "savings": "match",
+        "emissions": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 10,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 6,
+      "grounded": 6,
+      "rejected": {},
+      "targets": {
+        "allocation": "match",
+        "savings": "match",
+        "emissions": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 11,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 4,
+      "grounded": 4,
+      "rejected": {},
+      "targets": {
+        "allocation": "match",
+        "savings": "match",
+        "emissions": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 1,
+      "targetCount": 0,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 0,
+      "grounded": 0,
+      "rejected": {},
+      "abstained": true
+    }
+  ],
+  "planner": [
+    {
+      "id": "evidence",
+      "replayDate": "2025-12-31",
+      "inventory": {
+        "documents": 5,
+        "claims": 16,
+        "evidence": 16
+      },
+      "expected": [
+        "evidence_check",
+        "human_handoff"
+      ],
+      "chosen": [
+        "evidence_check",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "evidence_check",
+          "reviewIssues": 0,
+          "affectedClaims": 0,
+          "periodIssues": 0
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "complete",
+      "match": true
+    },
+    {
+      "id": "follow-up",
+      "replayDate": "2025-12-31",
+      "inventory": {
+        "documents": 5,
+        "claims": 16,
+        "evidence": 16
+      },
+      "expected": [
+        "temporal_compare",
+        "draft_followup",
+        "human_handoff"
+      ],
+      "chosen": [
+        "temporal_compare",
+        "draft_followup",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "temporal_compare",
+          "source": "file",
+          "findings": 4,
+          "needsReview": 1,
+          "draftable": 1
+        },
+        {
+          "tool": "draft_followup",
+          "questions": 1
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "complete",
+      "match": true
+    },
+    {
+      "id": "empty",
+      "replayDate": "2023-01-15",
+      "inventory": {
+        "documents": 2,
+        "claims": 2,
+        "evidence": 2
+      },
+      "expected": [
+        "temporal_compare",
+        "human_handoff"
+      ],
+      "chosen": [
+        "temporal_compare",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "temporal_compare",
+          "source": "file",
+          "findings": 0,
+          "needsReview": 0,
+          "draftable": 0
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "complete",
+      "match": true
+    },
+    {
+      "id": "lookup",
+      "replayDate": "2025-12-31",
+      "inventory": {
+        "documents": 5,
+        "claims": 16,
+        "evidence": 16
+      },
+      "expected": [
+        "source_search",
+        "human_handoff"
+      ],
+      "chosen": [
+        "source_search",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "source_search",
+          "pagesSearched": 96,
+          "candidatePages": 12
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "review",
+      "match": true
+    }
+  ],
+  "finishedUtc": "2027-01-01T07:32:49.645Z"
+}

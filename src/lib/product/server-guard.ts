@@ -95,18 +95,20 @@ export function guardRequest(request: Request, route: GuardRoute, now = Date.now
 /** Test helper: clears all buckets. */
 export function resetGuards(): void {
   buckets.clear();
+  globalBuckets.clear();
 }
 
 /**
- * Optional global daily budget across the whole instance (all clients and
- * routes). Off unless `SCNET_DAILY_CALL_BUDGET` is set to a positive integer.
+ * Shared by model routes in this process. Bound the demo even when the
+ * environment setting is missing or malformed. A cold start resets this.
  */
 const globalBuckets = new Map<string, Bucket>();
+export const DEFAULT_DAILY_CALL_BUDGET = 120;
 
 export function checkGlobalBudget(now: number): GuardDecision {
   const raw = process.env.SCNET_DAILY_CALL_BUDGET;
-  const limit = raw ? Number.parseInt(raw, 10) : NaN;
-  if (!Number.isFinite(limit) || limit <= 0) return { allowed: true };
+  const configured = raw && /^\d+$/.test(raw.trim()) ? Number(raw) : NaN;
+  const limit = Number.isSafeInteger(configured) && configured > 0 ? configured : DEFAULT_DAILY_CALL_BUDGET;
   return checkGuard(globalBuckets, "global", { windowMs: 24 * 60 * 60 * 1000, maxCalls: limit, dailyCalls: limit }, now);
 }
 

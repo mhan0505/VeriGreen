@@ -4,6 +4,7 @@ import { findingState } from "./analysis.ts";
 import { latestReview, renderReport } from "./workspace.ts";
 import { publishedBy, reportAnalysisState, type ReportRequest } from "./report.ts";
 import { reportText, type ReportLocale } from "./report-locales.ts";
+import { reportBriefMarkdown } from "./report-brief.ts";
 
 type Analysis = { result: AnalysisResult; source: string; cutoff: string | null; stale: boolean };
 
@@ -126,6 +127,8 @@ export function exportEvidenceReport(
   return markdown.replace(/^Document review; publication dates may be unknown\.(?:\nNo automated graph analysis has been run\.)?/m, () => [
     scope.cutoff ? labels.export(scope.cutoff) : labels.allDates,
     `${labels.claims}: ${scope.selected.length} · ${labels.findings}: ${scope.findings.length}`,
-    labels[scope.state],
+    "",
+    reportBriefMarkdown(scopedReportRequest(workspace, reconciliation, scope, "", locale)),
+    "",
   ].join("\n"));
 }

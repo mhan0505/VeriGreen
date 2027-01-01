@@ -89,6 +89,19 @@ try {
   await page.locator("header select").selectOption("en");
   await page.getByRole("heading", { name: "First time using VeriGreen?", exact: true }).waitFor();
   await page.getByRole("button", { name: "No, go to workspace", exact: true }).click();
+  assert.deepEqual(await page.locator('[data-example-year]').evaluateAll(nodes => nodes.map(n => n.getAttribute('href'))), ['/pilot/D004_AAHK_Report_2023_24.pdf#page=10', '/pilot/D003_AAHK_Report_2024_25.pdf#page=10']);
+  const theme = page.getByRole('button', {name:'Dark mode', exact:true});
+  await theme.click();
+  await page.reload();
+  await page.locator('html[data-theme=dark] main [data-tour=load-dev]').waitFor();
+  await theme.click();
+  await page.locator('html[data-theme=light] main [data-tour=load-dev]').waitFor();
+  for (const width of [320, 390, 768, 1024, 1440, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `home overflow at ${width}`);
+  }
+  checks.push('Two T2 figures link to their original PDF pages, display preference survives reload and home fits six viewport widths');
   await page.screenshot({path: join(output, `${prefix}-welcome.png`)});
   await page.locator('[data-monitor-open]').click();
   await page.locator('[data-monitor-refresh]').click();
@@ -165,7 +178,7 @@ try {
   checks.push('Monitoring records and reviews survive reload, exports separate notes, and a new linked notice reopens review without duplicate imports');
   await page.getByRole('button',{name:/All bonds/}).click();
   checks.push('Synthetic SLL target, ESG disclosure and event cross-link in both directions; dates prevent look-ahead and demo exits cleanly');
-  await page.getByRole("button", { name: "Load AAHK pilot", exact: true }).click();
+  await page.getByRole("button", { name: "Open 3 PDFs", exact: true }).click();
   await page.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
   await page.screenshot({ path: join(output, `${prefix}-library.png`) });
   checks.push("Pinned AAHK source package loads with three documents and no claims");
@@ -194,7 +207,7 @@ try {
   }
   checks.push("DEV workspace exposes five pinned PDFs, 16 claims, 16 evidence rows and four links");
 
-  await page.getByRole("button", { name: "Load DEV sample (AAHK 2023)", exact: true }).first().click();
+  await page.getByRole("button", { name: "Explore AAHK example", exact: true }).first().click();
   await page.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
   await page.getByRole("tab", { name: "Evidence 16", exact: true }).waitFor();
   assert.doesNotMatch(await page.locator("main").innerText(), /\b1 claims\b/);
@@ -212,9 +225,12 @@ try {
   await page.getByRole("tab", { name: "Findings 0", exact: true }).click();
   await runAnalysis(page);
   for (const findingId of ["F-R1-B001", "F-R2-B001", "F-R3-B001", "F-R4-B001"]) {
-    await page.getByRole("heading", { name: findingId, exact: true }).waitFor({ timeout: 12000 });
+    await page.locator(`[data-finding-id="${findingId}"] h3[id="finding-${findingId}"]`).waitFor({ timeout: 12000 });
   }
-  assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 4);
+  assert.deepEqual(await page.locator('[data-finding-id] h3[id^=finding-]').allTextContents(), ['Financing and refinancing split', 'Allocation status', 'T2 Concourse allocation', 'Estimated environmental impact']);
+  await page.getByRole('navigation', {name:'Findings'}).getByRole('button', {name:/T2 Concourse allocation/}).click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'finding-F-R2-B001');
+  checks.push('Plain-language topics replace rule codes in all four headings and the jump link moves keyboard focus to the T2 result');
   // Machine enums stay inspectable in audit details and attributes.
   assert.equal(await page.getByText("Machine proposal", { exact: true }).count(), 4);
   assert.equal(await page.locator('[data-finding-id][data-machine-status="SUPPORTED"]').count(), 3);
@@ -302,8 +318,8 @@ try {
   const replayDate = page.getByLabel("Replay as-of date (optional)");
   await replayDate.fill("2024-09-01");
   await runAnalysis(page);
-  await page.getByRole("heading", { name: "F-R4-B001", exact: true }).waitFor({ timeout: 12000 });
-  assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 1);
+  await page.getByRole("heading", { name: "Financing and refinancing split", exact: true }).waitFor({ timeout: 12000 });
+  assert.equal(await page.locator('[data-finding-id]').count(), 1);
   assert.equal(await page.getByText("SUPPORTED", { exact: true }).count(), 0);
   assert.match(await page.locator("main").innerText(), /through 2024-03-31/);
   await page.getByText(/Saved analysis history · 2/).waitFor();
@@ -321,7 +337,7 @@ try {
   await replayDate.fill("2023-01-15");
   await runAnalysis(page);
   await page.getByText("No findings in this analysis result.").waitFor({ timeout: 12000 });
-  assert.equal(await page.getByRole("heading", { name: /^F-R\d-B001$/ }).count(), 0);
+  assert.equal(await page.locator('[data-finding-id]').count(), 0);
   checks.push("Replay 2023-01-15 returns an explicit empty findings result");
   await page.getByRole('tab',{name:/^Report/}).click();
   assert.equal(await page.locator('[data-report-as-of]').inputValue(), '2023-01-15');
@@ -346,7 +362,7 @@ try {
   // live engine answers and the result is labelled as live. It must never fall
   // back to the pinned 2025-12-31 fixture either way.
   const emptyState = page.getByText(/No analysis result yet/).first();
-  const liveHeading = page.getByRole("heading", { name: /^F-R\d-B001$/ }).first();
+  const liveHeading = page.locator('[data-finding-id^="F-R"] h3').first();
   await Promise.race([
     emptyState.waitFor({ timeout: 15000 }),
     liveHeading.waitFor({ timeout: 15000 }),
@@ -409,7 +425,7 @@ try {
   });
   await page.reload();
 
-  await page.getByRole("button", { name: "Load AAHK pilot", exact: true }).click();
+  await page.getByRole("button", { name: "Open 3 PDFs", exact: true }).click();
   await page.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
 
   await page.getByRole("button", { name: "Read document", exact: true }).nth(2).click();
@@ -511,8 +527,8 @@ try {
   await reviewPage.getByRole("tab", { name: "Evidence 1", exact: true }).waitFor();
   await reviewPage.getByRole("tab", { name: "Findings 0", exact: true }).click();
   await runAnalysis(reviewPage);
-  const firstFinding = reviewPage.getByRole("heading", { name: fakeFindings[0].id, exact: true }).locator("../..");
-  await reviewPage.getByRole("heading", { name: fakeFindings[0].id, exact: true }).waitFor();
+  const firstFinding = reviewPage.locator(`[data-finding-id="${fakeFindings[0].id}"]`);
+  await firstFinding.getByRole('heading',{name:'Different figures for one period'}).waitFor();
   assert.match(await firstFinding.innerText(), /Portfolio scope/);
   const record = async (card) => {
     await card.locator("select[name=decision]").selectOption("SUPPORTED");
@@ -527,7 +543,7 @@ try {
   assert.equal(await firstFinding.locator('[data-machine-alert="YES"]').count(), 1);
   assert.match(await firstFinding.innerText(), /Machine proposal/);
   assert.match(await firstFinding.innerText(), /Human decision/);
-  const secondFinding = reviewPage.getByRole("heading", { name: fakeFindings[1].id, exact: true }).locator("../..");
+  const secondFinding = reviewPage.locator(`[data-finding-id="${fakeFindings[1].id}"]`);
   assert.equal(await secondFinding.getByText('Alert raised', {exact:true}).count(), 1);
   await record(secondFinding);
   await reviewPage.getByRole("tab", { name: "Review queue 0", exact: true }).waitFor();
@@ -535,7 +551,9 @@ try {
   await reviewPage.getByRole("tab", { name: "Findings 2", exact: true }).click();
   await reviewPage.getByText("Stale", { exact: true }).waitFor();
   await reviewPage.getByRole("tab", { name: /^Report/ }).click();
-  await reviewPage.getByText(/Stale findings are excluded/).waitFor();
+  assert.match(await reviewPage.locator('[data-report-analysis=stale]').innerText(), /Stale findings are excluded/);
+  assert.match(await reviewPage.locator('[data-report-brief]').innerText(), /Stale findings are excluded/);
+  assert.equal(await reviewPage.locator('[data-report-brief] li').count(), 0);
   await reviewPage.getByRole("tab", { name: "Findings 2", exact: true }).click();
   await reviewPage.screenshot({ path: join(output, `${prefix}-resolved-findings.png`), fullPage: true });
   checks.push("Review isolates rules on the same claim, preserves machine badges and marks old snapshots stale for reports after reload");
@@ -557,6 +575,51 @@ try {
   assert.equal(paused.lastRunAt, previousRun);
   assert.equal(paused.autoRun, false);
   assert.equal(scheduledPosts, 1);
+  // Isolated transport fixtures: exercise the same schedule, consent, validation,
+  // UI and persistence as a live run. The separate guided test uses the real model.
+  await reviewPage.unroute('**/api/agent-plan');
+  await reviewPage.route('**/api/agent-plan', route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const step = route.request().postDataJSON().observations.length
+      ? {tool:'human_handoff', stop:'review'}
+      : {tool:'temporal_compare', reasonCode:'compare_periods'};
+    return route.fulfill({json:{model:'transport-test',steps:[step]}});
+  });
+  await reviewPage.addInitScript(() => {
+    const original = window.fetch;
+    window.qaBodies = [];
+    window.fetch = async (url, options) => {
+      if (options?.method !== 'POST' || !String(url).endsWith('/analyze')) return original(url, options);
+      window.qaBodies.push(options.body);
+      const status = JSON.parse(sessionStorage.getItem('qaStatus'))[window.qaBodies.length - 1];
+      return Response.json({contractVersion:'sentinel-analysis-v1',requestId:JSON.parse(options.body).requestId,findings:[]}, {status});
+    };
+  });
+  for (const statuses of [[503,200], [503,503], [429], [403]]) {
+    await reviewPage.evaluate(([key, lastRunAt, statuses]) => {
+      sessionStorage.setItem('qaStatus', JSON.stringify(statuses));
+      localStorage.setItem(key, JSON.stringify({ cadence:'daily', lastRunAt, configuredAt:lastRunAt, autoRun:true }));
+    }, [scheduleKey, previousRun, statuses]);
+    await reviewPage.reload();
+    await reviewPage.locator('[data-agent-tool=human_handoff]').waitFor({timeout:15000});
+    await reviewPage.waitForFunction(([key, previous]) => {
+      const state = JSON.parse(localStorage.getItem(key));
+      return !state.autoRun || state.lastRunAt !== previous;
+    }, [scheduleKey, previousRun]);
+    const successful = statuses.at(-1) === 200;
+    const state = await reviewPage.evaluate(key => JSON.parse(localStorage.getItem(key)), scheduleKey);
+    assert.equal(state.lastRunAt !== previousRun, successful);
+    assert.equal(state.autoRun, successful);
+    const bodies = await reviewPage.evaluate(() => window.qaBodies);
+    assert.equal(bodies.length, statuses.length);
+    assert.equal(new Set(bodies).size, 1);
+    const comparison = reviewPage.locator('[data-agent-tool=temporal_compare]');
+    assert.equal(await comparison.getAttribute('data-agent-http-attempts'), String(statuses.length));
+    assert.equal(await comparison.getAttribute('data-agent-state'), successful ? 'done' : 'error');
+    assert.match(await comparison.innerText(), /Model-selected reason:/);
+    if (successful) assert.match(await reviewPage.locator('[data-agent-tool=human_handoff]').innerText(), /Locally inferred reason:/);
+  }
+  checks.push('Injected HTTP faults: 503 retries once with identical input, 403 and 429 stop, attributed reasons display and only success advances the schedule');
   await reviewContext.close();
 
   const records = JSON.parse(
@@ -635,7 +698,7 @@ try {
   const extract = await extractContext.newPage();
   observe(extract);
   await extract.goto(baseUrl);
-  await extract.getByRole("button", { name: "Load AAHK pilot", exact: true }).click();
+  await extract.getByRole("button", { name: "Open 3 PDFs", exact: true }).click();
   await extract.getByRole("tab", { name: "Documents 3", exact: true }).waitFor();
   await extract.getByRole("button", { name: "Read document", exact: true }).nth(2).click();
   await extract.getByLabel("PDF page", { exact: true }).selectOption("6");
@@ -903,7 +966,7 @@ try {
   await guideDialog.waitFor();
   await assertAnchored(1, "bottom");
   assert.equal(await nextButton().isEnabled(), false, "Next must be locked before a source is loaded");
-  await guide.locator('[data-tour="source-choice"]').getByRole("button", { name: "Load DEV sample (AAHK 2023)", exact: true }).click();
+  await guide.locator('[data-tour="source-choice"]').getByRole("button", { name: "Explore AAHK example", exact: true }).click();
   await guide.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
   await guide.waitForTimeout(700);
   // Loading the pack changes the workspace: the quote box must follow the source choice.
@@ -946,6 +1009,10 @@ try {
   assert.ok(plans >= 2 && plans <= 5, `Feedback cycle made ${plans} calls`);
   assert.equal(await guide.locator('[data-agent-tool=temporal_compare]').count(),1);
   assert.equal(await guide.locator('[data-agent-tool=human_handoff]').count(),1);
+  const reasonRow = guide.locator('[data-agent-tool=temporal_compare]');
+  assert.match(await reasonRow.getAttribute('data-agent-reason-source'), /^(model|inferred)$/);
+  assert.match(await reasonRow.innerText(), /(Model-selected|Locally inferred) reason:/);
+  assert.equal(await reasonRow.getAttribute('data-agent-http-attempts'), null);
   checks.push('Bounded agent re-plans after tool results, compares once and stops at human handoff');
   await guide.waitForTimeout(700);
   // After consent, the analysis usually opens the Findings tab. When the
@@ -1228,7 +1295,7 @@ try {
   });
   await noKey.goto(baseUrl);
   await noKey.getByRole("button", { name: "No, go to workspace", exact: true }).click();
-  await noKey.getByRole("button", { name: "Load DEV sample (AAHK 2023)", exact: true }).first().click();
+  await noKey.getByRole("button", { name: "Explore AAHK example", exact: true }).first().click();
   await noKey.getByRole("tab", { name: "Documents 5", exact: true }).waitFor();
   await noKey.getByRole("button", { name: "Read document", exact: true }).nth(4).click();
   await noKey.getByLabel("PDF page", { exact: true }).selectOption("6");

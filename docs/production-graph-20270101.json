@@ -1,0 +1,117 @@
+{
+  "origin": "https://verigreen-analysis.vercel.app",
+  "expectedSha256": "13f34f7d1aa81cc4c33ab308fe154609ce467472b8d70b4fb6b7efcf2f720905",
+  "health": {
+    "status": "ok",
+    "engine": "verigreen-graph",
+    "version": "1.2.2",
+    "contract": "sentinel-analysis-v1",
+    "graphSchema": "sentinel-graph-v1",
+    "domainRules": [
+      "R1",
+      "R2",
+      "R3",
+      "R4"
+    ],
+    "genericRules": [
+      "G1",
+      "G2",
+      "G3",
+      "G4",
+      "G5",
+      "G6",
+      "G7",
+      "G8",
+      "G9"
+    ],
+    "genericRulesSha256": "13f34f7d1aa81cc4c33ab308fe154609ce467472b8d70b4fb6b7efcf2f720905"
+  },
+  "AAHK": {
+    "requestId": "audit2-AAHK-9f557569ab964effb0fe29409a5062d1",
+    "genericApplied": true,
+    "observations": 52,
+    "findings": {
+      "G9:AC1": {
+        "id": "F-G9-group-AAHK-7",
+        "rule": "G9",
+        "claimIds": [
+          "AC1a",
+          "AC1b"
+        ],
+        "evidenceIds": [
+          "ev-AC1a",
+          "ev-AC1b"
+        ],
+        "status": "SUPPORTED",
+        "alertDecision": "NO",
+        "reason": "Metric \"Estimated annual avoided emissions\" (bond group-AAHK) thay \u0111\u1ed5i t\u1eeb 17,500 tCO2e/year (2024-03-31) sang 17,100 tCO2e/year (2025-03-31): -400 tCO2e/year (-2.29%). \u0110\u00e2y l\u00e0 th\u00f4ng tin thay \u0111\u1ed5i theo k\u1ef3, kh\u00f4ng ph\u1ea3i m\u00e2u thu\u1eabn.",
+        "nextAction": "Ghi nh\u1eadn thay \u0111\u1ed5i theo k\u1ef3 khi vi\u1ebft b\u00e1o c\u00e1o; kh\u00f4ng \u0111\u1ed5i finding n\u00e0y th\u00e0nh c\u1ea3nh b\u00e1o m\u00e2u thu\u1eabn."
+      }
+    },
+    "T2": {
+      "expectedDelta": "-400 tCO2e/year",
+      "displayedDelta": "-400 tCO2e/year",
+      "percent": "-2.29%",
+      "deltaOK": true,
+      "percentOK": true
+    }
+  },
+  "CLP": {
+    "requestId": "audit2-CLP-bd8efe4e8dac44e4a87604c8b33bb41b",
+    "genericApplied": true,
+    "observations": 24,
+    "findings": {
+      "G6:ETL02": {
+        "id": "F-G6-group-CLP-1",
+        "rule": "G6",
+        "claimIds": [
+          "ETL02a",
+          "ETL02b"
+        ],
+        "evidenceIds": [
+          "ev-ETL02a",
+          "ev-ETL02b"
+        ],
+        "status": "UNVERIFIED",
+        "alertDecision": "NEEDS_REVIEW",
+        "reason": "Hai claim c\u00f9ng k\u1ef3 2024-12-31 c\u1ee7a metric \"Facility amount\" (bond group-CLP) ghi gi\u00e1 tr\u1ecb kh\u00e1c nhau: 1,795 HKD million (t\u1ea1i 2024-12-31) v\u00e0 1,514 HKD million (t\u1ea1i 2024-12-31).",
+        "nextAction": "\u0110\u1ed1i chi\u1ebfu b\u1ea3ng, m\u1ee5c v\u00e0 c\u01a1 s\u1edf t\u00ednh c\u1ee7a hai s\u1ed1 li\u1ec7u tr\u01b0\u1edbc khi k\u1ebft lu\u1eadn c\u00f3 m\u00e2u thu\u1eabn."
+      },
+      "G6:ETL04": {
+        "id": "F-G6-group-CLP-2",
+        "rule": "G6",
+        "claimIds": [
+          "ETL04a",
+          "ETL04b"
+        ],
+        "evidenceIds": [
+          "ev-ETL04a",
+          "ev-ETL04b"
+        ],
+        "status": "UNVERIFIED",
+        "alertDecision": "NEEDS_REVIEW",
+        "reason": "Hai claim c\u00f9ng k\u1ef3 2024-12-31 c\u1ee7a metric \"Facility amount\" (bond group-CLP) ghi gi\u00e1 tr\u1ecb kh\u00e1c nhau: 1,474 HKD million (t\u1ea1i 2024-12-31) v\u00e0 1,413 HKD million (t\u1ea1i 2024-12-31).",
+        "nextAction": "\u0110\u1ed1i chi\u1ebfu b\u1ea3ng, m\u1ee5c v\u00e0 c\u01a1 s\u1edf t\u00ednh c\u1ee7a hai s\u1ed1 li\u1ec7u tr\u01b0\u1edbc khi k\u1ebft lu\u1eadn c\u00f3 m\u00e2u thu\u1eabn."
+      }
+    }
+  },
+  "replays": {
+    "run-dev-replay-2025-12-31": {
+      "findings": 4,
+      "hostedSha256": "c590f5b39d5534a0a679b9264ead5e5432de7f1716547a8bb6dac0f2a832834c",
+      "compactSha256": "e9b460737c91e81291013f3a9e7b5f7ffabb8a8fd2da796abc131653580fb25b"
+    },
+    "run-dev-replay-2023-01-15": {
+      "findings": 0,
+      "hostedSha256": "f0fe86623d0ad61663c39ba0210ce9fe386cdd1b063393bc682dd686c39692fd",
+      "compactSha256": "9179cb318bee3c36ee42a5c7e6b39b67e34dae95db6014c4234b49b5d97cd92a"
+    },
+    "run-dev-replay-2024-09-01": {
+      "findings": 1,
+      "hostedSha256": "9d57ec4bd3b3b71d1bdac3c2c536b9746aa40bce851adaaceba5477a5b74789f",
+      "compactSha256": "6330b324b59866edb3b1acb0bcb2bc30ce59ce111d2dc3f3e9f36cbc9cdaebd5"
+    }
+  },
+  "passed": true,
+  "errors": []
+}

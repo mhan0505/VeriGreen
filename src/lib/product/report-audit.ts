@@ -1,5 +1,6 @@
 import { reportText } from "./report-locales.ts";
-import { publishedBy, reportAnalysisState, validateReportOutput, type ReportRequest } from "./report.ts";
+import { reportBriefMarkdown } from "./report-brief.ts";
+import { publishedBy, validateReportOutput, type ReportRequest } from "./report.ts";
 
 function checkSummary(draft: string, request: ReportRequest) {
   const check = validateReportOutput(draft, request.findings, request.analysis, true);
@@ -76,7 +77,7 @@ function reportFrame(request: ReportRequest) {
     `# ${record(request.title)}`,
     asOfDate ? labels.export(asOfDate) : labels.allDates,
     `${labels.claims}: ${claims.length} · ${labels.findings}: ${analysis?.findings.length ?? 0}`,
-    labels[reportAnalysisState(request)],
+    reportBriefMarkdown(request),
     `## ${labels.highlights}`,
   ].join("\n\n") + "\n\n";
   const human = (row: { reviewDecision: string | null; reviewReason: string | null }) =>

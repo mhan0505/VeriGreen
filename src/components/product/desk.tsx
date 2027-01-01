@@ -3,7 +3,10 @@ import { locales, translate, translateFinding, type Locale } from "./messages";
 import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { IssuerQuestions } from "./issuer-questions";
-import { StartReview } from "./start-review";
+import { RestoreRecords, StartReview } from "./start-review";
+import { findingTopic } from "./finding-topic";
+import { ReportBrief } from "./report-brief";
+import type { AgentAnalyze } from "@/lib/product/agent-cycle";
 import { lazy, Suspense } from "react";
 import { localizedValue, localizedMetric, shortId } from "./local-values";
 import { repeatedSignal } from "@/lib/product/follow-up";
@@ -51,6 +54,8 @@ import {
   Leaf,
   Link2,
   LoaderCircle,
+  Moon,
+  Sun,
   Plus,
   RotateCcw,
   Search,
@@ -484,13 +489,13 @@ function FindingDetails({
     <>
       {ordered.length > 0 && (
         <div
-          className="mt-4 rounded-lg border border-line bg-surface-2 p-4"
+          className="mt-4 rounded-lg bg-bg p-4 tabular-nums"
           data-story
           data-explainable
           data-explain-kind="finding"
           data-explain-title={rule || finding.id}
         >
-          <p className="text-xs font-medium uppercase tracking-wider text-muted">{t("Monitoring story")}</p>
+          <p className="font-semibold text-accent">{locale === "vi" ? "Đối chiếu nguồn" : locale === "zh" ? "來源比對" : "Source comparison"}</p>
           {ordered.length > 1 && sameMetric && first && last ? (
             <dl className="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
               <div>
@@ -664,6 +669,7 @@ function FindingDetails({
 
 export function ProductDesk() {
   const [locale, setLocale] = useState<Locale>("en");
+  const [dark, setDark] = useState(false);
   const [guide, setGuide] = useState<"ask" | "steps" | null>(null);
   const guideButton = useRef<HTMLButtonElement>(null);
   const runsLoadRef = useRef(0);
@@ -785,6 +791,7 @@ export function ProductDesk() {
   useEffect(() => {
     try {
       const savedLanguage = localStorage.getItem(languageKey);
+      setDark(localStorage.getItem("verigreen-theme") === "dark");
       if (savedLanguage === "en" || savedLanguage === "vi" || savedLanguage === "zh") setLocale(savedLanguage);
       const savedConsent = localStorage.getItem(graphConsentKey);
       setGraphConsent(savedConsent === "allowed" ? true : savedConsent === "declined" ? false : null);
@@ -802,6 +809,10 @@ export function ProductDesk() {
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-HK" : locale;
   }, [locale]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
 
   useEffect(() => {
     let active = true;
@@ -1310,7 +1321,7 @@ export function ProductDesk() {
     setDialog("bond");
   }
 
-  async function runAnalysis(keepAgentView = false, consentOverride = false) {
+  async function runAnalysis(keepAgentView = false, consentOverride = false, agentAnalyze?: AgentAnalyze) {
     const completedResult = await perform(t("Running graph analysis…"), async () => {
       // Sending workspace text to a graph service is opt-in. The approved DEV
       // replay file stays local and never leaves the browser.
@@ -1359,7 +1370,9 @@ export function ProductDesk() {
             provider.name === "file" && isPinnedDevReplay
               ? { ...request, requestId: `run-dev-replay-${request.asOfDate}` }
               : request;
-          const result = await provider.analyze(providerRequest, controller.signal);
+          const result = agentAnalyze
+            ? await agentAnalyze(provider, providerRequest, controller.signal)
+            : await provider.analyze(providerRequest, controller.signal);
           if (result.requestId !== providerRequest.requestId)
             throw new Error(t("AnalysisResult.requestId does not match the current request."));
           const source = provider.name;
@@ -1477,7 +1490,7 @@ export function ProductDesk() {
     const text = agent.agentCopy(locale);
     const cycle = await agent.runFeedbackCycle({
       workspace, objective: customGoal ?? text.goal, replayDate: asOfDate || null,
-      compare: () => runAnalysis(true, consentOverride),
+      compare: (analyze) => runAnalysis(true, consentOverride, analyze),
       readAnalyses: () => listAnalyses(5),
       progress: setAgentSteps,
     });
@@ -1488,8 +1501,9 @@ export function ProductDesk() {
     const analysisSummary = cycle.graph;
     const recordedSteps: AgentCycleRecord["steps"] = cycle.steps.map((step) => ({
       tool: step.tool, state: step.state,
-      reason: [step.model ?? (step.stop ? text.guard : text.local), text.result(step), ...(step.details ?? []),
-        ...(step.pages ?? []).map((page) => `${page.documentId}:${page.page}`)].join(" · "),
+      reason: [step.model ?? (step.stop ? text.guard : text.local), agent.agentReasonText(locale, step),
+        agent.agentAttemptText(locale, step), text.result(step), ...(step.details ?? []),
+        ...(step.pages ?? []).map((page) => `${page.documentId}:${page.page}`)].filter(Boolean).join(" · "),
     }));
     try {
       await appendAgentCycle({
@@ -2335,6 +2349,8 @@ export function ProductDesk() {
   }
 
   const disabled = !ready || !!busy || runningCycle || !storageReady;
+  const home = !workspace.bonds.length && !workspace.documents.length && !currentDoc && view !== "agent" && view !== "monitor" && guide !== "steps";
+  const themeLabel = locale === "vi" ? "Chế độ tối" : locale === "zh" ? "深色模式" : "Dark mode";
   return (
     <LocaleContext.Provider value={locale}>
     <div className="min-h-screen bg-bg text-fg">
@@ -2345,41 +2361,50 @@ export function ProductDesk() {
           </span>
         </div>
       )}
-      <header className="border-b border-line">
-        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-6">
+      <a href="#review-workspace" className="sr-only focus:not-sr-only focus:block focus:bg-surface focus:p-3 focus:text-accent">{locale === "vi" ? "Tới nội dung chính" : locale === "zh" ? "跳至主要內容" : "Skip to workspace"}</a>
+      <header className="border-b border-line bg-surface">
+        <div className={`mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3 lg:px-6 ${home ? "max-w-6xl" : "max-w-screen-2xl"}`}>
           <div className="flex items-center gap-3">
-            <div className="flex size-11 items-center justify-center rounded-xl border border-line bg-surface">
-              <Leaf size={22} className="text-accent" />
+            <div className="flex size-10 items-center justify-center rounded-xl bg-ink">
+              <Leaf size={22} className="text-mint" />
             </div>
             <div>
-              <h1 className="font-display text-3xl leading-none">VeriGreen</h1>
-              <p className="mt-1 text-xs text-muted">{locale === "vi" ? "Giám sát tài chính xanh và ESG" : locale === "zh" ? "綠色金融及 ESG 監察" : "Green finance & ESG monitoring"}</p>
+              <h1 className="font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">VeriGreen</h1>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <label className="flex items-center gap-2 text-sm text-muted">
+          <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+          <div className="flex items-center">
+            <Button variant="ghost" aria-label={themeLabel} aria-pressed={dark} title={themeLabel} className="w-11 px-0" onClick={() => {
+              setDark(!dark);
+              try { localStorage.setItem("verigreen-theme", dark ? "light" : "dark"); } catch { /* Keep this session's choice. */ }
+            }}>{dark ? <Sun size={18} /> : <Moon size={18} />}</Button>
+            <label className="relative flex items-center gap-2 text-sm text-muted">
               <span className="sr-only">{t("Language")}</span>
-              <select className={inputClass} value={locale} onChange={(event) => chooseLanguage(event.target.value as Locale)}>
+              <span className="flex size-11 items-center justify-center font-semibold uppercase text-accent sm:hidden" aria-hidden>{locale === "zh" ? "繁中" : locale}</span>
+              <select className={`${inputClass} max-w-40 border-transparent max-sm:absolute max-sm:inset-0 max-sm:cursor-pointer max-sm:opacity-0`} value={locale} onChange={(event) => chooseLanguage(event.target.value as Locale)}>
                 {Object.entries(locales).map(([key, label]) => (
                   <option key={key} value={key} lang={key === "zh" ? "zh-HK" : key}>{label}</option>
                 ))}
               </select>
             </label>
-            <Button ref={guideButton} variant="ghost" onClick={() => setGuide("steps")}>
-              <BookOpen size={16} />{t("Quick guide")}
+            <Button ref={guideButton} variant="ghost" className="px-3" aria-label={t("Quick guide")} title={t("Quick guide")} onClick={() => setGuide("steps")}>
+              <BookOpen size={17} /><span className="hidden sm:inline">{t("Quick guide")}</span>
             </Button>
+          </div>
+          {!home && <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:[&>button]:grow">
             <Button disabled={disabled} onClick={() => setDialog("bond")}>
               <Plus size={16} />
               {t("Add bond")}
             </Button>
-            <Button
+            {!!workspace.issuers.length && <Button
               variant="primary"
               disabled={disabled || !workspace.issuers.length}
               onClick={() => setDialog("upload")}
             >
               <FilePlus2 size={16} />
               {t("Import PDF")}
-            </Button>
+            </Button>}
+          </div>}
           </div>
         </div>
       </header>
@@ -2392,8 +2417,8 @@ export function ProductDesk() {
           onStepChange={changeGuideStep}
         />
       )}
-      <div className="product-layout mx-auto max-w-screen-2xl">
-        <aside className="product-sidebar flex min-w-0 flex-col border-b border-line lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:border-b-0 lg:border-r">
+      <div className={home ? "home-layout" : "product-layout mx-auto max-w-screen-2xl"}>
+        {!home && <aside className="product-sidebar flex min-w-0 flex-col border-b border-line bg-surface lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:border-b-0 lg:border-r">
       {guide !== "steps" && (
         <div className="order-last border-t border-line px-4 py-2 lg:py-3">
         <PassageHelper
@@ -2417,9 +2442,6 @@ export function ProductDesk() {
           <Button onClick={() => { setDocId(null); switchView("monitor"); setShowLibrary(false); }}>SLL & ESG</Button>
         </div>
         <div id="portfolio-nav" className={`${showLibrary || guide === "steps" ? "block" : "hidden"} min-h-0 flex-1 p-4 lg:block lg:overflow-y-auto lg:p-5`}>
-          <Button className="mb-4 hidden w-full justify-start lg:inline-flex" data-monitor-open onClick={() => { setDocId(null); switchView("monitor"); }}>
-            <Leaf size={16} className="text-accent" />{locale === "vi" ? "Cam kết SLL và ESG" : locale === "zh" ? "SLL 與 ESG 承諾" : "SLL & ESG commitments"}
-          </Button>
           <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{t("Watchlist")}</p>
           <Button
             variant="ghost"
@@ -2459,11 +2481,11 @@ export function ProductDesk() {
               </Button>
             ))}
           </div>
+          <Button variant="ghost" className="mt-2 hidden w-full justify-start lg:inline-flex" data-monitor-open onClick={() => { setDocId(null); switchView("monitor"); }}>
+            <Leaf size={16} className="text-accent" />{locale === "vi" ? "Cam kết SLL và ESG" : locale === "zh" ? "SLL 與 ESG 承諾" : "SLL & ESG commitments"}
+          </Button>
           <div className="mt-4 border-t border-line pt-3">
-            <p className="hidden text-xs font-medium text-fg lg:block">{t("Your browser workspace")}</p>
-            <p className="mt-2 hidden text-xs leading-relaxed text-muted lg:block">
-              {t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}
-            </p>
+            <p className="hidden text-xs font-semibold text-muted lg:block">{t("Your browser workspace")}</p>
             <div className="flex flex-wrap gap-2 lg:mt-4 lg:flex-col">
               <div data-tour="source-choice" className="flex flex-col gap-2">
                 <Button className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
@@ -2472,13 +2494,13 @@ export function ProductDesk() {
                 </Button>
                 <Button
                   className="justify-start"
-                  variant="primary"
+                  variant="ghost"
                   disabled={disabled}
                   data-tour="load-dev"
                   onClick={importDevPack}
                 >
-                  <Plus size={14} />
-                  {t("Load DEV sample (AAHK 2023)")}
+                  <BookOpen size={15} />
+                  {t("Explore AAHK example")}
                 </Button>
               </div>
               {workspace.documents.length > 0 && (
@@ -2501,23 +2523,10 @@ export function ProductDesk() {
                   {t("Export records")}
                 </Button>
               )}
-              <label className="inline-flex min-h-11 cursor-pointer items-center justify-start gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium hover:bg-surface-2 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40">
-                <ArrowDownToLine size={14} />
-                {t("Import records (.json)")}
-                <input
-                  type="file"
-                  accept=".json,application/json"
-                  className="sr-only"
-                  disabled={disabled}
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    if (file) void importRecords(file);
-                    event.currentTarget.value = "";
-                  }}
-                />
-              </label>
+              <RestoreRecords locale={locale} disabled={disabled} restore={importRecords} />
               <Button
                 className="justify-start"
+                variant="ghost"
                 disabled={disabled || !workspace.documents.length}
                 onClick={() => setDialog("export")}
               >
@@ -2525,6 +2534,7 @@ export function ProductDesk() {
                 {t("Export analysis input")}
               </Button>
             </div>
+            <p className="mt-3 hidden text-xs leading-relaxed text-muted lg:block">{t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}</p>
             {auditLog.length > 0 && (
               <details className="mt-5 border-t border-line pt-4 text-xs" data-audit-log>
                 <summary className="cursor-pointer text-muted">
@@ -2552,22 +2562,22 @@ export function ProductDesk() {
             )}
           </div>
         </div>
-        </aside>
+        </aside>}
 
-        <main className="min-w-0 p-4 lg:px-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <main id="review-workspace" tabIndex={-1} className="min-w-0 p-4 lg:px-6">
+          {!home && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="break-words font-display text-3xl leading-tight">
+              <h2 className="break-words text-xl font-semibold leading-tight tracking-tight lg:text-2xl">
                 {view === "monitor" ? (locale === "vi" ? "Theo dõi cam kết" : locale === "zh" ? "承諾監察" : "Commitment monitoring") : view === "agent" ? t("Monitoring agent") : activeBond ? activeBond.name : workspace.documents.length ? t("Disclosure monitoring") : t("Evidence starts here.")}
               </h2>
             </div>
             {workspace.documents.length > 0 && !currentDoc && view !== "monitor" && (
-              <label className="relative w-full sm:w-72">
+              <label className="relative w-full sm:w-80">
                 <Search size={15} className="absolute left-3 top-4 text-muted" />
                 <Input aria-label={t("Search workspace")} className="pl-9" placeholder={t("Search documents or claims")} value={query} onChange={(event) => setQuery(event.target.value)} />
               </label>
             )}
-          </div>
+          </div>}
           {activeBond && view !== "monitor" && (
             <details className="mb-2 text-sm">
               <summary className="cursor-pointer py-1.5 text-muted">
@@ -2607,7 +2617,7 @@ export function ProductDesk() {
           {!ready ? (
             <Panel>{t("Restoring your workspace…")}</Panel>
            ) : !workspace.documents.length && !currentDoc && view !== "agent" && view !== "monitor" ? (
-            <StartReview locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot} monitor={() => switchView("monitor")} />
+            <StartReview locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot} restore={home ? importRecords : undefined} monitor={() => switchView("monitor")} />
           ) : view === "documents" && currentDoc && currentPage ? (
             <>
               <div className="sticky top-0 z-20 mb-4 bg-bg py-1.5">
@@ -2930,11 +2940,10 @@ export function ProductDesk() {
                 </Suspense>
               </Tabs.Content>
               <Tabs.Content value="agent">
-                <Panel className="mb-4 border-accent/50">
+                <Panel className="mb-4">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="max-w-3xl">
-                      <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-accent"><Sparkles size={15} />{t("Monitoring agent")}</p>
-                      <h3 className="mt-2 font-display text-3xl">{t("What changed, and what needs attention?")}</h3>
+                      <h3 className="font-display text-xl font-semibold sm:text-2xl">{t("What changed, and what needs attention?")}</h3>
                       <p className="mt-2 text-sm text-muted">{agentText?.intro}</p>
                     </div>
                     <Badge accent>{workspace.documents.length ? t("Ready for a review cycle") : t("Waiting for sources")}</Badge>
@@ -2945,12 +2954,13 @@ export function ProductDesk() {
                     </Field>
                     <div className="flex flex-wrap gap-2">
                        {workspace.documents.length === 0 && <Button variant="primary" data-tour="source-start" disabled={disabled} onClick={startOwnDocuments}><FilePlus2 size={15} />{t("Add my bond and source")}</Button>}
-                       {workspace.documents.length === 0 && <Button disabled={disabled} onClick={importDevPack}><Plus size={15} />{t("Load DEV sample (AAHK 2023)")}</Button>}
+                       {workspace.documents.length === 0 && <Button disabled={disabled} onClick={importDevPack}><Plus size={15} />{t("Explore AAHK example")}</Button>}
                       <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || !agentUI || !workspace.documents.length || agentGoal.trim().length < 8} onClick={() => void runAgentCycle()}>{runningCycle ? <LoaderCircle size={15} className="motion-safe:animate-spin" /> : <Sparkles size={15} />}{t("Run monitoring cycle")}</Button>
                     </div>
                   </div>
                   <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? agentText?.limits : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")} · {asOfDate || t("Document review")}</p>
-                  <div className="mt-5 border-t border-line pt-4" data-monitor-schedule>
+                  <details className="mt-3 border-t border-line text-sm" data-monitor-schedule open={schedule.autoRun || schedule.cadence !== "off" || undefined}>
+                    <summary className="pt-3 font-medium text-accent">{t("Review reminder")} · {schedule.cadence === "off" ? t("Off") : t(schedule.cadence[0].toUpperCase() + schedule.cadence.slice(1))}</summary>
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <label className="flex flex-col gap-1 text-xs font-medium text-muted">
                         {t("Review reminder")}
@@ -3011,7 +3021,7 @@ export function ProductDesk() {
                     <p className="mt-2 text-xs text-muted">
                       {t("Local scheduler: reminders and opt-in auto-run work only while this tab is open; nothing runs in the background or when the tab is closed.")}
                     </p>
-                  </div>
+                  </details>
                   {!workspace.documents.length && <p className="mt-2 text-sm text-muted">{t("No DEV package is required. Add your bond and import a PDF to begin; the agent will not create a finding until source-backed claims exist.")}</p>}
                   {!!workspace.documents.length && !workspace.claims.length && (
                     <Panel className="mt-4 border-line bg-surface-2">
@@ -3032,8 +3042,8 @@ export function ProductDesk() {
                     ) : <p className="mt-4 text-sm text-muted">{t("Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.")}</p>}
                   </Panel>
                   <div className="flex flex-col gap-4">
-                    <Panel>
-                      <h3 className="text-lg font-medium">{t("Available tools")}</h3>
+                    <details className="rounded-xl border border-line bg-surface px-5 py-2" open={!agentRun || undefined}>
+                      <summary className="font-semibold">{t("Available tools")}</summary>
                       <ul className="mt-3 flex flex-col gap-3 text-sm">
                         <li><strong>{t("Source inventory")}</strong><span className="mt-1 block text-xs text-muted">{t("Counts documents and claims already in this workspace.")}</span></li>
                         <li><strong>{t("Evidence checks")}</strong><span className="mt-1 block text-xs text-muted">{t("Checks recorded values, units, periods and scopes against cited page text.")}</span></li>
@@ -3042,9 +3052,9 @@ export function ProductDesk() {
                         <li><strong>{agentText?.names.draft_followup}</strong><span className="mt-1 block text-xs text-muted">{agentText?.followup}</span></li>
                         <li><strong>{t("Human review")}</strong><span className="mt-1 block text-xs text-muted">{t("Keeps uncertain cases in the review queue for a person to decide.")}</span></li>
                       </ul>
-                    </Panel>
-                    <Panel>
-                      <h3 className="text-lg font-medium">{t("Current handoff")}</h3>
+                    </details>
+                    <Panel className={currentHandoff ? "order-first bg-surface-2" : undefined}>
+                      <h3 className="text-lg font-semibold">{t("Current handoff")}</h3>
                       <p className="mt-2 text-sm text-muted">{currentHandoff ? `${currentHandoff.result.findings.length} ${t("findings")} · ${currentHandoff.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "YES").length} ${t("YES alerts")} · ${currentHandoff.result.findings.filter((finding) => findingState(workspace, finding).alertDecision === "NEEDS_REVIEW").length} ${t("need human review")}` : t("No graph result is attached to this cycle yet.")}</p>
                       {currentHandoff && <Button className="mt-4" onClick={() => setView("findings")}>{t("Open findings and review")}</Button>}
                     </Panel>
@@ -3055,7 +3065,6 @@ export function ProductDesk() {
                 <div className="mb-2 flex flex-wrap items-end gap-3">
                     <Field
                       label={t("Replay as-of date (optional)")}
-                      hint={t("Unknown publication dates are excluded from historical replay.")}
                     >
                       <Input
                         data-tour="asof-date"
@@ -3077,6 +3086,7 @@ export function ProductDesk() {
                       <Search size={15} />
                       {t("Run analysis")}
                     </Button>
+                    <p className="max-w-xs self-center text-xs leading-relaxed text-muted sm:self-end sm:pb-1">{t("Unknown publication dates are excluded from historical replay.")}</p>
                 </div>
                 <div className="analysis-tools grid items-start gap-x-2">
                 <EngineStatusPanel
@@ -3150,18 +3160,17 @@ export function ProductDesk() {
                 ) : (
                   <div className="flex flex-col gap-4">
                     {analysis.result.findings.length > 1 && (
-                      <nav className="flex flex-wrap items-center gap-2" aria-label={t("Findings")}>
-                        {sortFindingsForTriage(analysis.result.findings).map(row => (
-                          <Button key={row.id} variant="ghost" className="border border-line px-2.5 text-xs" onClick={() => {
+                      <nav className="flex flex-wrap items-center gap-1" aria-label={t("Findings")}>
+                        {sortFindingsForTriage(analysis.result.findings).map((row, i) => (
+                          <Button key={row.id} title={row.id} variant="ghost" className="px-2 text-sm" onClick={() => {
                             const heading = document.getElementById(`finding-${row.id}`);
                             heading?.focus({ preventScroll: true });
                             heading?.scrollIntoView({ block: "start" });
                           }}>
-                            {ruleOfFinding(row.id) || shortId(row.id)}
+                            <span className="text-xs tabular-nums text-accent">{i + 1}.</span>{findingTopic(row.id, locale)}
                             {findingState(workspace, row).alertDecision !== "NO" && <AlertTriangle aria-label={t("Needs human review")} size={14} className="text-amber-300"/>}
                           </Button>
                         ))}
-                        <span className="text-xs text-muted">{t("Findings")} · {analysis.result.findings.length}</span>
                       </nav>
                     )}
                     {sortFindingsForTriage(analysis.result.findings).map((finding) => {
@@ -3176,19 +3185,15 @@ export function ProductDesk() {
                       return (
                         <Panel key={finding.id} data-finding-id={finding.id} data-machine-status={finding.status} data-machine-alert={finding.alertDecision} data-human-decision={review?.decision ?? "none"}>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 tabIndex={-1} id={`finding-${finding.id}`} title={finding.id} className="mr-auto scroll-mt-8 text-lg font-medium">{shortId(finding.id)}</h3>
-                            {ruleOfFinding(finding.id) && (
-                              <Badge accent>{ruleOfFinding(finding.id)}</Badge>
-                            )}
+                            <h3 tabIndex={-1} id={`finding-${finding.id}`} title={finding.id} className="mr-auto scroll-mt-8 text-xl font-semibold tracking-tight">{findingTopic(finding.id, locale)}</h3>
                             {previousRun && !analysisStale && repeatedSignal(finding, previousRun.result.findings) && (
                               <Badge data-repeat-signal>{locale === "vi" ? "Không đổi so với lần trước" : locale === "zh" ? "與上次相同" : "Unchanged since prior run"}</Badge>
                             )}
-                            <Badge
-                              tone="muted"
+                            <span className="text-xs text-muted"
                               title={t("Machine proposal - the rule engine's status; not a human decision")}
                             >
                               {t("Machine proposal")}
-                            </Badge>
+                            </span>
                             <Badge
                               tone={
                                 machineStatus === "UNVERIFIED"
@@ -3225,9 +3230,9 @@ export function ProductDesk() {
                             )}
                           </div>
                           {review && <p className="mt-2 break-words text-sm">{t("Human decision")}: {review.reason}</p>}
-                          <p className="mt-2 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")}</p>
-                            <p className="mt-4 text-sm leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>
-                           <p className="mt-2 text-sm text-muted">{t("Next action:")} {" "}{translateFinding(locale, finding.nextAction)}</p>
+                          <p className="mt-1 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")} · {shortId(finding.id)}</p>
+                          <p className="mt-4 max-w-prose leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>
+                          <p className="mt-3 border-l-2 border-accent pl-3 text-sm leading-relaxed"><strong className="font-semibold text-accent">{t("Next action:")}</strong> {translateFinding(locale, finding.nextAction)}</p>
                           <FindingDetails
                             finding={finding}
                             claims={relatedClaims}
@@ -3308,8 +3313,8 @@ export function ProductDesk() {
                   </p>
                   {!workspace.documents.some((doc) => doc.origin === "PINNED_PILOT") && (
                     <div className="flex flex-wrap gap-2">
-                      <Button disabled={disabled} onClick={importPilot}>{t("Load AAHK pilot")}</Button>
-                      <Button disabled={disabled} onClick={importDevPack}>{t("Load DEV sample (AAHK 2023)")}</Button>
+                      <Button disabled={disabled} onClick={importPilot}>{t("Open 3 PDFs")}</Button>
+                      <Button disabled={disabled} onClick={importDevPack}>{t("Explore AAHK example")}</Button>
                     </div>
                   )}
                 </div>
@@ -3418,6 +3423,7 @@ export function ProductDesk() {
               </Tabs.Content>
               <Tabs.Content value="report">
                 <div className="flex flex-col gap-4">
+                  <ReportBrief request={scopedReportRequest(workspace, reconciliation, scope, reportTitle, locale)} />
                   <Panel>
                     <h3 className="text-lg">{t("Generate report from selected claims and analysis findings")}</h3>
                     <p className="mt-2 max-w-3xl text-xs leading-relaxed text-muted">
@@ -3615,12 +3621,12 @@ export function ProductDesk() {
               </Tabs.Content>
             </Tabs.Root>
           )}
-          <footer className="mt-8 flex items-start gap-2 border-t border-line pt-4 text-xs text-muted">
+          {!home && <footer className="mt-8 flex items-start gap-2 border-t border-line pt-4 text-xs text-muted">
             <ShieldCheck size={15} className="shrink-0" />
             <p>
               {locale === "vi" ? "Thông tin chờ người rà soát. Kết quả đến từ dịch vụ đồ thị hoặc tệp mẫu đã duyệt. Phân tích lịch sử yêu cầu ngày công bố." : locale === "zh" ? "陳述須經人工覆核。分析結果來自圖譜服務或已核准的重播檔案。歷史分析須有發布日期。" : "Claims await human review. Findings come from the graph service or an approved replay file. Historical analysis requires a publication date."}
             </p>
-          </footer>
+          </footer>}
         </main>
       </div>
 

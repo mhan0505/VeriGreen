@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
-import { Button, Panel } from "@/components/ui/product";
+import { Button } from "@/components/ui/product";
 import type { Locale } from "./messages";
 
 type TourStep = {
@@ -30,7 +30,7 @@ type TourCopy = {
 const guide: Record<Locale, TourCopy> = {
   en: {
     question: "First time using VeriGreen?",
-    intro: "Follow this hands-on guide. Use each highlighted control, then continue to the next review step.",
+    intro: "Try six steps from opening a report to checking a quote.",
     yes: "Show me the controls",
     no: "No, go to workspace",
     skip: "Skip guide",
@@ -41,7 +41,7 @@ const guide: Record<Locale, TourCopy> = {
     actionHint: "Use the highlighted control, then continue.",
     targetMissing: "Preparing this control…",
     steps: [
-      { target: "source-choice", title: "Add a source", body: "A DEV sample is optional. Add the bond you monitor and import its first source PDF, or choose the sample if you only want a guided demo.", action: "click" },
+      { target: "source-choice", title: "Choose a starting point", body: "Choose Explore AAHK example to try five public documents, or add your own bond and PDF.", action: "click" },
       { target: "agent-tab", title: "Open the monitoring agent", body: "The agent plans a review cycle and coordinates source checks, graph comparison and human handoff.", action: "click" },
       { target: "agent-objective", title: "Set the monitoring objective", body: "State which changes matter to this review. The objective and workspace counts are sent to the configured planning model.", action: "change" },
       { target: "run-agent-cycle", title: "Run an agent cycle", body: "The model chooses from the available tools. VeriGreen validates graph results and leaves review decisions to a person.", action: "click" },
@@ -51,7 +51,7 @@ const guide: Record<Locale, TourCopy> = {
   },
   vi: {
     question: "Bạn dùng VeriGreen lần đầu?",
-    intro: "Hãy làm theo hướng dẫn thực hành. Dùng control được viền sáng rồi tiếp tục sang bước rà soát kế tiếp.",
+    intro: "Thử 6 bước từ mở báo cáo đến kiểm tra trích dẫn.",
     yes: "Chỉ cho tôi các nút",
     no: "Vào không gian làm việc",
     skip: "Bỏ qua hướng dẫn",
@@ -59,20 +59,20 @@ const guide: Record<Locale, TourCopy> = {
     next: "Tiếp theo",
     done: "Hoàn tất hướng dẫn",
     step: "Bước",
-    actionHint: "Hãy dùng control được viền sáng rồi chọn tiếp tục.",
-    targetMissing: "Đang chuẩn bị control này…",
+    actionHint: "Thao tác ở vùng được đánh dấu rồi chọn Tiếp theo.",
+    targetMissing: "Đang chuẩn bị bước này…",
     steps: [
-      { target: "source-choice", title: "Thêm nguồn của bạn", body: "Không bắt buộc phải có gói DEV. Thêm trái phiếu bạn đang theo dõi và nhập PDF nguồn đầu tiên; nếu chỉ muốn xem demo thì chọn gói mẫu.", action: "click" },
+      { target: "source-choice", title: "Chọn tài liệu", body: "Chọn Mở ví dụ AAHK để thử với 5 tài liệu công khai, hoặc thêm trái phiếu và tệp PDF của bạn.", action: "click" },
       { target: "agent-tab", title: "Mở agent giám sát", body: "Agent lập kế hoạch rà soát và điều phối kiểm tra nguồn, so sánh đồ thị, rồi bàn giao cho người rà soát.", action: "click" },
       { target: "agent-objective", title: "Đặt mục tiêu giám sát", body: "Nêu loại thay đổi cần chú ý. Mục tiêu và số lượng hồ sơ được gửi tới mô hình lập kế hoạch đã cấu hình.", action: "change" },
-      { target: "run-agent-cycle", title: "Chạy một lượt agent", body: "Mô hình chọn các công cụ có sẵn. VeriGreen kiểm tra kết quả đồ thị và để con người quyết định review.", action: "click" },
+      { target: "run-agent-cycle", title: "Bắt đầu kiểm tra", body: "Trợ lý chọn từng công cụ dựa trên kết quả vừa nhận. Bạn là người đưa ra quyết định cuối cùng.", action: "click" },
       { target: "findings-tab", title: "Rà soát phát hiện đồ thị", body: "Mở phát hiện để kiểm tra phân loại và bằng chứng gắn nguồn trước khi quyết định bước tiếp theo.", action: "click" },
       { target: "first-evidence", fallbackTargets: ["first-evidence-reader"], title: "Kiểm tra một bản ghi nguồn", body: "Mở một bản ghi để xem nguyên văn, rồi dùng liên kết đọc PDF được viền sáng để đối chiếu bố cục trang gốc. Thiếu thông tin không đủ để kết luận tẩy xanh.", action: "click" },
     ],
   },
   zh: {
     question: "首次使用 VeriGreen？",
-    intro: "請跟隨互動指南。使用每個已標示的控制項，再繼續下一個覆核步驟。",
+    intro: "透過六個步驟，從開啟報告到核對引文。",
     yes: "顯示控制項",
     no: "前往工作區",
     skip: "略過指南",
@@ -207,7 +207,7 @@ export function QuickGuide({
       target = found.element;
       anchorName = found.name;
       setAnchorTarget(anchorName);
-      target.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+      target.scrollIntoView({ block: "center", inline: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       previousOutline = target.style.outline;
       previousOffset = target.style.outlineOffset;
       target.style.outline = "3px solid var(--color-accent)";
@@ -290,17 +290,17 @@ export function QuickGuide({
 
   if (asking) {
     return (
-      <section aria-labelledby="quick-guide-title" className="mx-auto max-w-screen-2xl px-5 pt-5 lg:px-8">
-        <Panel className="flex flex-wrap items-end justify-between gap-5 border-l-4 border-l-accent">
-          <div className="max-w-2xl">
-            <h2 id="quick-guide-title" className="font-display text-2xl">{copy.question}</h2>
-            <p className="mt-2 text-sm text-muted">{copy.intro}</p>
+      <section aria-labelledby="quick-guide-title" className="bg-surface-2">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 lg:px-6">
+          <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+            <h2 id="quick-guide-title" className="font-semibold">{copy.question}</h2>
+            <p className="hidden text-muted md:block">{copy.intro}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" onClick={onClose}>{copy.no}</Button>
-            <Button variant="primary" onClick={onStart}>{copy.yes}</Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" className="px-2 text-accent underline underline-offset-4" onClick={onStart}>{copy.yes}<ArrowRight size={15}/></Button>
+            <Button variant="ghost" aria-label={copy.no} title={copy.no} className="w-11 px-0" onClick={onClose}><X size={18}/></Button>
           </div>
-        </Panel>
+        </div>
       </section>
     );
   }
@@ -330,9 +330,7 @@ export function QuickGuide({
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-accent">{copy.step} {step + 1} / {copy.steps.length}</p>
           <h2 id="quick-guide-title" className="mt-1 text-base font-semibold">{current.title}</h2>
-          <blockquote className="mt-2 border-l-2 border-accent pl-3 text-sm leading-relaxed text-muted">
-            “{current.body}”
-          </blockquote>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{current.body}</p>
           <p className="mt-3 text-xs font-medium text-accent">
             {targetReady ? copy.actionHint : copy.targetMissing}
           </p>

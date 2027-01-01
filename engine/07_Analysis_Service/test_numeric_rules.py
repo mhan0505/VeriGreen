@@ -44,11 +44,49 @@ class NumericRules(unittest.TestCase):
                             ("different", "HKD million"), ("20", "unknown")]:
             self.assertEqual(self.g6([("100", "HKD million"), (value, unit)]), [])
 
+    def test_missing_evidence_requires_review(self):
+        finding, = self.g6([("100", "HKD million"), ("100", "HKD million"), ("150", "HKD million")])
+        self.assertEqual((finding["status"], finding["alertDecision"]), ("UNVERIFIED", "NEEDS_REVIEW"))
+        self.assertIn("150 HKD million", finding["reason"])
+
+    def source_graph(self):
+        g = graph([("90", "HKD million"), ("100", "HKD million"), ("150", "HKD million"),
+                   ("200", "HKD million", {"basis": "COMMITMENT"})])
+        text = "Allocated proceeds: 100 HKD million\nAllocated proceeds: 150 HKD million"
+        nodes, edges = g.nodes, []
+        for index, quote in enumerate(text.splitlines(), 1):
+            cid, eid = f"C{index}", f"E{index}"
+            g.claims[cid].update(documentId="D", text=quote, evidenceIds=[eid])
+            nodes.append(dict(id=eid, type="Evidence", documentId="D", page=2, pageText=text, quote=quote))
+            edges.append(dict(type="EVIDENCE_FOR", **{"from": eid, "to": cid}))
+        return Graph(dict(nodes=nodes, edges=edges))
+
     def test_real_conflict_including_third_claim(self):
-        findings = self.g6([("100", "HKD million"), ("100", "HKD million"), ("150", "HKD million")])
-        self.assertEqual(len(findings), 1)
-        self.assertEqual(findings[0]["alertDecision"], "YES")
-        self.assertIn("150 HKD million", findings[0]["reason"])
+        finding, = rule_g6_period_contradiction(self.source_graph(), "B1", {})
+        self.assertEqual((finding["status"], finding["alertDecision"]), ("CONTRADICTED", "YES"))
+        self.assertEqual(finding["claimIds"], ["C1", "C2"])
+        self.assertEqual(finding["evidenceIds"], ["E1", "E2"])
+
+    def test_uncertain_context_never_escalates(self):
+        for target, changes in [
+            ("C2", dict(extractionUncertainty={"kind": "SCOPE_AMBIGUOUS"})),
+            ("C2", dict(eventDate="2024-11-30")), ("C2", dict(valueRaw="50")),
+            ("E2", dict(pageText=None)), ("E2", dict(quote="150 HKD million")),
+            ("E2", dict(page=3)), ("E2", dict(documentId="Other")),
+            ("both", dict(scope="UNKNOWN")), ("both", dict(basis="UNKNOWN")),
+            ("both", dict(scopeDescription="")),
+        ]:
+            with self.subTest(changes=changes):
+                g = self.source_graph()
+                del g.claims["C0"]
+                del g.claims["C3"]
+                if target == "both":
+                    for c in g.claims.values():
+                        c.update(changes)
+                else:
+                    (g.claims if target.startswith("C") else g.evidence)[target].update(changes)
+                finding, = rule_g6_period_contradiction(g, "B1", {})
+                self.assertEqual((finding["status"], finding["alertDecision"]), ("UNVERIFIED", "NEEDS_REVIEW"))
 
     def test_mixed_basis_does_not_hide_actual_conflict(self):
         self.assertEqual(len(self.g6([("100", "HKD million"), ("150", "HKD million"),

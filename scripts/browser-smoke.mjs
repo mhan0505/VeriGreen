@@ -118,6 +118,12 @@ try {
       await page.locator(process.env.BROWSER_SMOKE_READY_SELECTOR).first().waitFor({
         state: "visible", timeout: timeoutMs,
       });
+      // The workspace mounts after local storage resolves. Its public report
+      // image may have just started loading even though the guide is visible.
+      await page.waitForFunction(() => Array.from(document.images).every(img =>
+        img.loading === 'lazy' || (img.complete && img.naturalWidth > 0)), null, { timeout: timeoutMs });
+      await page.evaluate(() => Promise.all(Array.from(document.images)
+        .filter(img => img.loading !== 'lazy').map(img => img.decode())));
     }
 
     const title = await page.title();

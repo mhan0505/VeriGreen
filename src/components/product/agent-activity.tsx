@@ -3,9 +3,10 @@ import { Button } from "@/components/ui/product";
 import { agentCopy } from "./agent-copy";
 import { localizedMetric, shortId } from "./local-values";
 import type { AgentProgress } from "@/lib/product/agent-cycle";
+import { agentReasonText, agentAttemptText } from "@/lib/product/agent-reasons";
 import { translate, type Locale } from "./messages";
 
-export { agentCopy };
+export { agentCopy, agentReasonText, agentAttemptText };
 export { cycleAudit, runFeedbackCycle } from "@/lib/product/agent-cycle";
 export type { AgentProgress };
 
@@ -21,14 +22,14 @@ export function AgentActivity({ cycle, locale, openPage, disabled }: {
   const last = steps.at(-1);
   return (
     <div className="mt-4 text-sm [overflow-wrap:anywhere]" data-agent-activity data-agent-calls={cycle.calls}>
-      <p className="font-medium">{cycle.objective}</p>
+      <p className="font-semibold">{cycle.objective}</p>
       <p className="mt-1 text-xs leading-relaxed text-muted">
         {cycle.replayDate || t("Document review")} · {t("Documents")}: {inventory.documents} · {t("Claims")}: {inventory.claims} · {t("Evidence")}: {inventory.evidence} · {text.calls}: {cycle.calls}/5
       </p>
       <p role="status" aria-atomic="true" className="sr-only">
         {last && `${steps.length}/6 · ${text.names[last.tool]} · ${text.result(last)}`}
       </p>
-      <ol className="mt-4 divide-y divide-line">
+      <ol className="mt-2 divide-y divide-line">
         {steps.map((step, i) => (
           <li
             key={`${i}-${step.tool}`}
@@ -36,21 +37,19 @@ export function AgentActivity({ cycle, locale, openPage, disabled }: {
             data-agent-state={step.state}
             data-agent-stop={step.stop}
             data-agent-source={step.graph?.source}
-            className="flex gap-3 py-4"
+            data-agent-request-id={step.graph?.requestId}
+            data-agent-reason={step.reasonCode}
+            data-agent-reason-source={step.reasonSource}
+            data-agent-http-attempts={step.httpAttempts}
+            className="flex gap-3 py-3"
           >
-            <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full border border-line text-xs text-accent">
+            <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-accent">
               {step.state === "active" ? <LoaderCircle size={14} className="motion-safe:animate-spin" /> : i + 1}
             </span>
             <div className="min-w-0 flex-1 space-y-1">
-              <h4 className="font-medium">{text.names[step.tool]}</h4>
-              {step.tool !== "planning" && (
-                <p className="text-xs text-muted">
-                  {step.model && `${t("Agent planner")} · ${step.model}`}
-                  {!step.model && step.stop && text.guard}
-                  {step.tool !== "temporal_compare" && !step.stop && `${step.model ? " · " : ""}${text.local}`}
-                  {step.graph && ` · ${[step.graph.requestId, step.graph.engineVersion].filter(Boolean).join(" · ")}`}
-                </p>
-              )}
+              <h4 className="font-semibold text-accent">{text.names[step.tool]}</h4>
+              {step.reasonCode && <p className="text-xs leading-relaxed text-muted">{agentReasonText(locale, step)}</p>}
+              {step.httpAttempts && <p className="text-xs text-muted">{agentAttemptText(locale, step)}</p>}
               <p data-agent-result className="whitespace-pre-line leading-relaxed">
                 {step.stop && `${text.stop} · `}{text.result(step)}
               </p>
@@ -69,6 +68,13 @@ export function AgentActivity({ cycle, locale, openPage, disabled }: {
           </li>
         ))}
       </ol>
+      {steps.some(s => s.model || s.graph) && <details className="border-t border-line text-xs text-muted">
+        <summary>{t("Audit trail")}</summary>
+        {steps.map((s, i) => s.tool === "planning" ? null : <p className="mb-2" key={s.tool}>{i + 1}. {[
+          s.model ? `${t("Agent planner")} · ${s.model}` : s.stop ? text.guard : undefined,
+          s.tool !== "temporal_compare" && !s.stop && text.local, s.reasonCode, s.graph?.requestId, s.graph?.engineVersion,
+        ].filter(Boolean).join(" · ")}</p>)}
+      </details>}
     </div>
   );
 }

@@ -1,0 +1,290 @@
+{
+  "startedUtc": "2027-01-01T07:16:51.786Z",
+  "origin": "https://baseproduct.vercel.app",
+  "node": "v24.8.0",
+  "localHead": "9783f692412e76ff824916e0378264f38d3d9988",
+  "scriptSha256": "d4bf972b3b0cc228fa0c8e41e96a38ee71c1b5fe7bdf385ecb390b5dd6644e99",
+  "maxRequests": 15,
+  "requests": 15,
+  "halted": null,
+  "extraction": [
+    {
+      "id": "D005",
+      "page": 6,
+      "targetCount": 2,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2",
+        "rules-v1",
+        "green-bond-v2"
+      ],
+      "accepted": 10,
+      "grounded": 10,
+      "rejected": {},
+      "targets": {
+        "refinancing": "match",
+        "new": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 6,
+      "targetCount": 2,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2",
+        "rules-v1",
+        "green-bond-v2"
+      ],
+      "accepted": 6,
+      "grounded": 6,
+      "rejected": {
+        "QUOTE_NOT_ON_PAGE": 1
+      },
+      "targets": {
+        "buildings": "mismatch:unit",
+        "transport": "mismatch:unit"
+      }
+    },
+    {
+      "id": "D004",
+      "page": 10,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2",
+        "rules-v1",
+        "green-bond-v2"
+      ],
+      "accepted": 2,
+      "grounded": 2,
+      "rejected": {},
+      "targets": {
+        "allocation": "mismatch:scope,unit",
+        "savings": "value_absent",
+        "emissions": "value_absent"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 10,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2",
+        "rules-v1",
+        "green-bond-v2"
+      ],
+      "accepted": 5,
+      "grounded": 5,
+      "rejected": {},
+      "targets": {
+        "allocation": "mismatch:scope",
+        "savings": "match",
+        "emissions": "mismatch:unit"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 11,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2",
+        "rules-v1",
+        "green-bond-v2"
+      ],
+      "accepted": 1,
+      "grounded": 1,
+      "rejected": {},
+      "targets": {
+        "allocation": "mismatch:scope,unit",
+        "savings": "value_absent",
+        "emissions": "value_absent"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 1,
+      "targetCount": 0,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2",
+        "rules-v1",
+        "green-bond-v2"
+      ],
+      "accepted": 0,
+      "grounded": 0,
+      "rejected": {},
+      "abstained": true
+    }
+  ],
+  "planner": [
+    {
+      "id": "evidence",
+      "replayDate": "2025-12-31",
+      "inventory": {
+        "documents": 5,
+        "claims": 16,
+        "evidence": 16
+      },
+      "expected": [
+        "evidence_check",
+        "human_handoff"
+      ],
+      "chosen": [
+        "evidence_check",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "evidence_check",
+          "reviewIssues": 0,
+          "affectedClaims": 0,
+          "periodIssues": 0
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "complete",
+      "match": true
+    },
+    {
+      "id": "follow-up",
+      "replayDate": "2025-12-31",
+      "inventory": {
+        "documents": 5,
+        "claims": 16,
+        "evidence": 16
+      },
+      "expected": [
+        "temporal_compare",
+        "draft_followup",
+        "human_handoff"
+      ],
+      "chosen": [
+        "temporal_compare",
+        "draft_followup",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "temporal_compare",
+          "source": "file",
+          "findings": 4,
+          "needsReview": 1,
+          "draftable": 1
+        },
+        {
+          "tool": "draft_followup",
+          "questions": 1
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "review",
+      "match": true
+    },
+    {
+      "id": "empty",
+      "replayDate": "2023-01-15",
+      "inventory": {
+        "documents": 2,
+        "claims": 2,
+        "evidence": 2
+      },
+      "expected": [
+        "temporal_compare",
+        "human_handoff"
+      ],
+      "chosen": [
+        "temporal_compare",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "temporal_compare",
+          "source": "file",
+          "findings": 0,
+          "needsReview": 0,
+          "draftable": 0
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "complete",
+      "match": true
+    },
+    {
+      "id": "lookup",
+      "replayDate": "2025-12-31",
+      "inventory": {
+        "documents": 5,
+        "claims": 16,
+        "evidence": 16
+      },
+      "expected": [
+        "source_search",
+        "human_handoff"
+      ],
+      "chosen": [
+        "source_search",
+        "human_handoff"
+      ],
+      "observations": [
+        {
+          "tool": "source_search",
+          "pagesSearched": 96,
+          "candidatePages": 12
+        }
+      ],
+      "calls": [
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        },
+        {
+          "http": 200,
+          "model": "Qwen3.8-Flash"
+        }
+      ],
+      "stop": "complete",
+      "match": true
+    }
+  ],
+  "finishedUtc": "2027-01-01T07:18:07.341Z"
+}

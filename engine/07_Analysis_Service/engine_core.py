@@ -18,6 +18,7 @@ approved fixtures. Live workspaces (user-imported bonds) get both layers.
 
 from __future__ import annotations
 
+import hashlib
 import sys
 from pathlib import Path
 from typing import Any
@@ -33,7 +34,7 @@ for _path in (
         sys.path.insert(0, _path)
 
 from build_graph import GraphBuildError, build_graph  # noqa: E402
-from generic_rules import quote_verification, run_generic_rules  # noqa: E402
+import generic_rules  # noqa: E402
 from run_rules import analyze as run_domain_rules  # noqa: E402
 
 ENGINE_NAME = "verigreen-graph"
@@ -41,6 +42,8 @@ ENGINE_VERSION = "1.2.2"
 DOMAIN_RULES = ["R1", "R2", "R3", "R4"]
 GENERIC_RULES = ["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"]
 REPLAY_REQUEST_PREFIX = "run-dev-replay-"
+# Fingerprint the loaded module at startup, including its actual line endings.
+GENERIC_RULES_SHA256 = hashlib.sha256(Path(generic_rules.__file__).read_bytes()).hexdigest()
 
 
 def health_payload() -> dict[str, Any]:
@@ -52,6 +55,7 @@ def health_payload() -> dict[str, Any]:
         "graphSchema": "sentinel-graph-v1",
         "domainRules": DOMAIN_RULES,
         "genericRules": GENERIC_RULES,
+        "genericRulesSha256": GENERIC_RULES_SHA256,
     }
 
 
@@ -88,7 +92,7 @@ def analyze_payload(request: Any) -> tuple[int, dict[str, Any]]:
     generic_applied = not request_id.startswith(REPLAY_REQUEST_PREFIX)
     generic_findings: list[dict[str, Any]] = []
     if generic_applied:
-        generic_findings = run_generic_rules(graph)
+        generic_findings = generic_rules.run_generic_rules(graph)
         existing_ids = {finding["id"] for finding in result["findings"]}
         generic_findings = [f for f in generic_findings if f["id"] not in existing_ids]
         result["findings"] = result["findings"] + generic_findings
@@ -106,7 +110,7 @@ def analyze_payload(request: Any) -> tuple[int, dict[str, Any]]:
     if generic_applied:
         # Server-side quote re-check (G7 input): counts are provenance, the
         # mismatch itself surfaces as a G7 finding per bond.
-        check = quote_verification(graph)
+        check = generic_rules.quote_verification(graph)
         result["engine"]["quotesChecked"] = check["checked"]
         result["engine"]["quotesMismatched"] = check["mismatched"]
         result["engine"]["quotesUnchecked"] = check["unverifiable"]

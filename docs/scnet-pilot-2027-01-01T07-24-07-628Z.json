@@ -1,0 +1,132 @@
+{
+  "startedUtc": "2027-01-01T07:24:07.628Z",
+  "origin": "http://localhost:8080",
+  "node": "v24.8.0",
+  "localHead": null,
+  "extractionSourceSha256": "c9d6cd25138501d566bf5601577197ffb74357e5dd42c51b5e7b3a9cce8e60ec",
+  "scriptSha256": "03f5b47f5f06c0d274a37172993b4e19edbbba7afed2c604a0324eb69f4d47e0",
+  "criteriaSha256": "4688dca0e1fdadca41e41b4beb922292073da78837913b3426697a92be79d5b2",
+  "maxRequests": 6,
+  "requests": 6,
+  "halted": null,
+  "extraction": [
+    {
+      "id": "D005",
+      "page": 6,
+      "targetCount": 2,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 10,
+      "grounded": 10,
+      "rejected": {},
+      "targets": {
+        "refinancing": "match",
+        "new": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 6,
+      "targetCount": 2,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 6,
+      "grounded": 6,
+      "rejected": {
+        "QUOTE_NOT_ON_PAGE": 1
+      },
+      "targets": {
+        "buildings": "match",
+        "transport": "match"
+      }
+    },
+    {
+      "id": "D004",
+      "page": 10,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 6,
+      "grounded": 6,
+      "rejected": {},
+      "targets": {
+        "allocation": "match",
+        "savings": "match",
+        "emissions": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 10,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 6,
+      "grounded": 6,
+      "rejected": {},
+      "targets": {
+        "allocation": "match",
+        "savings": "match",
+        "emissions": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 11,
+      "targetCount": 3,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 4,
+      "grounded": 4,
+      "rejected": {},
+      "targets": {
+        "allocation": "match",
+        "savings": "match",
+        "emissions": "match"
+      }
+    },
+    {
+      "id": "D003",
+      "page": 1,
+      "targetCount": 0,
+      "http": 200,
+      "model": "Qwen3.8-Flash",
+      "versions": [
+        "extraction-v2.1",
+        "rules-v2",
+        "green-bond-v2"
+      ],
+      "accepted": 0,
+      "grounded": 0,
+      "rejected": {},
+      "abstained": true
+    }
+  ],
+  "planner": [],
+  "finishedUtc": "2027-01-01T07:25:03.666Z"
+}

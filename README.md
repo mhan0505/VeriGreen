@@ -6,13 +6,13 @@ VeriGreen helps reviewers compare green bond disclosures across reporting period
 
 ## Start a review
 
-Choose English, Tiếng Việt or 繁體中文（香港）. **Quick guide** reopens the first-run tour. The interface can change language while quotations keep their source wording.
+Choose English, Tiếng Việt or 繁體中文（香港）. **Quick guide** reopens the first-run tour. The interface can change language while quotations keep their source wording. The home page links the T2 Concourse amounts to page 10 of each annual report. The illustration is cropped from [AAHK’s 2023/24 report, PDF p. 10](public/pilot/D004_AAHK_Report_2023_24.pdf#page=10).
 
 | Start with | What to try |
 | --- | --- |
-| **Load DEV sample (AAHK 2023)** | In **Findings**, run the `2025-12-31` replay. Trace the T2 Concourse allocation to both reports, then inspect the open refinancing question. |
-| **Load AAHK pilot** | Practise extracting claims from the separate PDF set. Its publication dates are unknown. Clear the replay date for document review. |
-| **Add my bond and source** | Enter the issuer and bond, import a PDF and capture a passage. Keep identity and proposed document links under review until the sources establish them. |
+| **Explore AAHK example** | In **Findings**, run the `2025-12-31` replay. Trace the T2 Concourse allocation to both reports, then inspect the open refinancing question. |
+| **Open 3 PDFs** | Practise extracting claims from the separate PDF set. Its publication dates are unknown. Clear the replay date for document review. |
+| **Add bond** | Enter the issuer and bond, import a PDF and capture a passage. Keep identity and proposed document links under review until the sources establish them. |
 | **SLL & ESG** | Try the fictional case without a bond or model, or enter dated records for a legal entity. |
 
 ### From PDF to finding
@@ -22,6 +22,8 @@ Choose English, Tiếng Việt or 繁體中文（香港）. **Quick guide** reop
 3. **Choose the analysis.** **Findings → Run analysis** works independently of the model planner. Alternatively, give **Agent** an objective. The planner chooses one permitted action at a time using aggregate results: inventory sources, check evidence, compare periods, search eligible saved pages, draft an unsent question or hand off. Tools cannot repeat within a cycle. With no eligible claims the app inventories sources locally and stops. Search hits are leads; only a validated graph comparison supplies findings.
 4. **Review and follow up.** Inspect the rule, request, source, citations and available hashes in the finding audit trail. Compare the original machine proposal with the recorded human decision and effective alert. **Review queue** pairs a claim with its cited page and advances after saving. **Issuer questions** lets you edit and export drafts per issuer before leaving the view. Nothing is sent to an issuer.
 5. **Report.** **Evidence → Export report** creates local Markdown. **Report** starts at the analysis cutoff. Adjust the date and select claims within the bond and search filters. Each comparison needs a current analysis at that cutoff and all its cited claims and evidence. The app distinguishes excluded comparisons from a run with zero findings. For AI reports, the model ranks eligible source passages by ID. The app validates the selection, allows one retry and builds the highlights, citations and decision log from the records. Read the sources before sharing.
+
+**Agent controls.** Up to five planner calls, 45 seconds of planning time and six steps including handoff. The desk labels reasons selected from a closed list by the model and reasons inferred locally. Within a single comparison it may retry a transient HTTP graph failure once with the same ID and deadline. Denial, rate limits and malformed results stop the call. The `report-v5` exception summary uses the selected records and separates machine proposals from human decisions. Missing evidence stays open for review.
 
 **History and reminders.** Saved analyses retain the request ID, source, cutoff, result and separate hashes of analysis input and reviews. Changes can make a snapshot stale; rerun before including its findings. **Unchanged since prior run** compares machine signals for the same cutoff and input. Local reminders support optional auto-run in an open tab with a due schedule, graph consent and claims. Only a successful cycle with a comparison advances the schedule. Failure or a cycle without comparison pauses auto-run. Use one active tab; scheduled model calls can consume quota.
 
@@ -62,6 +64,8 @@ The [desk](src/components/product/desk.tsx) checks the filtered input against th
 
 **Evaluation scope.** The [hand-built evaluation](engine/07_Analysis_Service/evaluation/evaluation_report.md) and [single-report MTR checks](engine/07_Analysis_Service/evaluation/real_benchmark_report.md) are separate from the [field benchmark](engine/08_Field_Benchmark/README.md). The latter uses **118 quote rows and 65 self-authored comparisons across five PDFs from AAHK, MTR and CLP**. The numeric correction was developed on these same cases. Treat the rerun as a regression check. See the benchmark README for exact results, source hashes and reproduction modes. The engine version alone cannot identify the correction. These checks do not measure independent field accuracy, extraction quality or reviewer time saved.
 
+**Hosted checks.** Run `python -B -S engine/08_Field_Benchmark/verify_graph.py` to compare the hosted rule fingerprint with the local file and submit two public, unpinned examples plus three DEV replays. The expected AAHK change is −400 tCO₂e/year. Both CLP facility comparisons go to review because the tables may use different bases. The hosted adapter uses standard Python JSON formatting and FastAPI uses compact UTF-8. The replay checks compare bytes within each format. See the [online check](docs/production-graph-20270101.json), [real SCNet measurements](docs/SCNET_PILOT_BASELINE.md) and [buyer and validation plan](docs/PILOT.md).
+
 ## Development
 
 Use Node 22.12+ or a current Node 24 release. For standalone single-user use, set `VITE_AUTH_ENABLED=false` in each build and runtime environment (PowerShell: `$env:VITE_AUTH_ENABLED='false'`). No database is required in this mode.
@@ -75,7 +79,7 @@ npm run start:local
 `npm run dev` runs in the foreground. `startup.sh` is the Linux restart entry point. The [bundled pilot](public/pilot/) needs no Python. Manual capture, review, the glossary and exact file replays need no model key.
 
 - **Graph:** set `VITE_ANALYSIS_URL` before starting or building. The default is `http://127.0.0.1:8787`. For a local service, install `fastapi`, `uvicorn` and `httpx` in a Python 3.13 environment. From `engine/07_Analysis_Service/` run `python -m uvicorn analysis_api:app --host 127.0.0.1 --port 8787`. Check `GET /health` for the active version and rules.
-- **Model:** set `SCNET_API_KEY` server-side only. Keep it out of client variables and public files. Optional overrides: `SCNET_BASE_URL`, `SCNET_EXTRACT_MODEL` and `SCNET_DAILY_CALL_BUDGET` (in-memory, per server instance). See [configuration](src/lib/product/scnet.server.ts) and [request limits](src/lib/product/server-guard.ts). `node scripts/scnet-ping.mjs` makes a real model request.
+- **Model:** set `SCNET_API_KEY` server-side only. Keep it out of client variables and public files. Optional overrides: `SCNET_BASE_URL`, `SCNET_EXTRACT_MODEL` and `SCNET_DAILY_CALL_BUDGET` (defaults to 120 calls per 24 hours per warm instance, including when missing or invalid). Instances can restart or scale out. Use a shared counter and provider spending limits before production use with private data. See [configuration](src/lib/product/scnet.server.ts) and [request limits](src/lib/product/server-guard.ts). `node scripts/scnet-ping.mjs` makes a real model request.
 
 ### Checks
 

@@ -15,7 +15,8 @@ Your browser workspace|Không gian làm việc trên trình duyệt|瀏覽器工
 PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.|PDF và ghi chú rà soát được lưu trên thiết bị này. Hãy xuất gói bằng chứng để giữ bản sao hồ sơ.|PDF 和覆核備註儲存在此裝置。你可匯出證據包以備存紀錄。
 Export records|Xuất hồ sơ|匯出紀錄
 Import records (.json)|Nhập gói hồ sơ (.json)|匯入紀錄（.json）
-Load DEV sample (AAHK 2023)|Nạp gói DEV (AAHK 2023)|載入開發示範（AAHK 2023）
+Explore AAHK example|Mở ví dụ AAHK|查看機管局示例
+Open 3 PDFs|Mở 3 tệp PDF|開啟 3 份 PDF
 Export analysis input|Xuất dữ liệu đầu vào phân tích|匯出分析輸入資料
 Disclosure monitoring|Theo dõi công bố thông tin|披露監察
 Document review|Rà soát tài liệu|文件覆核
@@ -904,6 +905,12 @@ const dynamicNextTemplates: DynamicTemplate[] = [
     en: "Verify the publication date from the original source and update the document.",
     vi: "Xác minh ngày công bố từ nguồn gốc rồi cập nhật tài liệu.",
     zh: "從原始來源核實發布日期，然後更新文件。",
+  },
+  {
+    pattern: /^Đối chiếu bảng, mục và cơ sở tính của hai số liệu trước khi kết luận có mâu thuẫn\.$/,
+    en: "Compare the table headings, sections and calculation methods before deciding whether the figures conflict.",
+    vi: "Đối chiếu bảng, mục và cơ sở tính của hai số liệu trước khi kết luận có mâu thuẫn.",
+    zh: "先核對兩項數據的表頭、章節及計算基準，再判斷數字是否矛盾。",
   },
   {
     pattern: /^Rà báo cáo gốc để xác định giá trị đúng; giữ NEEDS_REVIEW đến khi xử lý\.$/,

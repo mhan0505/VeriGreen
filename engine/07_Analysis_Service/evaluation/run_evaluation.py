@@ -415,7 +415,7 @@ def ws_rich() -> dict[str, Any]:
 
 
 def ws_mixed(bond_id: str = "B-MIX-1") -> dict[str, Any]:
-    """Dated R2 chain (domain finding) plus a same-period G6 contradiction."""
+    """Dated R2 chain (domain finding) plus a same-period G6 discrepancy."""
     p24 = "Bond proceeds allocated to T2 Concourse: 6,051 HK$ million as of 31 March 2024."
     p25 = "Bond proceeds allocated to T2 Concourse: 6,177 HK$ million as of 31 March 2025."
     pg1 = "Proceeds allocated: 150 HK$ million (preliminary)."
@@ -1205,8 +1205,8 @@ def rich_expected() -> list[dict[str, Any]]:
         exp("G5", ["C-RICH-3"], id="F-G5-B-RICH-1-1", status="UNVERIFIED", alert="NEEDS_REVIEW",
             evidence_ids=["EV-C-RICH-3"],
             reason_contains=["các claim C-RICH-3 (bond B-RICH-1)"]),
-        exp("G6", ["C-RICH-1", "C-RICH-4"], id="F-G6-B-RICH-1-1", status="CONTRADICTED",
-            alert="YES", evidence_ids=["EV-C-RICH-1", "EV-C-RICH-4"],
+        exp("G6", ["C-RICH-1", "C-RICH-4"], id="F-G6-B-RICH-1-1", status="UNVERIFIED",
+            alert="NEEDS_REVIEW", evidence_ids=["EV-C-RICH-1", "EV-C-RICH-4"],
             reason_contains=["cùng kỳ FY2023", "100 HK$ million", "150 HK$ million"]),
     ]
 
@@ -1216,7 +1216,7 @@ def mixed_live_expected() -> list[dict[str, Any]]:
         exp("R2", ["C-R2-1", "C-R2-2"], id="F-R2-B-MIX-1", status="SUPPORTED", alert="NO",
             evidence_ids=["EV-C-R2-1", "EV-C-R2-2"],
             reason_contains=["6,051 → 6,177 HK$ million", "+126 (+2.1%)", "Không cộng số của lô khác."]),
-        exp("G6", ["C-G6-1", "C-G6-2"], id="F-G6-B-MIX-1-1", status="CONTRADICTED", alert="YES",
+        exp("G6", ["C-G6-1", "C-G6-2"], id="F-G6-B-MIX-1-1", status="UNVERIFIED", alert="NEEDS_REVIEW",
             evidence_ids=["EV-C-G6-1", "EV-C-G6-2"],
             reason_contains=["cùng kỳ FY2024", "150 HK$ million", "155 HK$ million"]),
     ]
@@ -1315,10 +1315,10 @@ def build_cases(suite: EvaluationSuite) -> None:
     )
     suite.valid_case(
         "g6_same_period_contradiction", "generic_findings",
-        "Two dated claims for the same metric/scope/period report 150 vs 155; expect G6 CONTRADICTED / YES.",
+        "Preliminary and restated reports show 150 vs 155 for one period; expect G6 UNVERIFIED / NEEDS_REVIEW.",
         [{"label": "live", "request": make_request(ws_g6(), "run-eval-g6"), "expected": [
-            exp("G6", ["C-G6-1", "C-G6-2"], id="F-G6-B-EVAL-1-1", status="CONTRADICTED",
-                alert="YES", evidence_ids=["EV-C-G6-1", "EV-C-G6-2"],
+            exp("G6", ["C-G6-1", "C-G6-2"], id="F-G6-B-EVAL-1-1", status="UNVERIFIED",
+                alert="NEEDS_REVIEW", evidence_ids=["EV-C-G6-1", "EV-C-G6-2"],
                 reason_contains=["cùng kỳ FY2024", "150 HK$ million", "155 HK$ million"]),
         ]}],
     )
@@ -1335,7 +1335,7 @@ def build_cases(suite: EvaluationSuite) -> None:
     suite.valid_case(
         "rich_workspace_live_fires_G1_G2_G3_G5_G6", "generic_findings",
         "Non-AAHK workspace with a chain, a basis change, a scope clash, an undated document and a same-period "
-        "contradiction fires exactly G1, G2, G3, G5, G6 with stable ids and verdicts.",
+        "discrepancy across pages fires exactly G1, G2, G3, G5, G6 with stable ids and verdicts.",
         [{"label": "rich-live", "request": make_request(ws_rich(), "run-live-eval-rich"), "expected": rich_expected()}],
         rich_extra,
     )
@@ -1547,10 +1547,10 @@ def build_cases(suite: EvaluationSuite) -> None:
     suite.valid_case(
         "word_order_variant_g6_still_fires", "metric_normalization",
         "Word-order variants of one metric ('Proceeds allocated' vs 'allocated_proceeds') "
-        "reporting two values for one period must still be grouped into one G6 contradiction.",
+        "reporting two values for one period across reports still yield one G6 review.",
         [{"label": "live", "request": make_request(ws_fuzzy_word_order_g6(), "run-eval-fuzzy-g6"),
           "expected": [
-              exp("G6", ["C-FZ-1", "C-FZ-2"], status="CONTRADICTED", alert="YES",
+              exp("G6", ["C-FZ-1", "C-FZ-2"], status="UNVERIFIED", alert="NEEDS_REVIEW",
                   reason_contains=["cùng kỳ FY2024", "100 HK$ million", "150 HK$ million"]),
           ]}],
     )

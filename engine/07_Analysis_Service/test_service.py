@@ -12,6 +12,7 @@ by the client-side validateAnalysisResult in scripts/eval or via Node.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -70,7 +71,7 @@ def user_workspace() -> dict:
     """Synthetic non-AAHK workspace that fires every reachable generic rule.
 
     G1 unit change, G2 scope change, G3 basis change, G5 undated source
-    document, G6 same-period contradiction. G4 (claim without evidence) is
+    document, G6 same-period discrepancy. G4 (claim without evidence) is
     unreachable through a schema-valid workspace because claims require at
     least one evidence id; the graph builder rejects the payload instead
     (covered in step 3b). G7 (quote mismatch) and G8 (commitment gap) have
@@ -241,7 +242,11 @@ def user_workspace() -> dict:
 def main() -> int:
     health = CLIENT.get("/health").json()
     expect(health["status"] == "ok", "health")
-    expect(health["genericRules"] == GENERIC_RULES, "health rule list")
+    expect(health["version"] == "1.2.2", "engine version")
+    expect(health["domainRules"] == [f"R{i}" for i in range(1, 5)], "domain rule list")
+    expect(health["genericRules"] == GENERIC_RULES == [f"G{i}" for i in range(1, 10)], "generic rule list")
+    source = Path(__file__).with_name("generic_rules.py").read_bytes()
+    expect(health["genericRulesSha256"] == hashlib.sha256(source).hexdigest(), "health source hash")
 
     # 1. Pinned DEV replay: generic layer must stay OFF for replay request ids.
     dev = load(BRIDGE / "analysis_request_dev.json")
@@ -288,7 +293,28 @@ def main() -> int:
         expect(expected in found_rules, f"expected {expected} to fire on the synthetic workspace")
     expect("G4" not in found_rules, "G4 must not fire on a schema-valid workspace")
     g6 = next(f for f in user_result["findings"] if "-G6-" in f["id"])
-    expect(g6["alertDecision"] == "YES" and g6["status"] == "CONTRADICTED", "G6 verdict")
+    expect((g6["status"], g6["alertDecision"]) == ("UNVERIFIED", "NEEDS_REVIEW"), "restated table")
+
+    # A different value in an adjacent, identically labelled source row is a
+    # real conflict. The same page with a section break is insufficient.
+    paired = json.loads(json.dumps(user_ws))
+    first_row = paired["evidence"][0]["quote"]
+    second_row = "Proceeds allocated: 150 HK$ million"
+    paired["evidence"][3].update(page=1, quote=second_row)
+    paired["claims"][3]["text"] = second_row
+    page = paired["documents"][0]["pages"][0]
+    for separator, ocr, expected in [
+        ("\n", None, ("CONTRADICTED", "YES")),
+        ("\nTable 2: other investments\n", None, ("UNVERIFIED", "NEEDS_REVIEW")),
+        ("\n\n", None, ("UNVERIFIED", "NEEDS_REVIEW")),
+        ("\n", {"needsReview": True}, ("UNVERIFIED", "NEEDS_REVIEW")),
+    ]:
+        page.update(text=first_row + separator + second_row, ocr=ocr)
+        payload = {**user_request, "workspace": paired}
+        result = CLIENT.post("/analyze", json=payload).json()
+        check_contract(result, payload)
+        finding, = [f for f in result["findings"] if f.get("rule") == "G6"]
+        expect((finding["status"], finding["alertDecision"]) == expected, f"G6 context: {separator!r}, {ocr}")
 
     # 3b. A claim citing evidence that does not exist is rejected by graph
     # validation (schema violation caught), never silently analysed.
@@ -505,7 +531,16 @@ def main() -> int:
     first = CLIENT.post("/analyze", json=dev)
     second = CLIENT.post("/analyze", json=dev)
     expect(first.content == second.content, "repeated replay posts must be byte-identical")
-    print("Replay determinism: repeated posts byte-identical")
+    # FastAPI body hashes captured before the G6 / health change.
+    for suffix, digest in {
+        "": "e9b460737c91e81291013f3a9e7b5f7ffabb8a8fd2da796abc131653580fb25b",
+        "_2023-01-15": "9179cb318bee3c36ee42a5c7e6b39b67e34dae95db6014c4234b49b5d97cd92a",
+        "_2024-09-01": "6330b324b59866edb3b1acb0bcb2bc30ce59ce111d2dc3f3e9f36cbc9cdaebd5",
+    }.items():
+        request = load(BRIDGE / f"analysis_request_dev{suffix}.json")
+        body = CLIENT.post("/analyze", json=request).content
+        expect(hashlib.sha256(body).hexdigest() == digest, f"pinned DEV response changed: {suffix}")
+    print("Replay determinism: repeated posts and all three pinned DEV bodies byte-identical")
 
     dump_dir = os.environ.get("VG_DUMP_DIR")
     if dump_dir:

@@ -20,9 +20,13 @@ python -m uvicorn analysis_api:app --host 127.0.0.1 --port 8787
 
 Requires Python 3.13 with `fastapi`, `uvicorn` and (for the test client) `httpx`.
 
-## Numeric correction · 1 January 2027 · contract version retained at 1.2.2
+## G6 review and numeric corrections · 1 January 2027 · engine 1.2.2
 
-**The implementation changed while the `1.2.2` version string stayed fixed for compatibility.** A `/health` response of `1.2.2` alone cannot distinguish this revision from the 31 December build. The corrected `generic_rules.py` SHA-256 (UTF-8, LF) is `c77a2bd3dfff3409af86e5dfac74f7bc97a23ad41820654bdb9db883e7434124`. The deployment bundles have local copies; verify the running endpoint separately after deployment.
+**The version string remains `1.2.2` for compatibility.** Both HTTP entry points use `engine_core.health_payload()`. At startup it hashes the exact bytes of the imported `generic_rules.py`, including line endings. Compare `/health` → `genericRulesSha256` with `13f34f7d1aa81cc4c33ab308fe154609ce467472b8d70b4fb6b7efcf2f720905` for this revision (UTF-8, LF). This identifies one file only. Verify the deployed `/analyze` separately using live request IDs, since the pinned DEV route skips G1–G9.
+
+- G6 still compares numeric values beyond rounding within each bond, metric, event type, scope, scope description, basis and period. A difference defaults to `UNVERIFIED / NEEDS_REVIEW`. For `CONTRADICTED / YES`, the event dates must also agree, the scope and basis must be known, and each claim must have one unambiguous source row. The rows must be unique, adjacent complete lines on the same document page with the same label, explicit metric, value and unit. A heading or blank line separates contexts. OCR, flagged extraction uncertainty, missing page text and cross-page or cross-document differences stay in review.
+- There are no table or section IDs in the evidence schema. This conservative text check can defer genuine conflicts and cannot recover layout lost during PDF extraction. G6 selects one pair per group, preferring a demonstrated conflict, and cites just that pair. The reviewer should check source headings, dates and accounting basis. Different claim bases remain separate; G8 handles commitments versus actuals.
+- The field benchmark (`engine/08_Field_Benchmark` in the public repository) now produces 13 `NO`, 7 `NEEDS_REVIEW`, 0 `YES`. The two CLP differences remain findings for reconciliation. The synthetic evaluation retains its inputs and finding IDs; assertions for preliminary/restated and cross-page examples now expect review. Separate service and numeric regression tests exercise a same-context `YES` and a later qualifying pair in a larger group.
 
 - G6, G8 and G9 use the same unit scale, dimension and rounding precision. G9 converts its base-unit difference back to **each displayed unit**. In the earlier build, 17,500 → 17,100 tCO2e/year incorrectly displayed −400,000; the corrected G9 gives **−400 tCO2e/year (−2.29%)**. Percentage calculations use the common base units.
 - G9 separates totals, annualized values, passenger-km and electricity intensities before choosing endpoints. It also separates CO2 from CO2e, projects, event types and bases. Unsupported denominators are skipped. MTR's reported 0.048 → 0.045 kgCO2e/passenger-km now gives **−0.003 (−6.25%)** when those intensity claims are supplied.
@@ -32,7 +36,7 @@ Requires Python 3.13 with `fastapi`, `uvicorn` and (for the test client) `httpx`
 
 | Method | Path      | Purpose                                                    |
 |--------|-----------|------------------------------------------------------------|
-| GET    | `/health` | Engine name/version, contract and rule lists                |
+| GET    | `/health` | Engine name/version, contract, rule lists and `genericRulesSha256` |
 | POST   | `/analyze`| Runs the pipeline on an `AnalysisRequest`, returns findings |
 
 CORS allows browser calls from the web app (`allow_origins=["*"]`). The service
@@ -62,7 +66,7 @@ evidence id belongs to one of the cited claims.
 | G3   | Same bond + metric changes `basis` (e.g. estimate → reported actual)     | `SUPPORTED` / `NO`              |
 | G4   | A claim has no evidence record (defensive; schema validation rejects it earlier) | `UNVERIFIED` / `NEEDS_REVIEW` |
 | G5   | Source document has no `publicationDate` (excluded from historical replay)| `UNVERIFIED` / `NEEDS_REVIEW`  |
-| G6   | Two claims for same bond + metric + scope + period report different values (mixed-basis groups go to G8) | `CONTRADICTED` / `YES`        |
+| G6   | Same-period numerical discrepancy beyond rounding | `UNVERIFIED` / `NEEDS_REVIEW`; `CONTRADICTED` / `YES` only for matching source rows as above |
 | G7   | An evidence quote is not found in the cited page text carried in the request (server-side re-check; fires only for payloads that bypass client validation) | `UNVERIFIED` / `NEEDS_REVIEW` |
 | G8   | A `COMMITMENT` claim and a `REPORTED_ACTUAL` claim for the same metric/bond/scope/period exist and the reported value is below the commitment | `UNVERIFIED` / `NEEDS_REVIEW` |
 | G9   | A climate metric (emissions/GHG/energy/intensity) changes across reporting periods beyond rounding precision — informational, never a contradiction | `SUPPORTED` / `NO` |
@@ -86,7 +90,7 @@ template skeletons in `src/components/product/messages.ts`
 
 ```powershell
 python test_service.py                 # deterministic contract/service checks
-python test_numeric_rules.py           # 11 precision, dimension and display checks
+python test_numeric_rules.py           # 13 context, precision, dimension and display checks
 python evaluation\run_evaluation.py    # synthetic and MTR regression cases
 python evaluation\run_real_benchmark.py  # optional: original MTR PDF in the team workspace and PyMuPDF required
 ```
@@ -99,7 +103,7 @@ does not raise a false G6, and confirms a tampered quote is caught server-side
 by G7. It is one issuer-level document with reviewer-verified quotes — not a
 gold-labelled accuracy benchmark across issuers — and its bond id is a
 placeholder because the report does not attribute figures to a single bond.
-Outputs: `evaluation/real_benchmark_report.json` / `.md`.
+Outputs: `evaluation/real_benchmark_report.json` / `.md`. Outside the team workspace, set `MTR_REPORT_PDF` to the absolute path of the original M24 PDF listed in [the source manifest](../08_Field_Benchmark/sources.json) before running this optional check. Confirm its SHA-256 first. The offline transcription benchmark runs without a PDF.
 
 `test_service.py` covers: pinned DEV replay (R-only, `genericApplied=false`),
 DEV live request (R1–R4 plus informational G9), a schema-valid non-AAHK synthetic workspace

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   ROUTE_LIMITS,
   checkGuard,
-  checkGlobalBudget,
+  checkGlobalBudget, DEFAULT_DAILY_CALL_BUDGET,
   clientKey,
   guardRequest,
   rateLimitResponse,
@@ -78,20 +78,24 @@ test("a refused guard produces a 429 with Retry-After and no upstream work", asy
   assert.equal(body.error, "RATE_LIMITED");
 });
 
-test("global budget is off unless configured and blocks once exceeded", () => {
+test("missing or malformed settings still cap a warm process; a positive custom limit takes precedence", () => {
   const previous = process.env.SCNET_DAILY_CALL_BUDGET;
   try {
-    delete process.env.SCNET_DAILY_CALL_BUDGET;
-    assert.equal(checkGlobalBudget(Date.parse("2026-12-31T10:00:00.000Z")).allowed, true);
-    process.env.SCNET_DAILY_CALL_BUDGET = "1";
     const now = Date.parse("2026-12-31T11:00:00.000Z");
-    const first = checkGlobalBudget(now);
-    // A fresh module-level store may already hold a hit from earlier tests; only
-    // assert that repeated calls eventually refuse.
-    let refused = !first.allowed;
-    for (let i = 0; i < 3 && !refused; i += 1) refused = !checkGlobalBudget(now).allowed;
-    assert.equal(refused, true);
+    for (const raw of [undefined, "", "0", "-1", "2.5", "1abc", "9007199254740992"]) {
+      resetGuards();
+      if (raw === undefined) delete process.env.SCNET_DAILY_CALL_BUDGET;
+      else process.env.SCNET_DAILY_CALL_BUDGET = raw;
+      for (let i = 0; i < DEFAULT_DAILY_CALL_BUDGET; i++) assert.equal(checkGlobalBudget(now).allowed, true);
+      assert.equal(checkGlobalBudget(now).allowed, false);
+      assert.equal(checkGlobalBudget(now + 86_400_000).allowed, true);
+    }
+    resetGuards();
+    process.env.SCNET_DAILY_CALL_BUDGET = "1";
+    assert.equal(checkGlobalBudget(now).allowed, true);
+    assert.equal(checkGlobalBudget(now).allowed, false);
   } finally {
+    resetGuards();
     if (previous === undefined) delete process.env.SCNET_DAILY_CALL_BUDGET;
     else process.env.SCNET_DAILY_CALL_BUDGET = previous;
   }

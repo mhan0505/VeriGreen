@@ -12,11 +12,11 @@ import { X } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 
 const buttonVariants = cva(
-  "inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40",
+  "inline-flex min-h-11 max-w-full shrink-0 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-accent text-accent-fg hover:opacity-90",
+        primary: "bg-accent text-accent-fg enabled:hover:bg-accent/90",
         secondary: "border border-line bg-surface text-fg hover:bg-surface-2",
         ghost: "text-muted hover:bg-surface-2 hover:text-fg",
       },
@@ -62,8 +62,8 @@ export function Badge({
 } & Omit<HTMLAttributes<HTMLSpanElement>, "children" | "title" | "className">) {
   const toneClass = {
     neutral: accent ? "border-accent text-accent" : "border-line text-muted",
-    warning: "border-amber-600 text-amber-300",
-    danger: "border-rose-600 text-rose-300",
+    warning: "border-amber-500/40 bg-amber-400/10 text-amber-300",
+    danger: "border-rose-600/40 bg-rose-400/10 text-rose-300",
     muted: "border-line text-muted",
   }[tone];
   return (
@@ -96,7 +96,7 @@ export function Field({
 }
 
 export const inputClass =
-  "min-h-11 w-full min-w-0 rounded-md border border-line bg-bg px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-accent";
+  "min-h-11 w-full min-w-0 rounded-lg border border-control bg-surface px-3 py-2 text-sm text-fg focus-visible:outline-2 focus-visible:outline-accent";
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={twMerge(inputClass, props.className)} />;
 }

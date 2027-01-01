@@ -124,13 +124,13 @@ def _require_workspace_lists(workspace: dict[str, Any]) -> None:
             )
 
 
-def _page_texts(workspace: dict[str, Any]) -> dict[tuple[str, Any], str]:
-    """Map (documentId, page number) -> extracted page text when available.
+def _source_pages(workspace: dict[str, Any]) -> dict[tuple[str, Any], dict[str, Any]]:
+    """Index pages with extracted text, retaining OCR provenance for G6.
 
     The client stores the extracted text layer on each document; carrying it
     into Evidence nodes lets the runtime re-verify quotes server-side (G7).
     """
-    mapping: dict[tuple[str, Any], str] = {}
+    mapping: dict[tuple[str, Any], dict[str, Any]] = {}
     for document in workspace["documents"]:
         document_id = document.get("id")
         for page in document.get("pages") or []:
@@ -138,7 +138,7 @@ def _page_texts(workspace: dict[str, Any]) -> dict[tuple[str, Any], str]:
                 continue
             text = page.get("text")
             if isinstance(document_id, str) and isinstance(text, str) and text:
-                mapping[(document_id, page.get("number"))] = text
+                mapping[(document_id, page.get("number"))] = page
     return mapping
 
 
@@ -233,7 +233,7 @@ def _build_nodes(workspace: dict[str, Any]) -> list[dict[str, Any]]:
             )
         )
 
-    page_texts = _page_texts(workspace)
+    source_pages = _source_pages(workspace)
     for evidence in workspace["evidence"]:
         node = _node(
             evidence["id"],
@@ -243,10 +243,12 @@ def _build_nodes(workspace: dict[str, Any]) -> list[dict[str, Any]]:
             page=evidence["page"],
             quote=evidence["quote"],
         )
-        page_text = page_texts.get((evidence["documentId"], evidence.get("page")))
-        if page_text is not None:
+        page = source_pages.get((evidence["documentId"], evidence.get("page")))
+        if page is not None:
             # Optional server-side quote verification input (rule G7).
-            node["pageText"] = page_text
+            node["pageText"] = page["text"]
+            if page.get("ocr") is not None:
+                node["ocrSource"] = True
         nodes.append(node)
 
     return nodes

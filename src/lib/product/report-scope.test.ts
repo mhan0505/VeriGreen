@@ -4,6 +4,8 @@ import test from "node:test";
 import { validateAnalysisResult } from "./analysis.ts";
 import { createAnalysisRequest, validateWorkspace } from "./workspace.ts";
 import { reportText } from "./report-locales.ts";
+import { reportBrief, reportBriefMarkdown } from "./report-brief.ts";
+import { workspaceReconciliation } from "./reconcile.ts";
 import { exportEvidenceReport, reportScope, scopedReportRequest } from "./report-scope.ts";
 import { assembleReport, reportPassages, validateGeneratedReport, validateReportDraft } from "./report-audit.ts";
 import { selectedDraft, selectionMessages } from "./report-selection.ts";
@@ -86,6 +88,99 @@ test("a partial comparison never leaks unrelated claims, graph reasons or decisi
   assert.ok(local.includes(reportText.en["no-match"]));
   assert.doesNotMatch(local, /C006|EV006|F-R2-B001|returned no findings/);
   assert.ok(buildReportMessages(request)[1].content.includes(reportText.en["no-match"]));
+});
+
+test("the live brief opens both Markdown reports, with cited changes and the financing question first", () => {
+  const scope = reportScope(dev, dev.claims, latest, null, replay());
+  const reconciliation = workspaceReconciliation(dev);
+  for (const [locale, title, followUp, date, amounts, estimates] of [
+    ["en", "Exception summary", "ask the issuer", "2025-03-31", "6,051 → 6,177 HK$ million", "17,500 → 17,100 tCO₂e/year"],
+    ["vi", "Tóm tắt ngoại lệ", "đề nghị tổ chức phát hành", "31/03/2025", "6.051 → 6.177 triệu HK$", "17.500 → 17.100 tCO₂e/năm"],
+    ["zh", "例外事項摘要", "向發行人索取", "2025-03-31", "6,051 → 6,177 百萬港元", "17,500 → 17,100 tCO₂e/年"],
+  ] as const) {
+    const request = scopedReportRequest(dev, reconciliation, scope, "Review", locale);
+    const { heading, items } = reportBrief(request);
+    assert.equal(heading, title);
+    assert.equal(items.length, 3);
+    assert.ok(items[0].text.includes(followUp) && items[0].text.includes(date));
+    assert.ok(items[1].text.includes(amounts) && items[1].text.includes("T2 Concourse"));
+    assert.ok(items[2].text.includes(estimates));
+    const brief = reportBriefMarkdown(request);
+    const generated = assembleReport(reportRequestSchema.parse(request), reportPassages(request)[0].line);
+    const local = exportEvidenceReport(dev, reconciliation, scope, locale);
+    assert.ok(generated.split(`## ${reportText[locale].highlights}`)[0].includes(brief));
+    assert.ok(local.split("- Claim:")[0].includes(brief));
+    assert.equal(validateGeneratedReport(generated, request).ok, true);
+    for (const token of [title, followUp, date, amounts, estimates, items[0].detail]) {
+      assert.equal(validateGeneratedReport(generated.replace(token, "invented"), request).ok, false);
+    }
+  }
+});
+
+test("the brief drops ungrounded endpoints and dates even if engine text, metadata or notes provide them", () => {
+  const request = requestFor(reportScope(dev, dev.claims, latest, null, replay()));
+  for (const row of request.analysis!.findings) {
+    row.reason = "Private 77777 on 2029-03-31";
+    row.nextAction = "Private 88888";
+    row.reviewReason = "Private 99999";
+  }
+  request.findings.find((c) => c.claimId === "C001")!.evidence[0].quote = "This issuance was fully allocated.";
+  for (const change of [
+    (r: typeof request) => { r.findings[4].valueRaw = "51"; r.findings[7].valueRaw = "500"; },
+    (r: typeof request) => { r.findings[4].unit = "USD million"; r.findings[7].basis = "REPORTED_ACTUAL"; },
+    (r: typeof request) => { r.findings[4].scopeDescription = "Elsewhere"; r.findings[7].evidence[0].quote = "17,500 kgCO2e"; },
+    (r: typeof request) => { r.findings[4].evidence[0].quote = "2022 Green Bond: HK$6,051 million"; r.findings[7].evidence[0].publicationDate = null; },
+    (r: typeof request) => { for (const row of r.analysis!.findings) row.evidenceIds = []; },
+  ]) {
+    const input = structuredClone(request);
+    change(input);
+    const brief = reportBriefMarkdown(input);
+    assert.match(brief, /ask the issuer/);
+    assert.doesNotMatch(brief, /→|2025-03-31|Private|2029|77777|88888|99999/);
+  }
+});
+
+test("reviewed findings retain the machine proposal without repeating a closed action", () => {
+  const request = requestFor(reportScope(dev, dev.claims, latest, null, replay()));
+  const [first, , , last] = request.analysis!.findings;
+  Object.assign(last, { reviewDecision: "SUPPORTED", effectiveStatus: "SUPPORTED", effectiveAlertDecision: "NO" });
+  Object.assign(first, { reviewDecision: "UNVERIFIED", effectiveStatus: "UNVERIFIED", effectiveAlertDecision: "NEEDS_REVIEW" });
+  const { lead, items } = reportBrief(reportRequestSchema.parse(request));
+  assert.match(lead, /2 pending/);
+  assert.match(items[0].detail, /Machine: no alert proposed · Human review: unverified/);
+  assert.match(items[1].detail, /Machine: review requested · Human review: supported/);
+  assert.doesNotMatch(items[1].text, /ask the issuer/);
+});
+
+test("scope omissions, zero results and partial evidence remain distinct in the brief", () => {
+  const run = replay();
+  for (const scope of [
+    reportScope(dev, dev.claims, latest, null, null),
+    reportScope(dev, dev.claims, latest, null, { ...run, stale: true }),
+    reportScope(dev, dev.claims, null, null, run),
+    reportScope(dev, dev.claims, latest, ["C005"], run),
+    reportScope(dev, dev.claims, "2023-01-15", null, replay("2023-01-15")),
+  ]) {
+    const brief = reportBrief(requestFor(scope));
+    assert.ok(brief.lead.includes(reportText.en[scope.state]));
+    assert.deepEqual(brief.items, []);
+    assert.doesNotMatch(brief.lead, /pending|decisions recorded/);
+  }
+  const partial = requestFor(reportScope(dev, dev.claims, latest, ["C005", "C006"], run));
+  const brief = reportBriefMarkdown(partial);
+  assert.ok(brief.includes(reportText.en.partial));
+  assert.match(brief, /6,051 → 6,177/);
+  assert.doesNotMatch(brief, /F-R[134]|17,500|financing|4 pending/);
+});
+
+test("same-period discrepancies ask for reconciliation and unknown rules never inject prose", () => {
+  const request = requestFor(reportScope(dev, dev.claims, latest, null, replay()));
+  const row = request.analysis!.findings[3];
+  Object.assign(row, { rule: "G6", findingId: "F-G6-B001", reason: "unsupported 77777" });
+  assert.match(reportBrief(request).items[0].text, /table headings, scope and calculation methods/);
+  Object.assign(row, { rule: "__proto__", findingId: "unknown\n# unsupported 77777" });
+  assert.match(reportBrief(request).items[0].text, /cited pages/);
+  assert.doesNotMatch(reportBriefMarkdown(request), /77777|unsupported|__proto__/);
 });
 
 test("publication is inclusive; unknown dates and broken evidence links cannot enter replay", () => {

@@ -8,8 +8,8 @@ Bạn vừa nhận báo cáo mới. Trước khi cập nhật hồ sơ, hãy xá
 
 Chọn **Tiếng Việt** ở đầu trang. Mở lại **Hướng dẫn nhanh** khi cần. Có thể bắt đầu theo một trong các cách sau:
 
-- **Thêm trái phiếu và nguồn của tôi**: nhập tên pháp nhân, tên trái phiếu, ISIN nếu có và căn cứ nhận diện. Chọn **Lưu**, rồi **Nhập PDF → Đọc và lưu PDF**. Chỉ ghi ngày công bố khi có nguồn xác nhận. Kỳ báo cáo và ngày công bố có thể khác nhau.
-- **Nạp gói DEV (AAHK 2023)**: dùng hồ sơ đã có trích dẫn để so sánh các kỳ. **Nạp bộ thử AAHK** dành cho việc tự trích xuất; bộ này chưa có ngày công bố.
+- **Thêm trái phiếu**: nhập tên pháp nhân, tên trái phiếu, ISIN nếu có và căn cứ nhận diện. Chọn **Lưu** để tự động mở biểu mẫu nhập PDF. Chọn tệp rồi bấm **Đọc và lưu PDF**. Chỉ ghi ngày công bố khi có nguồn xác nhận. Kỳ báo cáo và ngày công bố có thể khác nhau.
+- **Mở ví dụ AAHK**: so sánh các kỳ với 5 tệp PDF và 16 thông tin có trích dẫn. Để tự trích xuất, chọn **Mở 3 tệp PDF**; bộ này chưa có ngày công bố.
 - **SLL & ESG**: theo dõi mục tiêu khoản vay hoặc công bố ESG ngay cả khi chưa có hồ sơ trái phiếu. Xem [bước 6](#6-đối-chiếu-mục-tiêu-khoản-vay-và-công-bố-esg).
 
 ## 2. Ghi nhận thông tin kèm trang nguồn
@@ -24,15 +24,15 @@ Vào **Tài liệu → Đọc tài liệu**. Trong **Văn bản trang**, chọn 
 
 Trong **Phát hiện**, để trống **Ngày chốt dữ liệu lịch sử** nếu cần xem cả tài liệu chưa rõ ngày công bố. Khi có ngày chốt, hệ thống chỉ dùng tài liệu đã công bố đến hết ngày đó. Chọn **Chạy phân tích** và đọc yêu cầu cho phép gửi dữ liệu. Dịch vụ đồ thị có thể nhận thông tin hồ sơ, trích dẫn và văn bản các trang được dẫn. Tệp PDF gốc và quyết định rà soát được giữ ngoài yêu cầu này.
 
-Với gói DEV nguyên trạng, thử các mốc dưới đây. Hãy xem **Nguồn phát hiện** để biết kết quả đến từ tệp mẫu hay dịch vụ đồ thị.
+Giữ nguyên hồ sơ ví dụ AAHK và thử các mốc dưới đây. Xem **Nguồn phát hiện** để biết kết quả đến từ tệp mẫu hay dịch vụ đồ thị.
 
 | Ngày chốt | Kết quả trong tệp mẫu |
 | --- | --- |
-| [31/12/2025](../public/pilot/analysis_result_dev.json) | R1 cập nhật tình trạng phân bổ; R2 so sánh vốn cho T2 Concourse; R3 so sánh tác động ước tính; R4 cần làm rõ tỷ lệ tài trợ mới và tái tài trợ. |
+| [31/12/2025](../public/pilot/analysis_result_dev.json) | Tình trạng phân bổ vốn (R1), Vốn cho T2 Concourse (R2), Tác động môi trường ước tính (R3) và Tỷ lệ tài trợ mới và tái tài trợ (R4). |
 | [01/09/2024](../public/pilot/analysis_result_dev_2024-09-01.json) | Chỉ còn R4. Đọc lại kỳ gần nhất trong hồ sơ ở mốc này. |
 | [15/01/2023](../public/pilot/analysis_result_dev_2023-01-15.json) | Đã chạy phân tích và không có phát hiện. Nếu dịch vụ gặp lỗi, ứng dụng sẽ báo lỗi riêng. |
 
-Trở về mốc 31/12/2025. Ở R2, mở trang 10 của [báo cáo 2023/24](../public/pilot/D004_AAHK_Report_2023_24.pdf#page=10) và [báo cáo 2024/25](../public/pilot/D003_AAHK_Report_2024_25.pdf#page=10). Cùng cột trái phiếu năm 2023, vốn phân bổ tăng từ 6.051 lên 6.177 triệu HKD. Ở R3, thay đổi lượng phát thải tránh được **ước tính** chưa đủ để kết luận hiệu quả thực đo giảm.
+Trở về mốc 31/12/2025 và chạy lại. Chọn **Vốn cho T2 Concourse**, mở trang 10 của [báo cáo 2023/24](../public/pilot/D004_AAHK_Report_2023_24.pdf#page=10) và [báo cáo 2024/25](../public/pilot/D003_AAHK_Report_2024_25.pdf#page=10). Cùng cột trái phiếu năm 2023, vốn phân bổ tăng từ 6.051 lên 6.177 triệu HKD. Ở R3, thay đổi lượng phát thải tránh được **ước tính** chưa đủ để kết luận hiệu quả thực đo giảm.
 
 ## 4. Giao việc cho trợ lý và rà soát kết quả
 
@@ -40,20 +40,24 @@ Nếu có kết nối mô hình, vào **Trợ lý giám sát → Mục tiêu gi�
 
 > Đối chiếu bằng chứng và so sánh phân bổ vốn qua các kỳ. Nếu còn thiếu tỷ lệ tái tài trợ, hãy tìm trong các trang đã lưu và soạn câu hỏi cho tổ chức phát hành.
 
-Trong **Hoạt động của trợ lý**, xem từng bước, trang gợi ý và lý do dừng. Sau mỗi bước, mô hình nhận mục tiêu, ngày chốt, số lượng hồ sơ và kết quả tổng hợp để chọn công cụ tiếp theo. Tránh đưa thông tin riêng tư vào mục tiêu. Tìm trang diễn ra trên trình duyệt. Chỉ bước so sánh bằng đồ thị mới có thể trả về phát hiện. Nếu chưa có thông tin đủ điều kiện, kiểm tra ngày chốt và trích dẫn. Khi thiếu mô hình, vẫn có thể rà soát thủ công và chạy phân tích trực tiếp.
+Trong **Hoạt động của trợ lý**, xem từng bước, trang gợi ý và lý do dừng. Mô hình nhận mục tiêu, ngày chốt, số lượng hồ sơ và kết quả tổng hợp để chọn công cụ tiếp theo. Tránh đưa thông tin riêng tư vào mục tiêu. **Lý do do mô hình chọn** tương ứng với một mã hợp lệ. Nếu mô hình không gửi mã, ứng dụng dựa vào thao tác và kết quả trước đó để đưa ra **Lý do suy ra trên thiết bị**.
+
+Trợ lý tìm trang trên trình duyệt. Chỉ bước so sánh bằng đồ thị mới có thể trả về phát hiện. Xem **Số lần gọi đồ thị qua HTTP** để biết lý do thử lại. Khi gặp lỗi mạng, hết thời gian phản hồi hoặc dịch vụ tạm ngừng, trợ lý có thể gọi lại một lần trong thời hạn ban đầu. Nếu đã hủy, hết hạn mức hoặc kết quả không hợp lệ, trợ lý không thử lại. Khi thiếu mô hình, vẫn có thể rà soát thủ công và chạy phân tích trực tiếp.
 
 1. Trong **Phát hiện → Câu hỏi cho tổ chức phát hành**, chọn pháp nhân, sửa câu hỏi và xóa nội dung câu muốn bỏ qua. **Xuất câu hỏi** trước khi rời trang. Ứng dụng không gửi thư.
-2. Mở R4, kiểm tra nguồn và ghi quyết định **Chưa xác minh** nếu chưa đủ bằng chứng. Ví dụ: “Hồ sơ ghi tỷ lệ 51%/49% tại 31/03/2023. Đề nghị cung cấp tỷ lệ tại 31/03/2025, cách tính và trang nguồn.” Hồ sơ thiếu một số liệu chưa đủ để khẳng định tổ chức phát hành không công bố số liệu đó.
+2. Mở **Tỷ lệ tài trợ mới và tái tài trợ** (R4), kiểm tra nguồn và ghi quyết định **Chưa xác minh** nếu chưa đủ bằng chứng. Ví dụ: “Hồ sơ ghi tỷ lệ 51%/49% tại 31/03/2023. Đề nghị cung cấp tỷ lệ tại 31/03/2025, cách tính và trang nguồn.” Hồ sơ thiếu một số liệu chưa đủ để khẳng định tổ chức phát hành không công bố số liệu đó.
 3. Trong **Hàng chờ rà soát**, dùng mũi tên hoặc danh sách để chuyển mục. Xem trang trích dẫn cạnh nội dung đang xét. **Lưu quyết định rà soát** giữ lại lịch sử và chuyển sang mục tiếp theo còn chờ. Kết quả máy đề xuất và quyết định của người rà soát được hiển thị riêng.
 4. Chạy lại nếu phân tích đã cũ. Nhãn **Không đổi so với lần trước** so sánh kết quả máy trên cùng dữ liệu đầu vào và ngày chốt.
 
-**Nhắc rà soát** hoạt động trên trình duyệt. Tự chạy cần có lịch đến hạn, thẻ đang mở, dữ liệu kèm bằng chứng và sự đồng ý phân tích đồ thị. Chỉ lượt thành công có bước so sánh mới cập nhật lịch. Lượt lỗi hoặc không chạy so sánh sẽ tạm dừng chế độ tự chạy. Mỗi lượt có thể tiêu hao hạn mức mô hình.
+**Nhắc rà soát** hoạt động trên trình duyệt. Tự chạy cần có lịch đến hạn, thẻ đang mở, dữ liệu kèm bằng chứng và sự đồng ý phân tích đồ thị. Chỉ lượt thành công có bước so sánh mới cập nhật lịch. Lượt lỗi hoặc không chạy so sánh sẽ tạm dừng chế độ tự chạy. Các tính năng dùng mô hình chia sẻ hạn mức mặc định 120 lượt gọi mỗi ngày trên từng phiên máy chủ đang chạy. Hạn mức đặt lại khi phiên mới khởi động.
 
 ## 5. Lập báo cáo và bàn giao
 
 Trong **Báo cáo**, kiểm tra **Ngày chốt công bố**, bộ lọc và các mục đã chọn. Bỏ chọn một nguồn của R2 rồi xem số phát hiện đính kèm thay đổi. Hệ thống chỉ đính kèm phát hiện còn hiệu lực, cùng ngày chốt và đủ thông tin cùng bằng chứng liên quan. Ngày chốt lọc nguồn; quyết định rà soát phản ánh công việc hiện tại.
 
-Khi chọn **Tạo báo cáo**, máy chủ ứng dụng nhận thông tin đã chọn, trích dẫn, kết quả đối chiếu, ghi chú rà soát liên quan và phát hiện đủ điều kiện. Mô hình chỉ nhận các trích đoạn đã đánh số cùng cơ sở của từng thông tin để xếp hạng theo mức độ liên quan. Ứng dụng kiểm tra các mã được chọn, thêm số trang và lập **Nhật ký nguồn và quyết định** từ hồ sơ. Đối chiếu **Trích đoạn nguồn được chọn** với bản gốc trước khi chia sẻ.
+Xem **Tóm tắt ngoại lệ** khi thay đổi lựa chọn. Ứng dụng lập phần này cho cả hai bản Markdown, nêu tối đa ba mục và tách đề xuất của máy khỏi quyết định của người rà soát.
+
+Khi chọn **Tạo báo cáo** (`report-v5`), máy chủ ứng dụng nhận thông tin đã chọn, trích dẫn, kết quả đối chiếu, ghi chú rà soát liên quan và phát hiện đủ điều kiện. Mô hình chỉ nhận các trích đoạn đã đánh số cùng cơ sở của từng thông tin để xếp hạng. Nếu mã trích đoạn không hợp lệ và còn hạn mức, ứng dụng có thể yêu cầu mô hình chọn lại một lần. Đối chiếu **Trích đoạn nguồn được chọn** và **Nhật ký nguồn và quyết định** với hồ sơ trước khi chia sẻ.
 
 - **Bằng chứng → Xuất báo cáo** tạo tệp Markdown cục bộ.
 - **Xuất hồ sơ** lưu JSON gồm văn bản trang, bằng chứng và lịch sử rà soát. Lưu riêng tệp PDF gốc. **Nhập gói hồ sơ (.json)** thay thế hồ sơ trái phiếu hiện tại.
@@ -69,4 +73,4 @@ Mở **SLL & ESG** khi ngày chốt trái phiếu vẫn ở một mốc cũ. **C
 4. Đối chiếu hai chiều giữa sự kiện và hồ sơ cùng tên pháp nhân. Tên trùng giữa nhiều tổ chức trong hồ sơ sẽ làm bước đối chiếu tạm dừng. Kiểm tra dự án và kỳ báo cáo; thứ tự công bố chưa đủ để xác định nguyên nhân.
 5. **Ghi nhận rà soát** lưu ghi chú cho dữ liệu đang xem. Bằng chứng mới có thể khiến mục đó cần rà soát lại. **Tải hồ sơ để rà soát** gồm mục đã chọn, các đối chiếu và ghi chú còn áp dụng. **Xuất JSON** chỉ chuyển bản ghi giám sát đến ngày chốt, không kèm ghi chú, hộp tin hay thông tin trái phiếu. Dữ liệu lưu trên trình duyệt, không tự đồng bộ giữa các thiết bị.
 
-**Phạm vi kiểm thử:** [Bộ đối chiếu trên tài liệu công khai](../engine/08_Field_Benchmark/README.md) gồm 118 dòng trích dẫn và 65 phép so sánh do nhóm tự xây dựng từ 5 PDF của AAHK, MTR và CLP. Xem kết quả và giới hạn tại liên kết trên. Bộ này chưa có nhãn đánh giá độc lập.
+**Phạm vi kiểm thử:** [Bộ đối chiếu trên tài liệu công khai](../engine/08_Field_Benchmark/README.md) gồm 118 dòng trích dẫn và 65 phép so sánh do nhóm tự xây dựng từ 5 PDF của AAHK, MTR và CLP. Bộ này chưa có nhãn đánh giá độc lập. Với hai khoản vay ETL02 và ETL04 của CLP, **Số liệu khác nhau trong cùng kỳ** (G6) trả về `UNVERIFIED / NEEDS_REVIEW`. Cần đối chiếu các bảng ở trang 6–8 trước khi kết luận tổ chức phát hành có sai sót.

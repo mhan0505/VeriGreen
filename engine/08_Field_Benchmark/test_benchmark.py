@@ -7,6 +7,7 @@ from pathlib import Path
 
 import benchmark as bench
 import review
+from engine_core import health_payload
 
 
 class EngineTests(unittest.TestCase):
@@ -24,8 +25,11 @@ class EngineTests(unittest.TestCase):
         self.assertTrue(all(v['deltaOK'] for v in result['g9Reasons'].values()))
         self.assertEqual(result['g9Reasons']['G9:RI']['displayedDelta'], '-0.003 kgCO2e/passenger-km')
         self.assertEqual(result['g9Reasons']['G9:AC1']['expectedDelta'], '-400 tCO2e/year')
+        self.assertEqual(result['genericRulesSha256'], health_payload()['genericRulesSha256'])
+        self.assertEqual(result['decisionCounts'], {'NO': 13, 'NEEDS_REVIEW': 7})
+        self.assertEqual(result['g6Statuses'], {'G6:ETL02': 'UNVERIFIED', 'G6:ETL04': 'UNVERIFIED'})
         for key, decision in result['decisions'].items():
-            expected = {'G1': 'NEEDS_REVIEW', 'G5': 'NEEDS_REVIEW', 'R4': 'NEEDS_REVIEW', 'G6': 'YES'}
+            expected = {'G1': 'NEEDS_REVIEW', 'G5': 'NEEDS_REVIEW', 'R4': 'NEEDS_REVIEW', 'G6': 'NEEDS_REVIEW'}
             self.assertEqual(decision, expected.get(key.split(':')[0], 'NO'))
 
     def test_reference_and_scoring(self):

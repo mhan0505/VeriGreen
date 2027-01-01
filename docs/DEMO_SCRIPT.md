@@ -6,14 +6,14 @@ Start in an empty browser workspace. Choose English, Tiếng Việt or 繁體中
 
 ## 1. Find the open question in the AAHK reports
 
-Choose **Load DEV sample (AAHK 2023)**. This loads the [prepared workspace](../public/pilot/workspace.dev.json) with quoted claims. **Load AAHK pilot** opens a different source set for practising extraction.
+On the home page, choose **Explore AAHK example** for the [prepared workspace](../public/pilot/workspace.dev.json) with five PDFs and 16 cited claims. **Open 3 PDFs** is a separate AAHK exercise for practising extraction. For your own documents, **Add bond → Save** opens the PDF upload form automatically.
 
 In **Findings**, set **Replay as-of date** to `2025-12-31`, choose **Run analysis** and review the graph consent prompt. An exact match tries the bundled file first. If that file is unavailable, the app can send the filtered request to the configured graph service. Check **Findings source** to see which returned the result; **Check graph connection** only tests service availability.
 
-Use the rule buttons to compare two types of result:
+Select a finding by topic:
 
-- **R2 — an amount changed.** Open the T2 Concourse citations. On p. 10 of each [2023/24](../public/pilot/D004_AAHK_Report_2023_24.pdf#page=10) and [2024/25](../public/pilot/D003_AAHK_Report_2024_25.pdf#page=10) report, check the 2023 green bond column. HK$6,051 million became HK$6,177 million, an increase of HK$126 million. Avoid adding another issuance's allocation.
-- **R4 — a question remains.** The sample records a 51% new financing / 49% refinancing split at 31 March 2023. Its claims do not establish the split at 31 March 2025. Ask for the later breakdown and calculation. The issuer may have published it elsewhere.
+- **T2 Concourse allocation** (R2). On p. 10 of each [2023/24](../public/pilot/D004_AAHK_Report_2023_24.pdf#page=10) and [2024/25](../public/pilot/D003_AAHK_Report_2024_25.pdf#page=10) report, check the 2023 green bond column. HK$6,051 million became HK$6,177 million, an increase of HK$126 million. Avoid adding another issuance's allocation.
+- **Financing and refinancing split** (R4). The sample records a 51% new financing / 49% refinancing split at 31 March 2023. Its claims do not establish the split at 31 March 2025. Ask for the later breakdown and calculation. The issuer may have published it elsewhere.
 
 **Page text** highlights a located quote. Switch to **Original PDF** and enlarge the page to check layout. **Open PDF** opens the cited page separately. **Back to previous view** returns to the originating control. Select text for **Explain selection**: the glossary is local, and a configured model can answer scoped reading questions. An explanation does not change a decision.
 
@@ -25,9 +25,11 @@ With the same cutoff, open **Agent**. Try this **Monitoring objective**:
 
 Choose **Run monitoring cycle**. Watch **Agent activity** for the actual tool choices, observations, cited pages and stop reason. The planner sees the objective, cutoff, counts and aggregate results after each step. Keep private material out of the objective. Page search runs locally across eligible documents; a match still needs inspection. A draft requires a flagged comparison with usable citations from the current saved analysis.
 
-The planner can stop early. A page search or evidence check can finish without a comparison. If **Current handoff** has a result, open it. Otherwise use **Findings → Run analysis** for a direct comparison. If there are no eligible claims, check the date and capture evidence first. An unavailable planner cannot supply a graph result.
+**Model-selected reason** means the planner supplied an allowed code. **Locally inferred reason** means it omitted the code and the app inferred one from the action and observations. Check **Graph HTTP attempts** for a retry and its cause. A live graph step can retry once within the original deadline for a recognized network error, timeout or temporary outage. Cancellation, quota and validation errors stop the attempt.
 
-**Review reminder** is local. Optional auto-run needs an open tab, a due cadence, graph consent and claims. Only a successful cycle with a graph comparison advances the reminder. An incomplete cycle pauses auto-run; review the stop reason before retrying. Model calls may use quota.
+The planner can stop early. If **Current handoff** has a result, open it. Otherwise use **Findings → Run analysis** for a direct comparison. If there are no eligible claims, check the date and capture evidence first.
+
+**Review reminder** is local. Optional auto-run needs an open tab, a due cadence, graph consent and claims. Only a successful cycle with a graph comparison advances the reminder. An incomplete cycle pauses auto-run; review the stop reason before retrying. Model features share a default daily budget of 120 calls per warm server instance.
 
 ## 3. Prepare a question and record a review
 
@@ -42,13 +44,15 @@ Run each date with the unchanged [DEV source records](../engine/05_Product_Bridg
 
 | Cutoff | What the bundled comparison shows |
 | --- | --- |
-| [2025-12-31](../public/pilot/analysis_result_dev.json) | R1 allocation wording, R2 allocation amount, R3 estimated impact and R4 financing split. The change in estimated avoided emissions cannot establish a change in measured performance. |
+| [2025-12-31](../public/pilot/analysis_result_dev.json) | Allocation status (R1), T2 Concourse allocation (R2), Estimated environmental impact (R3) and Financing and refinancing split (R4). Changes in estimates alone cannot establish a change in measured performance. |
 | [2024-09-01](../public/pilot/analysis_result_dev_2024-09-01.json) | Only R4 remains. Read the reason again: the latest eligible reporting period has changed. |
 | [2023-01-15](../public/pilot/analysis_result_dev_2023-01-15.json) | The comparison ran and returned no findings. A provider failure displays an error instead. |
 
 Return to `2025-12-31` and rerun. Open **Report**. Clear one of the claims cited by R2 and check the attached findings count. Change **Publication cutoff**: the date mismatch excludes the old analysis. Restore the matching cutoff and all relevant claims. Verify the selected sources and review status before choosing **Generate report**.
 
-With a model configured, check **Selected source passages** against the cited pages. The model ranks numbered excerpts by relevance. The app checks the IDs, allows one retry for an invalid selection and supplies the wording and citations. If no passage qualifies, select a claim with a short, self-contained quote. In the **Source and decision log**, compare the machine proposal, reviewer decision, effective alert and open items.
+Check **Exception summary** as you change the selection. The app builds this brief for both Markdown exports. It separates machine flags from human decisions and shows up to three items. In the full, unreviewed example, look for the financing question first, then the allocation and estimated emissions figures.
+
+With a model configured, check **Selected source passages** against the cited pages. In `report-v5`, the model ranks numbered excerpts. The app validates the IDs, allows one budgeted retry for an invalid selection and adds the source wording and citations. In the **Source and decision log**, compare the machine proposal, reviewer decision, effective alert and open items.
 
 For a local Markdown export, use **Evidence → Export report**. **Export records** includes page text and review history; keep uploaded PDFs separately. The **Audit log** has its own JSON export.
 
@@ -64,7 +68,7 @@ Leave the bond replay on an earlier date and open **SLL & ESG**. **Published thr
 
 ## Optional: build a live comparison from MTR's report
 
-Use **Add my bond and source** in an empty workspace. For MTR Corporation Limited, check the CNY 2.75% green notes due 2034 (`HK0001055620`) against Table 1 and Annex 1 of the [Sustainable Finance Report 2024](https://www.mtr.com.hk/sustainability/assets/pdf/en/2024/MTR_Sustainable_Finance_Rpt_2024.pdf). Keep identity pending until checked. Import the combined report and leave publication date blank unless you have release evidence. [Source metadata and PDF hash](../engine/08_Field_Benchmark/sources.json) are under `M24`.
+Choose **Add bond** in an empty workspace. For MTR Corporation Limited, check the CNY 2.75% green notes due 2034 (`HK0001055620`) against Table 1 and Annex 1 of the [Sustainable Finance Report 2024](https://www.mtr.com.hk/sustainability/assets/pdf/en/2024/MTR_Sustainable_Finance_Rpt_2024.pdf). Keep identity pending until checked. Choose **Save**, select the combined report in the upload form and choose **Read and save PDF**. Leave publication date blank unless you have release evidence. [Source metadata and PDF hash](../engine/08_Field_Benchmark/sources.json) are under `M24`.
 
 For each row, select the passage on the indicated page and choose **Capture claim**. Use the same bond for routing, a consistent metric name and scope description within each pair, and `REPORTED_ACTUAL`. Preserve the issuer and portfolio scopes. These figures cannot be assigned to this bond individually.
 
@@ -79,4 +83,4 @@ Use the report's stated year-end basis where applicable; leave unsupported event
 
 Clear the replay date and use **Run analysis** with a connected graph service. Check the returned rules against the [transcriptions](../engine/08_Field_Benchmark/claims.py). The portfolio figures agree at the narrative's precision: HK$29,076 million rounds to HK$29.1 billion. A unit-change prompt (G1) can flag the scale difference. G5 concerns the unknown publication date. The railway figures imply a decrease of 22,247,764 kgCO2e (about 2.46%); G9 is informational. Actual findings depend on entered fields and provider version.
 
-**Evidence boundary:** this exercise uses selected examples. The [field benchmark](../engine/08_Field_Benchmark/README.md) documents the separate self-authored set of 118 quote rows and 65 comparisons across five AAHK, MTR and CLP PDFs. Consult that record for current results and limitations. Neither exercise supplies independent labels or a market-wide accuracy estimate.
+**Evidence boundary:** the separate [field benchmark](../engine/08_Field_Benchmark/README.md) uses 118 quote rows and 65 comparisons across five AAHK, MTR and CLP PDFs. For CLP facilities ETL02 and ETL04, **Different figures for one period** (G6) returns `UNVERIFIED / NEEDS_REVIEW`. Reconcile the tables on pp. 6–8 before drawing conclusions about issuer error. The self-authored cases provide no independent labels or market-wide accuracy estimate.
