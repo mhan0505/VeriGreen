@@ -121,6 +121,8 @@ try {
   await entry.goto(baseUrl);
   const draft = entry.locator('#home-objective:enabled');
   await draft.waitFor();
+  await entry.getByRole('button',{name:'Dark mode',exact:true}).click();
+  await entry.locator('html[data-theme=dark]').waitFor();
   for (const language of ['vi','zh','en']) {
     await entry.locator('header select').selectOption(language);
     await entry.locator(`html[lang="${language==='zh'?'zh-HK':language}"]`).waitFor();
@@ -134,6 +136,11 @@ try {
   await entry.locator('[data-home-continue]').click();
   await entry.waitForURL('**/?section=sll-esg');
   assert.equal(await entry.locator('[data-hkex-code]:focus').inputValue(), '01747');
+  await entry.locator('[data-hkex-code]').fill('00005');
+  await entry.locator('[data-monitor-date]').fill('2025-12-30');
+  await entry.locator('[data-monitor-today]').waitFor();
+  assert.equal(await entry.locator('[data-hkex-code]').inputValue(),'00005');
+  assert.equal(await entry.locator('[data-hkex-code]:focus').count(),0);
   assert.deepEqual(requests, []);
   checks.push('Home rejects zero codes in all three languages and focuses the padded HKEX code without searching');
   await entry.locator('[data-brand-home]').click();
@@ -159,6 +166,28 @@ try {
   assert.deepEqual(requests, []);
   await noOverflow(entry);
   checks.push('Home validates the objective, opens monitoring and retains the private draft after adding sample sources without running AI');
+  await entry.locator('[data-brand-home]').click();
+  await draft.waitFor();
+  await entry.evaluate(key => {
+    const now = new Date().toISOString();
+    localStorage.setItem(key, JSON.stringify({cadence:'daily', configuredAt:now, lastRunAt:now, autoRun:true}));
+  }, scheduleKey);
+  await entry.reload();
+  const scheduled = () => entry.evaluate(key => JSON.parse(localStorage.getItem(key)).autoRun,scheduleKey);
+  await draft.fill(goal);
+  for (const accept of [false,true]) {
+    const prompt = entry.waitForEvent('dialog',{timeout:5000});
+    const submit = draft.press('Enter');
+    const dialog = await prompt;
+    assert.match(dialog.message(), /Pause automatic reviews/);
+    if (accept) await dialog.accept();
+    else await dialog.dismiss();
+    await submit;
+    assert.equal(await scheduled(),!accept);
+    assert.equal(await (accept ? objective : draft).inputValue(), goal);
+  }
+  assert.deepEqual(requests, []);
+  checks.push('Home asks before pausing automatic reviews, preserves the draft on cancel and disables the timer on confirmation');
   await entry.close();
   const pdfEntry = await browser.newPage({viewport:{width:390,height:844}});
   observe(pdfEntry);

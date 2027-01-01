@@ -332,6 +332,9 @@ function TenantMonitor(props: Props) {
   const [state, setState] = useState<MonitorState>();
   const [failed, setFailed] = useState(false);
   const [demo, setDemo] = useState(false);
+  // Keep the user's edit when a different cutoff invalidates the lookup results.
+  const [code, setCode] = useState(props.initialCode ?? '');
+  const [focusCode, setFocusCode] = useState(!!props.initialCode);
   const previous = useRef<string | null>(null);
   useEffect(() => {
     try {
@@ -360,6 +363,7 @@ function TenantMonitor(props: Props) {
     <Board
       key={demo ? "demo" : "local"}
       {...props}
+      lookup={{ value: code, setValue: setCode, autoFocus: focusCode, onFocus: () => setFocusCode(false) }}
       state={state}
       commit={commit}
       demo={demo}
@@ -369,7 +373,7 @@ function TenantMonitor(props: Props) {
 }
 
 function Board({
-  initialCode,
+  lookup,
   locale,
   workspace,
   storagePrefix,
@@ -378,6 +382,7 @@ function Board({
   demo,
   toggle,
 }: Props & {
+  lookup: Pick<React.ComponentProps<typeof HkexLookup>, 'value' | 'setValue' | 'autoFocus' | 'onFocus'>;
   state: MonitorState;
   commit: (next: MonitorState) => boolean;
   demo: boolean;
@@ -667,7 +672,7 @@ function Board({
       {!demo && (
         <HkexLookup
           key={cutoff}
-          initialCode={initialCode}
+          {...lookup}
           locale={locale}
           cutoff={cutoff}
           rows={rows}
