@@ -4,6 +4,8 @@ import { Button, Input } from "@/components/ui/product";
 import type { Claim, Workspace } from "@/lib/product/contracts";
 import { answerEvidence, type EvidenceHit } from "@/lib/product/evidence-qa";
 import { metricTopic } from "@/lib/product/evidence-qa-query";
+import { answerKinds, routeQuestion } from "@/lib/product/conversation";
+import { printReport } from "./print-report";
 import { localizedMetric, localizedValue } from "./local-values";
 import { translate, type Locale } from "./messages";
 
@@ -67,7 +69,7 @@ function Source({ hit, locale, onOpen }: Pick<Props, "locale" | "onOpen"> & { hi
             type="button"
             className="source-link max-w-full text-left"
             data-qa-open={e.id}
-            onClick={() => onOpen(claim, e)}
+            onClick={() => onOpen({ ...claim, evidenceIds: [e.id] }, e)}
           >
             <BookOpen size={16} aria-hidden className="shrink-0" />
             <span className="min-w-0">
@@ -93,10 +95,20 @@ export function EvidenceQA({ workspace, claims, locale, onOpen }: Props) {
   const id = useId();
   const [question, setQuestion] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const [last, setLast] = useState("");
+  const turn = routeQuestion(submitted, last, true);
+  function ask(text: string) {
+    const next = routeQuestion(text, last, true);
+    setSubmitted(text);
+    if (["answer", "why", "limit"].includes(next.kind) && next.text) setLast(next.text);
+  }
   // Never retain answers across selection, cutoff, evidence or review changes.
   const answer = useMemo(
-    () => (submitted ? answerEvidence(workspace, claims, submitted) : null),
-    [workspace, claims, submitted],
+    () =>
+      submitted && turn.text && answerKinds.includes(turn.kind)
+        ? answerEvidence(workspace, claims, turn.text)
+        : null,
+    [workspace, claims, submitted, turn.kind, turn.text],
   );
   const i = language[locale];
   const l = (en: string, vi: string, zh: string) => [en, vi, zh][i];
@@ -119,10 +131,7 @@ export function EvidenceQA({ workspace, claims, locale, onOpen }: Props) {
     "所選範圍內未找到相符證據。請嘗試其他指標或報告日期。",
   );
   return (
-    <details
-      data-evidence-qa
-      className="mb-4 min-w-0 bg-bg px-4 text-sm text-fg"
-    >
+    <details data-evidence-qa className="mb-4 min-w-0 bg-bg px-4 text-sm text-fg">
       <summary className="min-h-11 py-3 font-semibold text-accent">{title}</summary>
       {!claims.length ? (
         <p className="pb-4 text-muted">
@@ -138,7 +147,7 @@ export function EvidenceQA({ workspace, claims, locale, onOpen }: Props) {
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              setSubmitted(question.trim());
+              ask(question.trim());
             }}
           >
             <label htmlFor={id} className="w-full text-xs text-muted">
@@ -181,7 +190,7 @@ export function EvidenceQA({ workspace, claims, locale, onOpen }: Props) {
                 className="min-h-11 text-left text-accent underline-offset-4 hover:underline"
                 onClick={() => {
                   setQuestion(prompts[key][i]);
-                  setSubmitted(prompts[key][i]);
+                  ask(prompts[key][i]);
                 }}
               >
                 {prompts[key][i]}
@@ -191,86 +200,198 @@ export function EvidenceQA({ workspace, claims, locale, onOpen }: Props) {
           <p role="status" className="sr-only">
             {answer && `${title}: ${answer.rows.length + answer.gaps.length || missing}`}
           </p>
-          <div data-qa-answer className="space-y-3">
-            {answer && (
-              <>
-                {!answer.rows.length && !answer.gaps.length && <p data-qa-missing>{missing}</p>}
-                {answer.gaps.map((hit) => (
-                  <div key={hit.claim.id} data-qa-gap className="border-t border-line pt-3">
-                    <p className="font-medium">
-                      {date(locale, hit.day)} ·{" "}
-                      {l(
-                        "No financing split found for this date in the selection. The passage gives allocation status. Ask the issuer for both shares.",
-                        "Chưa tìm thấy tỷ lệ tài trợ mới và tái tài trợ tại ngày này trong phạm vi đã chọn. Đoạn trích cho biết tình trạng phân bổ. Hãy hỏi tổ chức phát hành về cả hai tỷ lệ.",
-                        "在所選範圍內未找到當日的融資比例。引文列明資金分配狀況。請向發行人查詢新融資及再融資比例。",
-                      )}
-                    </p>
-                    <Source hit={hit} locale={locale} onOpen={onOpen} />
-                  </div>
-                ))}
-                {answer.insufficient && answer.rows.length > 0 && (
-                  <p>
-                    {l(
-                      "Insufficient comparable evidence. Check the periods, scope, units and basis below.",
-                      "Chưa đủ bằng chứng để so sánh. Kiểm tra kỳ báo cáo, phạm vi, đơn vị và cơ sở số liệu bên dưới.",
-                      "可比較的證據不足。請核對下列報告期、範圍、單位及披露依據。",
-                    )}
-                  </p>
-                )}
-                {answer.changes.map(({ from, to, start, end, delta }) => (
-                  <div
-                    key={from.claim.id}
-                    data-qa-change
-                    className="rounded-md bg-surface-2 p-3 text-fg"
-                  >
-                    <p className="font-semibold">
-                      {localizedMetric(locale, from.claim.metricName)} · {date(locale, start)} →{" "}
-                      {date(locale, end)}
-                    </p>
-                    <p className="tabular-nums">
-                      {localizedValue(locale, from.claim)} → {localizedValue(locale, to.claim)} ·{" "}
-                      {l("Change", "Chênh lệch", "變動")}:{" "}
-                      {localizedValue(locale, {
-                        valueRaw: delta === "0" || delta.startsWith("-") ? delta : `+${delta}`,
-                        unit: from.claim.unit,
-                      })}
-                    </p>
-                  </div>
-                ))}
-                {answer.rows.some((r) => r.claim.basis === "ESTIMATE") && (
-                  <p className="text-muted">
-                    {l(
-                      "Estimates alone cannot establish measured performance or its causes.",
-                      "Chỉ dựa vào ước tính thì chưa thể kết luận về hiệu quả thực đo hay nguyên nhân.",
-                      "單憑估算無法確定實測成效或其成因。",
-                    )}
-                  </p>
-                )}
-                {answer.rows.map((hit) => (
-                  <div
-                    key={hit.claim.id}
-                    data-qa-hit={hit.claim.id}
-                    className="border-t border-line pt-3"
-                  >
-                    <p className="font-medium">
-                      {[
-                        hit.day ? date(locale, hit.day) : hit.claim.reportingPeriod,
-                        localizedMetric(locale, hit.claim.metricName),
-                        hit.showValue
-                          ? localizedValue(locale, hit.claim)
-                          : l("Check the original passage", "Đối chiếu nguyên văn", "請核對原文"),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                    <Source hit={hit} locale={locale} onOpen={onOpen} />
-                  </div>
-                ))}
-              </>
-            )}
-          </div>
+          {submitted && !answer && (
+            <p role="status">
+              {turn.kind === "outside"
+                ? l(
+                    "I can help with financial disclosures. Choose a question above to continue.",
+                    "Mình hỗ trợ rà soát công bố tài chính. Chọn câu hỏi phía trên để tiếp tục.",
+                    "我可協助核對財務披露。請選擇上方問題繼續。",
+                  )
+                : l(
+                    "Specify the instrument, metric and period in this selection. No records changed.",
+                    "Hãy nêu công cụ, chỉ số và kỳ trong phạm vi này. Hồ sơ chưa thay đổi.",
+                    "請指明所選範圍內的工具、指標及期間。記錄未變。",
+                  )}
+            </p>
+          )}
+          {answer && (
+            <EvidenceResult {...{ answer, locale, onOpen, kind: turn.kind, question: turn.text }} />
+          )}
         </div>
       )}
     </details>
+  );
+}
+
+export function EvidenceResult({
+  answer,
+  locale,
+  onOpen,
+  kind,
+  question,
+  scopeLabel,
+}: Pick<Props, "locale" | "onOpen"> & {
+  answer: ReturnType<typeof answerEvidence>;
+  kind: string;
+  question: string;
+  scopeLabel?: string;
+}) {
+  const l = (en: string, vi: string, zh: string) => ({ en, vi, zh })[locale];
+  const missing = l(
+    "No matching evidence in this selection. Check the metric, unit and period.",
+    "Không có bằng chứng khớp. Kiểm tra chỉ số, đơn vị và kỳ.",
+    "所選範圍內沒有相符證據。請核對指標、單位及期間。",
+  );
+  const split = answer.gaps.length > 0;
+  const hasSources = !!(answer.rows.length || split);
+  const draft = split
+    ? l(
+        "Please confirm the new financing and refinancing shares at the dates below, with the allocation table and page references.",
+        "Xin xác nhận tỷ lệ tài trợ mới và tái tài trợ tại các ngày dưới đây, kèm bảng phân bổ và số trang.",
+        "請確認下列日期的新融資及再融資比例，並附上分配表及頁碼。",
+      )
+    : l(
+        "Please explain the figures cited below and provide the reporting basis and supporting pages.",
+        "Xin giải thích số liệu dưới đây và cung cấp cơ sở báo cáo cùng trang tham chiếu.",
+        "請解釋下列數字，並提供披露依據及頁碼。",
+      );
+  return (
+    <div data-qa-answer className="space-y-3 text-sm">
+      {scopeLabel && <p className="font-medium text-muted">{scopeLabel}</p>}
+      {kind === "limit" && (
+        <p className="font-semibold">
+          {l(
+            "These disclosures cannot establish intent, breach or an investment recommendation.",
+            "Các công bố này chưa đủ căn cứ kết luận ý đồ, vi phạm hay khuyến nghị đầu tư.",
+            "這些披露不足以判斷意圖、違約或提供投資建議。",
+          )}
+        </p>
+      )}
+      {hasSources && kind === "draft" && (
+        <p className="border-l-2 border-accent pl-3">
+          <strong>{l("Draft only · unsent", "Bản nháp · chưa gửi", "草稿 · 未發送")}</strong>
+          <br />
+          {draft}
+        </p>
+      )}
+      {hasSources && kind === "sources" && (
+        <h4 className="font-semibold">
+          {l("Sources for the last answer", "Nguồn của câu trả lời trước", "上次回答的出處")}
+        </h4>
+      )}
+      {hasSources && (kind === "why" || split) && (
+        <p className="font-medium">
+          {split
+            ? l(
+                "Allocation status does not confirm the financing mix. Reusing an older split could misstate the current position.",
+                "Tình trạng phân bổ chưa xác nhận cơ cấu vốn. Dùng lại tỷ lệ cũ có thể làm sai lệch cơ cấu hiện tại.",
+                "分配狀況不能確認融資比例。沿用舊比例可能誤報現況。",
+              )
+            : l(
+                "The figures alone do not explain the cause. Check the issuer’s notes before attributing the change.",
+                "Riêng các số liệu chưa giải thích nguyên nhân. Cần kiểm tra thuyết minh của tổ chức phát hành.",
+                "單靠數字無法確定原因。請先查閱發行人附註。",
+              )}
+        </p>
+      )}
+      {answer && (
+        <>
+          {!answer.rows.length && !answer.gaps.length && <p data-qa-missing>{missing}</p>}
+          {answer.gaps.map((hit) => (
+            <div key={hit.claim.id} data-qa-gap className="border-t border-line pt-3">
+              <p className="font-medium">
+                {date(locale, hit.day)} ·{" "}
+                {l(
+                  "No financing split found for this date in the selection. The passage gives allocation status. Ask the issuer for both shares.",
+                  "Chưa tìm thấy tỷ lệ tài trợ mới và tái tài trợ tại ngày này trong phạm vi đã chọn. Đoạn trích cho biết tình trạng phân bổ. Hãy hỏi tổ chức phát hành về cả hai tỷ lệ.",
+                  "在所選範圍內未找到當日的融資比例。引文列明資金分配狀況。請向發行人查詢新融資及再融資比例。",
+                )}
+              </p>
+              <Source hit={hit} locale={locale} onOpen={onOpen} />
+            </div>
+          ))}
+          {answer.insufficient && answer.rows.length > 0 && (
+            <p>
+              {l(
+                "Insufficient comparable evidence. Check the periods, scope, units and basis below.",
+                "Chưa đủ bằng chứng để so sánh. Kiểm tra kỳ báo cáo, phạm vi, đơn vị và cơ sở số liệu bên dưới.",
+                "可比較的證據不足。請核對下列報告期、範圍、單位及披露依據。",
+              )}
+            </p>
+          )}
+          {answer.changes.map(({ from, to, start, end, delta, percent }) => (
+            <div key={from.claim.id} data-qa-change className="rounded-md bg-surface-2 p-3 text-fg">
+              <p className="font-semibold">
+                {localizedMetric(locale, from.claim.metricName)} · {date(locale, start)} →{" "}
+                {date(locale, end)}
+              </p>
+              <p className="tabular-nums">
+                {localizedValue(locale, from.claim)} → {localizedValue(locale, to.claim)} ·{" "}
+                {l("Change", "Chênh lệch", "變動")}:{" "}
+                {localizedValue(locale, {
+                  valueRaw: delta === "0" || delta.startsWith("-") ? delta : `+${delta}`,
+                  unit: from.claim.unit,
+                })}
+                {percent !== null &&
+                  ` (${percent.startsWith("-") || percent === "0" ? "" : "+"}${locale === "vi" ? percent.replace(".", ",") : percent}%)`}
+              </p>
+            </div>
+          ))}
+          {answer.changes.some((row) => metricTopic(row.from.claim) === "project") && (
+            <p>
+              {l(
+                "This tracks the use of proceeds. It does not establish construction progress or measured impact. Check the project update separately.",
+                "Số liệu cho biết vốn đã phân bổ. Cần đối chiếu riêng tiến độ xây dựng và tác động thực đo với báo cáo dự án.",
+                "數據反映款項分配。請另查項目進度及實測成效。",
+              )}
+            </p>
+          )}
+          {answer.rows.some((r) => r.claim.basis === "ESTIMATE") && (
+            <p className="text-muted">
+              {l(
+                "Estimates alone cannot establish measured performance or its causes.",
+                "Chỉ dựa vào ước tính thì chưa thể kết luận về hiệu quả thực đo hay nguyên nhân.",
+                "單憑估算無法確定實測成效或其成因。",
+              )}
+            </p>
+          )}
+          {answer.rows.map((hit) => (
+            <div
+              key={hit.claim.id}
+              data-qa-hit={hit.claim.id}
+              className="border-t border-line pt-3"
+            >
+              <p className="font-medium">
+                {[
+                  hit.day ? date(locale, hit.day) : hit.claim.reportingPeriod,
+                  localizedMetric(locale, hit.claim.metricName),
+                  hit.showValue
+                    ? localizedValue(locale, hit.claim)
+                    : l("Check the original passage", "Đối chiếu nguyên văn", "請核對原文"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              <Source hit={hit} locale={locale} onOpen={onOpen} />
+            </div>
+          ))}
+        </>
+      )}
+      {hasSources && (
+        <Button
+          variant="secondary"
+          data-result-pdf
+          onClick={(e) =>
+            printReport(
+              `# ${question}\n${e.currentTarget.parentElement!.innerText.replace(/\s*PDF\s*$/, "")}`,
+              locale,
+            )
+          }
+        >
+          PDF
+        </Button>
+      )}
+    </div>
   );
 }

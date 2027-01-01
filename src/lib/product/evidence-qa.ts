@@ -1,5 +1,6 @@
 import type { Claim, ClaimReview, Evidence, ProductDocument, Workspace } from "./contracts.ts";
 import {
+  fold,
   evidenceQuestion,
   financingSide,
   hasDay,
@@ -94,21 +95,92 @@ function comparison(rows: EvidenceHit[]) {
   )
     return;
   const change = decimalChange(left.valueRaw, right.valueRaw);
-  if (change) return { from: a, to: b, start: a.day, end: b.day, delta: change.delta };
+  if (change) return { from: a, to: b, start: a.day, end: b.day, ...change };
+}
+
+// Treat explicitly named issuers and currency units as constraints. Never use
+// the denomination in the bond title to convert the reported allocation.
+function issuerFilter(question: string, workspace: Workspace) {
+  const text = fold(question);
+  const names = new Set(
+    text.match(/\b(?:clp|mtr|hsbc|tesla|apple|aahk)\b|airport authority|機管局|港鐵|中電/g) ?? [],
+  );
+  for (const match of question.matchAll(/\b[A-Z]{2,10}\b/g)) {
+    if (
+      !/^(?:FY|HK|HKD|USD|US|CNY|EUR|RMB|GBP|JPY|AUD|GHG|SPO|PDF|ISIN|ESG|SLL|CO|THE|IN|VS|FOR|AND|TO|OF|FROM|WHY|WHAT|HOW|DID|BOND|GREEN|COMPARE|ALLOCATION|TWO)$/.test(
+        match[0],
+      )
+    )
+      names.add(fold(match[0]));
+  }
+  const explicit = text.match(/\b(?:for|issuer|cua|cho) (?:the )?([a-z][a-z0-9-]*)\b/)?.[1];
+  if (
+    explicit &&
+    !/^(?:the|ra|duyet|t\d+|[bcd]\d+|trai|nam|ky|du|von|bao|cac|green|bonds?|both|fiscal|periods?|project|terminal|allocation|financing|refinancing|fy\d*|last|latest|this|march|airport|review|human|me)$/.test(
+      explicit,
+    )
+  )
+    names.add(explicit);
+  for (const issuer of workspace.issuers) {
+    const name = fold(issuer.legalName);
+    if (name.length >= 3 && text.includes(name)) names.add(name);
+  }
+  const aliases: Record<string, string> = {
+    aahk: "airport authority",
+    機管局: "airport authority",
+    港鐵: "mtr",
+    中電: "clp",
+  };
+  return new Set(
+    workspace.issuers
+      .filter((i) => {
+        const legal = fold(i.legalName);
+        return [...names].every((n) =>
+          [n, aliases[n]].some(
+            (name) =>
+              name &&
+              (` ${legal} `.includes(` ${name} `) ||
+                (legal.includes(name) && /[\u3400-\u9fff]/.test(name))),
+          ),
+        );
+      })
+      .map((i) => i.id),
+  );
+}
+
+function currencies(text: string): string[] {
+  return (
+    fold(text)
+      .replaceAll("hk$", "hkd")
+      .replaceAll("us$", "usd")
+      .replaceAll("rmb", "cny")
+      .match(/\b(?:usd|hkd|eur|cny|gbp|jpy|aud|cad|sgd|vnd)\b/g) ?? []
+  );
 }
 
 /** `claims` is the entire permitted search corpus. Return only the cited spans,
  * never a document's other pages, analysis, or free-form review reasons. */
 export function answerEvidence(workspace: Workspace, claims: Claim[], question: string) {
   const query = evidenceQuestion(question);
+  const text = fold(question);
+  const issuers = issuerFilter(question, workspace);
+  const units = currencies(text);
+  const isins = text.match(/\b[a-z]{2}[a-z0-9]{9}\d\b/g) ?? [];
   const docs = new Map(workspace.documents.map((d) => [d.id, d]));
   const evidence = new Map(workspace.evidence.map((e) => [e.id, e]));
   const bonds = new Map(workspace.bonds.map((b) => [b.id, b]));
   const hits: EvidenceHit[] = [];
   const context: (EvidenceHit & { day: string })[] = [];
   for (const c of claims) {
+    if (
+      !issuers.has(c.issuerId) ||
+      /\b\d{5}\b|(?:hkex|stock code|ma co phieu)\s*:?\s*\d/.test(text)
+    )
+      continue;
+    if (units.some((unit) => !currencies(c.unit).includes(unit))) continue;
     const doc = docs.get(c.documentId);
     const bond = c.bondId ? bonds.get(c.bondId) : undefined;
+    if (isins.some((isin) => !bond?.isin?.toLowerCase().includes(isin))) continue;
     if (
       !doc ||
       doc.issuerId !== c.issuerId ||
@@ -158,7 +230,8 @@ export function answerEvidence(workspace: Workspace, claims: Claim[], question: 
       document: { id: doc.id, title: doc.title, publicationDate: doc.publicationDate },
     };
     if (match) hits.push(hit);
-    else if (day && showValue && quotes.some((q) => hasDay(q, day))) context.push({ ...hit, day });
+    else if (status && day && showValue && quotes.some((q) => hasDay(q, day)))
+      context.push({ ...hit, day });
   }
 
   // Status is only a dated reference for a gap. It never supplies a percentage.
@@ -184,12 +257,16 @@ export function answerEvidence(workspace: Workspace, claims: Claim[], question: 
     items.push(row);
     series.set(key, items);
   }
-  const changes = query.pending
-    ? []
-    : [...series.values()].flatMap((items) => {
-        const change = comparison(items);
-        return change ? [change] : [];
-      });
+  const changes =
+    query.pending ||
+    query.dates.length > 2 ||
+    new Set(query.issues).size > 1 ||
+    new Set(query.projects).size > 1
+      ? []
+      : [...series.values()].flatMap((items) => {
+          const change = comparison(items);
+          return change ? [change] : [];
+        });
   return {
     rows,
     changes,

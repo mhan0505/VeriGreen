@@ -6,7 +6,7 @@ Start in an empty browser workspace. Choose English, Tiếng Việt or 繁體中
 
 ## 1. Find the open question in the AAHK reports
 
-On the home page, choose **Explore AAHK example** for the [prepared workspace](../public/pilot/workspace.dev.json) with five PDFs and 16 cited claims. **Open 3 PDFs** is a separate AAHK exercise for practising extraction. For your own documents, **Add bond → Save** opens the PDF upload form automatically.
+On the home page, try **AAHK · T2**, then ask “Source?” and “Why?”. Open both page 10 citations. Choose **Explore AAHK example** for the [prepared workspace](../public/pilot/workspace.dev.json) with five PDFs and 16 cited claims. Return to **Home** for the monitoring overview, review queue and schedule. **Open 3 PDFs** is a separate AAHK exercise for practising extraction. For your own documents, **Add bond → Save** opens the PDF upload form automatically.
 
 You can also begin with **Import PDF**. If you have no issuer yet, enter the bond details first. The selected file stays attached for you to check before saving. To start with a question, enter “Compare the last two reports” and choose **Set up monitoring**. Add a source or choose the AAHK example, check the objective and date, then choose **Run monitoring cycle**. Entering a stock code such as `01747` instead opens the HKEX form. Check the code and cutoff before searching.
 

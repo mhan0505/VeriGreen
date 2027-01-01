@@ -4,8 +4,12 @@ import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { IssuerQuestions } from "./issuer-questions";
 import { RestoreRecords, StartReview } from "./start-review";
+import { ReviewQuestion, type QuestionMemory } from './review-question';
+import { MonitoringOverview } from './monitoring-overview';
+import type { HkexResults } from '@/lib/product/hkex';
 import { ObjectiveHelp } from './objective-help';
 import { isGreeting, validObjective } from '@/lib/product/objective';
+import { routeQuestion } from '@/lib/product/conversation';
 import { findingTopic } from "./finding-topic";
 import { ReportBrief } from "./report-brief";
 import type { AgentAnalyze } from "@/lib/product/agent-cycle";
@@ -745,6 +749,9 @@ export function ProductDesk() {
   const [dialog, setDialog] = useState<DialogName>(null);
   const [homePdf, setHomePdf] = useState<File | null>(null);
   const [lookupCode, setLookupCode] = useState('');
+  const [recentLookup, setRecentLookup] = useState<HkexResults>();
+  const [questionMemory, setQuestionMemory] = useState<QuestionMemory>();
+  const [localDraft,setLocalDraft] = useState('');
   const [focusObjective, setFocusObjective] = useState(false);
   const [claimScope, setClaimScope] = useState<Claim["scope"]>("UNKNOWN");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -819,7 +826,9 @@ export function ProductDesk() {
   const [customGoal, setAgentGoal] = useState<string | null>(null);
   const agentGoal = customGoal ?? agentText?.goal ?? "";
   const greeting = isGreeting(agentGoal);
-  const objectiveReady = validObjective(agentGoal);
+  const localIntent = customGoal !== null ? routeQuestion(agentGoal) : null;
+  const unsupportedGoal = !!localIntent && !['help','answer','setup','why'].includes(localIntent.kind);
+  const objectiveReady = validObjective(agentGoal) && !unsupportedGoal;
   const [agentSteps, setAgentSteps] = useState<import("./agent-activity").AgentProgress | []>([]);
   const agentRun = Array.isArray(agentSteps) ? null : agentSteps;
   const agentGraph = agentRun?.steps.find((step) => step.graph)?.graph;
@@ -872,12 +881,12 @@ export function ProductDesk() {
 
   useEffect(() => {
     try {
-      const savedLanguage = localStorage.getItem(languageKey);
-      setDark(localStorage.getItem("verigreen-theme") === "dark");
-      if (savedLanguage === "en" || savedLanguage === "vi" || savedLanguage === "zh") setLocale(savedLanguage);
+      const savedLanguage = localStorage.getItem(tenant.storagePrefix + languageKey);
+      setDark(localStorage.getItem(tenant.storagePrefix + "verigreen-theme") === "dark");
+      setLocale(savedLanguage === 'vi' || savedLanguage === 'zh' ? savedLanguage : 'en');
       const savedConsent = localStorage.getItem(graphConsentKey);
       setGraphConsent(savedConsent === "allowed" ? true : savedConsent === "declined" ? false : null);
-      if (localStorage.getItem(guideKey) !== "1") setGuide("ask");
+      setGuide(localStorage.getItem(tenant.storagePrefix + guideKey) === '1' ? null : 'ask');
     } catch {
       setGraphConsent(null);
       setGuide("ask");
@@ -915,7 +924,7 @@ export function ProductDesk() {
 
   function chooseLanguage(value: Locale) {
     setLocale(value);
-    try { localStorage.setItem(languageKey, value); } catch { /* Session preference still works. */ }
+    try { localStorage.setItem(tenant.storagePrefix + languageKey, value); } catch { /* Session preference still works. */ }
   }
 
   useEffect(() => {
@@ -964,7 +973,7 @@ export function ProductDesk() {
 
   function closeGuide() {
     setGuide(null);
-    try { localStorage.setItem(guideKey, "1"); } catch { /* Closing still works for this visit. */ }
+    try { localStorage.setItem(tenant.storagePrefix + guideKey, "1"); } catch { /* Closing still works for this visit. */ }
     guideButton.current?.focus();
   }
 
@@ -1069,6 +1078,9 @@ export function ProductDesk() {
     setHomePdf(null);
     setAgentGoal(null);
     setLookupCode('');
+    setRecentLookup(undefined);
+    setQuestionMemory(undefined);
+    setLocalDraft('');
     setStorageReady(false);
     setAnalysis(null);
     setLatest(null);
@@ -1548,6 +1560,8 @@ export function ProductDesk() {
     setReportOutput(null);
     setAgentSteps([]);
     setAgentGoal(null);
+    setQuestionMemory(undefined);
+    setLocalDraft('');
     setAnalysisStale(false);
     setWorkspace(next);
     enterLibrary();
@@ -1604,6 +1618,7 @@ export function ProductDesk() {
       saveSchedule(paused, tenant.storagePrefix);
     }
     setAgentGoal(objective);
+    setLocalDraft('');
     switchView('agent');
     setOptionsOpen(true);
     navigateHome(false);
@@ -2377,7 +2392,7 @@ export function ProductDesk() {
   const analysisCutoff = analysis ? analysis.date ?? null : asOfDate || null;
   const reporting = view === 'report' || view === 'export';
   const scope = reportScope(
-    workspace, view === "claims" ? shownClaims : claims, reporting ? reportAsOf || null : analysis ? asOfDate || null : null,
+    workspace, view === "claims" ? shownClaims : claims, reporting ? reportAsOf || null : asOfDate || null,
     reporting ? reportSelection : null,
     analysis && {
       ...analysis,
@@ -2790,6 +2805,34 @@ export function ProductDesk() {
     bond={activeBond && [activeBond.name, activeBond.isin].filter(Boolean).join(' · ')} disabled={disabled} open={openSection} download={download}
     markdown={view==='export' ? exportEvidenceReport(workspace,reconciliation,scope,locale) : undefined} />;
   const canResume = home && storageReady && (hasPortfolio || hasMonitorRecords);
+  const openLookup = (code:string) => { setLocalDraft(''); setLookupCode(code); openSection('monitor'); };
+  const rememberLookup = (batch?:HkexResults) => {
+    setRecentLookup(batch);
+    if(batch) setQuestionMemory(undefined);
+  };
+  const openSchedule = () => {
+    setOptionsOpen(true);
+    openSection('agent');
+    requestAnimationFrame(()=>{
+      const el = document.querySelector<HTMLDetailsElement>('[data-monitor-schedule]');
+      if(el){el.open=true;el.querySelector('summary')?.focus();el.scrollIntoView({block:'center'});}
+    });
+  };
+  const reviewDay = home && reporting ? reportAsOf : asOfDate;
+  const reviewClaims = home && reporting && reportSelection ? shownClaims.filter(c=>reportSelection.includes(c.id)) : shownClaims;
+  const eligibleIds = comparisonScope(workspace,reviewDay || null).included;
+  const datedPending = scopedPending.filter(c=>eligibleIds.has(c.documentId));
+  const monitorOverview = storageReady && (hasPortfolio || hasMonitorRecords || recentLookup) ? <MonitoringOverview
+    {...{locale,workspace,bondId,latest,attempt,schedule,hasMonitorRecords,disabled}} claims={scopedClaims} pending={datedPending}
+    result={analysis ? {...analysis,stale:analysisStale} : undefined} cutoff={reviewDay} lookup={recentLookup} consent={graphConsent===true}
+    running={runningCycle} objectiveReady={customGoal===null || objectiveReady} open={openSection} scheduleOpen={openSchedule} review={()=>{setQuery('');openQueue(datedPending[0]);}} reopen={openLookup}/> : null;
+  const question = <ReviewQuestion key={JSON.stringify([tenant.tenantKey,bondId,reviewDay,workspace.reviews.length,workspace.claims.length,query,claimFilter])}
+    {...{locale,workspace,disabled,bondId,recentLookup}} claims={reviewClaims} cutoff={reviewDay} memory={questionMemory} remember={setQuestionMemory}
+    draft={localDraft} setDraft={setLocalDraft}
+    pending={datedPending.length} findings={analysis && !analysisStale && (analysis.date??'')===reviewDay ? analysis.result.findings.length : null}
+    setup={setupMonitoring} lookup={openLookup} monitor={()=>openSection('monitor')} schedules={openSchedule} review={claim=>openQueue(claim??datedPending[0])}
+    open={(claim,source)=>{openDocument(claim.documentId,source.page,source.quote);navigateHome(false);}}
+    sample={importDevPack} documents={()=>openSection('documents')}/>;
   // During the guide, keep its first target above the expanding bond and section lists.
   const sourceChoice = <div data-tour="source-choice" className="flex flex-col gap-1">
     <Button variant="ghost" className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
@@ -2824,7 +2867,7 @@ export function ProductDesk() {
           <div className="flex items-center">
             <Button variant="ghost" aria-label={themeLabel} aria-pressed={dark} title={themeLabel} className="w-11 px-0" onClick={() => {
               setDark(!dark);
-              try { localStorage.setItem("verigreen-theme", dark ? "light" : "dark"); } catch { /* Keep this session's choice. */ }
+              try { localStorage.setItem(tenant.storagePrefix + "verigreen-theme", dark ? "light" : "dark"); } catch { /* Keep this session's choice. */ }
             }}>{dark ? <Sun size={18} /> : <Moon size={18} />}</Button>
             <label className="relative flex items-center gap-2 text-sm text-muted">
               <span className="sr-only">{t("Language")}</span>
@@ -3067,8 +3110,7 @@ export function ProductDesk() {
           {!home && saveState !== "idle" && <p role="status" data-workspace-save={saveState} className="my-1 text-xs text-muted">{t(saveState === "saving" ? "Saving records…" : saveState === "saved" ? "Records saved in this browser" : "Could not save. Check browser storage and retry.")}</p>}
           {home ? (
             <StartReview key={tenant.tenantKey} locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot}
-              setup={setupMonitoring}
-              lookup={code => { setLookupCode(code); switchView('monitor'); navigateHome(false); }}
+              question={question} overview={monitorOverview}
               attach={file => { setHomePdf(file); setDialog(workspace.issuers.length ? 'upload' : 'bond'); }}
               restore={home ? importRecords : undefined}
               resume={canResume ? () => {
@@ -3332,6 +3374,7 @@ export function ProductDesk() {
                   ))}
                 </Tabs.List>
               </div>
+              {view === 'overview' && <div className="space-y-4 py-3">{question}{monitorOverview}</div>}
               {view === "overview" && <WorkspaceOverview workspace={workspace} bondId={bondId} documents={scopedDocuments}
                 claims={scopedClaims} pending={scopedPending} locale={locale} disabled={disabled} hasMonitorRecords={hasMonitorRecords}
                 findings={dateChanged ? null : analysis?.result.findings.length ?? null} stale={!dateChanged && analysisStale} cutoff={analysis && !dateChanged ? analysisCutoff ?? "" : ""}
@@ -3377,7 +3420,7 @@ export function ProductDesk() {
               <Tabs.Content value="monitor">
                 <Suspense fallback={<Panel role="status">{t("Restoring your workspace…")}</Panel>}>
                   {/* Live monitoring has its own Hong Kong cutoff; a historical bond replay must not hide new releases. */}
-                  <MonitoringHub locale={locale} workspace={workspace} storagePrefix={tenant.storagePrefix} initialCode={lookupCode} />
+                  <MonitoringHub locale={locale} workspace={workspace} storagePrefix={tenant.storagePrefix} initialCode={lookupCode || recentLookup?.code} recent={recentLookup} remember={rememberLookup} />
                 </Suspense>
               </Tabs.Content>
               <Tabs.Content value="agent">
@@ -3421,6 +3464,11 @@ export function ProductDesk() {
                     </div>
                   </div>
                   {greeting && <ObjectiveHelp locale={locale} disabled={disabled} choose={setupMonitoring} />}
+                  {localIntent && ['answer','why','choose','queue','year','lookup','scope','limit'].includes(localIntent.kind) && <button className="source-link text-sm" disabled={disabled} onClick={()=>{goHome();requestAnimationFrame(()=>{
+                    const field = document.getElementById('home-objective');
+                    field?.focus();
+                  });setLocalDraft(agentGoal);}}>{locale==='vi'?'Kiểm tra trên Trang chủ':locale==='zh'?'在首頁核對':'Check on Home'}</button>}
+                  {unsupportedGoal && <p className="mt-2 text-sm text-amber-300" role="status">{locale==='vi'?'Hãy chọn mục tiêu kiểm tra công bố hoặc bằng chứng. Bạn tự duyệt từng mục; lịch chỉ chạy khi tab mở.':locale==='zh'?'請設定核對披露或證據的目標。決定須由人手覆核，排程只在分頁開啟時運作。':'Choose a disclosure or evidence check. Decisions require human review. Scheduled checks need this tab open.'}</p>}
                   <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? agentText?.limits : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")} · {asOfDate || t("Document review")}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                     {t(graphConsent ? 'Graph access allowed' : 'Graph access requires permission')}
@@ -3824,7 +3872,7 @@ export function ProductDesk() {
                     {scope.cutoff && ` · ${scope.cutoff}`}
                   </Button>
                 </div>
-                <EvidenceQA workspace={workspace} claims={scope.selected} locale={locale} onOpen={(claim, source) => {
+                <EvidenceQA key={JSON.stringify([bondId,asOfDate,query,claimFilter,scope.selected.map(c=>c.id),workspace.reviews.length])} workspace={workspace} claims={scope.selected} locale={locale} onOpen={(claim, source) => {
                   openDocument(claim.documentId, source.page, source.quote);
                 }} />
                 <div className="flex flex-col gap-3">

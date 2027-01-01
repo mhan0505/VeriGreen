@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { Badge, Button, Input } from "../ui/product";
+import { printReport } from "./print-report";
 import {
   displayDay,
   displayInstant,
@@ -20,6 +21,8 @@ import {
 import { validDay, type MonitorRow } from "../../lib/product/monitoring";
 
 export function HkexLookup({
+  recent,
+  remember,
   value,
   setValue,
   autoFocus,
@@ -29,6 +32,8 @@ export function HkexLookup({
   rows,
   select,
 }: {
+  recent?: HkexResults;
+  remember: (batch?: HkexResults) => void;
   value: string;
   setValue: (value: string) => void;
   autoFocus: boolean;
@@ -40,7 +45,10 @@ export function HkexLookup({
 }) {
   const t = hkexText(locale);
   const common = monitorText(locale);
-  const [results, setResults] = useState<HkexResults>();
+  const [results, setResults] = useState<HkexResults | undefined>(() =>
+    recent?.code === value && recent.cutoff === cutoff ? recent : undefined,
+  );
+  const l = (en: string, vi: string, zh: string) => ({ en, vi, zh })[locale];
   const [error, setError] = useState<"invalid" | "failed">();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
@@ -71,7 +79,10 @@ export function HkexLookup({
     setBusy(true);
     const controller = new AbortController();
     active.current = controller;
-    const timer = window.setTimeout(() => controller.abort(new DOMException("", "TimeoutError")), 18_000);
+    const timer = window.setTimeout(
+      () => controller.abort(new DOMException("", "TimeoutError")),
+      18_000,
+    );
     try {
       const response = await serviceFetch(`/api/hkex?code=${code}&cutoff=${cutoff}`, {
         cache: "no-store",
@@ -80,9 +91,15 @@ export function HkexLookup({
       if (!response.ok) throw Error("HKEX");
       const batch = parseHkexResults(await response.json(), code, cutoff);
       controller.signal.throwIfAborted();
-      if (active.current === controller) setResults(batch);
+      if (active.current === controller) {
+        setResults(batch);
+        remember(batch);
+      }
     } catch {
-      if (active.current === controller) setError("failed");
+      if (active.current === controller) {
+        setError("failed");
+        if (recent?.code === code && recent.cutoff === cutoff) setResults(recent);
+      }
     } finally {
       window.clearTimeout(timer);
       if (active.current === controller) {
@@ -177,6 +194,51 @@ export function HkexLookup({
           <ul className="max-h-112 divide-y divide-line overflow-auto rounded-lg bg-bg px-3 text-fg">
             {results.items.map((item) => {
               const event = hkexEvent(item, results.code, cutoff);
+              const age = (Date.parse(results.checked) - Date.parse(item.published)) / 86400000;
+              const historical = age >= 31;
+              const censure = /\bcensures?\b/i.test(item.excerpt);
+              const impact = l(
+                "No direct impact on a monitored instrument established.",
+                "Chưa xác định tác động trực tiếp đến công cụ đang theo dõi.",
+                "尚未確定對受監察工具有直接影響。",
+              );
+              const priority = !event
+                ? l("Verify the named parties", "Xác minh các bên được nêu tên", "核實具名各方")
+                : historical
+                  ? l(
+                      "Check subsequent filings and remediation",
+                      "Kiểm tra công bố và biện pháp khắc phục sau đó",
+                      "查閱後續披露及補救措施",
+                    )
+                  : l(
+                      "Review the issuer decision promptly",
+                      "Ưu tiên rà soát quyết định về tổ chức",
+                      "優先覆核發行人決定",
+                    );
+              const facts = [
+                [
+                  l("Event", "Sự kiện", "事件"),
+                  censure
+                    ? l("Formal censure", "Khiển trách chính thức", "正式譴責")
+                    : l(
+                        "Regulatory notice · severity unassessed",
+                        "Thông báo quản lý · chưa đánh giá mức độ",
+                        "監管公告 · 嚴重程度未評估",
+                      ),
+                ],
+                [
+                  l("Evidence", "Bằng chứng", "證據"),
+                  item.excerpt
+                    ? l(
+                        "Official excerpt · provisional subjects",
+                        "Trích đoạn chính thức · chủ thể sơ bộ",
+                        "官方摘錄 · 當事人待核實",
+                      )
+                    : t("unavailable"),
+                ],
+                [l("Relevance", "Liên quan", "關聯"), impact],
+                [l("Review priority", "Ưu tiên rà soát", "覆核優先次序"), priority],
+              ];
               const linked = rows.some(
                 ({ record }) => record.kind === "event" && record.url === item.url,
               );
@@ -186,6 +248,15 @@ export function HkexLookup({
                     <time dateTime={item.published}>{displayDay(item.published, locale)}</time> ·{" "}
                     {t("scope")}
                     <Badge data-hkex-scope={item.scope}>{t(item.scope)}</Badge>
+                    {historical && (
+                      <Badge>
+                        {l(
+                          "Historical · over 30 days at check",
+                          "Lịch sử · quá 30 ngày khi tra cứu",
+                          "歷史 · 查詢時已逾 30 日",
+                        )}
+                      </Badge>
+                    )}
                     {linked && <Badge>{common("linked")}</Badge>}
                   </div>
                   <p data-hkex-retrieved className="text-xs text-muted tabular-nums">
@@ -202,6 +273,14 @@ export function HkexLookup({
                     <span>{item.title}</span>
                     <ExternalLink size={14} aria-hidden className="shrink-0" />
                   </a>
+                  <dl data-hkex-assessment className="space-y-1 bg-surface-2 p-3">
+                    {facts.map(([label, value]) => (
+                      <div key={label} className="grid gap-x-3 sm:grid-cols-[9rem_1fr]">
+                        <dt className="font-medium">{label}</dt>
+                        <dd>{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
                   {!!item.subjects.length && (
                     <ul className="space-y-1">
                       {item.subjects.map((s, index) => (
@@ -223,6 +302,30 @@ export function HkexLookup({
                   ) : (
                     <p>{t("unavailable")}</p>
                   )}
+                  <Button
+                    onClick={() =>
+                      printReport(
+                        [
+                          `# HKEX ${results.code}`,
+                          item.title,
+                          item.published,
+                          item.url,
+                          `${common("cutoff")}: ${cutoff}`,
+                          `${t("checked")}: ${results.checked}`,
+                          t("hint"),
+                          results.partial ? t("partial") : "",
+                          t("caution"),
+                          t(item.scope),
+                          ...facts.map((f) => f.join(": ")),
+                          `> ${item.excerpt}`,
+                          item.excerptTruncated ? common("truncated") : "",
+                        ].join("\n"),
+                        locale,
+                      )
+                    }
+                  >
+                    PDF
+                  </Button>
                   {!event ? (
                     <p className="text-xs text-muted">
                       {t(item.scope === "individuals" ? "individualOnly" : "ambiguous")}

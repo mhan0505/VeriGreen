@@ -45,6 +45,8 @@ import { hkexSource, hkexText } from "../../lib/product/hkex-copy";
 import { officialArticle } from "../../lib/product/hkex";
 
 type Props = {
+  recent?: import('../../lib/product/hkex').HkexResults;
+  remember: (batch?:import('../../lib/product/hkex').HkexResults)=>void;
   initialCode?: string;
   locale: MonitorLocale;
   storagePrefix: string;
@@ -374,6 +376,7 @@ function TenantMonitor(props: Props) {
 
 function Board({
   lookup,
+  recent, remember,
   locale,
   workspace,
   storagePrefix,
@@ -404,6 +407,7 @@ function Board({
   function changeDate(value: string) {
     if (value && !validDay(value)) return;
     if (!demo) {
+      if (recent && recent.cutoff !== (value || today)) remember(undefined);
       if (value) cutoffs.set(storagePrefix, value);
       else cutoffs.delete(storagePrefix);
     }
@@ -673,6 +677,7 @@ function Board({
         <HkexLookup
           key={cutoff}
           {...lookup}
+          recent={recent} remember={remember}
           locale={locale}
           cutoff={cutoff}
           rows={rows}

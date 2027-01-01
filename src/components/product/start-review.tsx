@@ -1,8 +1,5 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, Files, Leaf, Paperclip, Plus, ShieldCheck, Upload } from "lucide-react";
-import { stockCode } from "@/lib/product/hkex";
-import { isGreeting, validObjective } from "@/lib/product/objective";
-import { ObjectiveHelp } from './objective-help';
 import { Button } from "@/components/ui/product";
 import { translate, type Locale } from "./messages";
 import { T2Update } from "./t2-update";
@@ -26,26 +23,20 @@ const sources = [
   { year: 2025, amount: 6177, pdf: "D003_AAHK_Report_2024_25.pdf" },
 ];
 
-export function StartReview({ locale, disabled, add, sample, pilot, monitor, restore, resume, attach, setup, lookup }: {
+export function StartReview({ locale, disabled, add, sample, pilot, monitor, restore, resume, attach, question, overview }: {
   locale: Locale; disabled: boolean; add: () => void; sample: () => void; pilot: () => void; monitor: () => void;
   attach: (file: File) => void;
-  setup: (objective: string) => void;
-  lookup: (code: string) => void;
+  question: ReactNode;
+  overview: ReactNode;
   restore?: (file: File) => void;
   resume?: () => void;
 }) {
   const t = (s: string) => translate(locale, s);
   const l = (en: string, vi: string, zh: string) => locale === "vi" ? vi : locale === "zh" ? zh : en;
-  const [draft, setDraft] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const objective = draft.trim();
-  const numeric = /^\d+$/.test(objective);
-  const greeting = isGreeting(objective);
-  const invalid = submitted && !greeting;
   return <div className="space-y-6 lg:space-y-8 lg:pt-3">
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{l("Review a green bond", "Rà soát trái phiếu xanh", "覆核綠色債券")}</h2>
+        <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{overview ? l('Monitoring overview','Tổng quan giám sát','監察概覽') : l('Monitor sustainable finance commitments','Giám sát cam kết tài chính bền vững','監察可持續金融承諾')}</h2>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:grow">
         {resume && <Button variant="primary" data-resume-workspace onClick={resume}>
           {t("Resume workspace")} <ArrowRight size={17} aria-hidden />
@@ -61,35 +52,9 @@ export function StartReview({ locale, disabled, add, sample, pilot, monitor, res
         </label>
         </div>
       </div>
-      <form className="space-y-2" onSubmit={event => {
-        event.preventDefault();
-        if (disabled) return;
-        const code = stockCode(objective);
-        if (code) lookup(code);
-        else if (numeric || !validObjective(objective)) {
-          setSubmitted(true);
-          event.currentTarget.querySelector('input')?.focus();
-        } else setup(objective);
-      }}>
-        <label htmlFor="home-objective" className="block text-sm font-medium">{l("What should the AI agent check? You can also enter an HKEX stock code.", "Bạn muốn trợ lý AI kiểm tra điều gì? Bạn cũng có thể nhập mã cổ phiếu HKEX.", "想請 AI 智能體核對甚麼？亦可輸入港交所股份代號。")}</label>
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-control p-1 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
-          <input id="home-objective" className="min-h-11 min-w-0 flex-1 basis-60 bg-transparent px-3 text-base outline-none placeholder:text-muted" value={draft} maxLength={500} autoComplete="off" disabled={disabled}
-            placeholder={l("Compare the last two reports", "So sánh hai báo cáo gần nhất", "比較最近兩份報告")}
-            onChange={event => { setDraft(event.target.value); setSubmitted(false); }} aria-invalid={invalid} aria-describedby={invalid ? 'home-error' : submitted ? 'objective-reply' : undefined} />
-          <Button type="submit" disabled={disabled} className="max-sm:w-full" data-home-continue>
-            {numeric ? l('Open HKEX lookup','Mở tra cứu HKEX','前往港交所查詢') : greeting ? l('Show suggestions','Xem gợi ý','查看建議') : l('Set up monitoring','Thiết lập giám sát','設定監察')} <ArrowRight size={17} aria-hidden />
-          </Button>
-        </div>
-        {submitted && greeting && <ObjectiveHelp locale={locale} disabled={disabled} choose={task => {
-          setDraft(task);
-          setSubmitted(false);
-          document.getElementById('home-objective')?.focus();
-        }} />}
-        {invalid && <p role="alert" id="home-error" className="text-sm text-rose-300">{numeric
-          ? l('Enter a stock code from 1 to 99999, for example 01747.', 'Nhập mã cổ phiếu từ 1 đến 99999, ví dụ 01747.', '請輸入 1 至 99999 的股份代號，例如 01747。')
-          : l('Describe the check in at least 8 characters, or enter a stock code.', 'Nhập yêu cầu từ 8 ký tự trở lên hoặc nhập mã cổ phiếu.', '請用最少 8 個字元描述核對事項，或輸入股份代號。')}</p>}
-      </form>
+      {question}
     </div>
+    {overview}
     <section aria-labelledby="example-title" className="case-grid">
       <div className="flex min-w-0 flex-col items-start justify-center gap-4 lg:py-4">
         <p className="text-sm font-medium text-accent">{l("Public example", "Ví dụ công khai", "公開個案")} · Airport Authority Hong Kong</p>

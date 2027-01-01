@@ -2,7 +2,7 @@
 
 > **Disclaimer:** Hand-built evaluation suite — not an accuracy claim on real-world or issuer data. Most cases are synthetic; the real_data_mtr family is hand-labelled from verified quotes of the real MTR Sustainable Finance Report 2024 (see demo_claims_candidates.md). Figures describe this suite only.
 
-Generated: 2027-01-01T07:26:50+00:00 · Transport: in-process FastAPI TestClient (`GET /health`, `POST /analyze`) · Engine: verigreen-graph 1.2.2 · Contract: sentinel-analysis-v1
+Generated: 2027-01-01T19:20:39+00:00 · Transport: in-process FastAPI TestClient (`GET /health`, `POST /analyze`) · Engine: verigreen-graph 1.2.2 · Contract: sentinel-analysis-v1
 
 ## Headline
 

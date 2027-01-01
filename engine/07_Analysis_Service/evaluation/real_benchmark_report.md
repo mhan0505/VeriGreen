@@ -1,6 +1,6 @@
 # Real-document benchmark — MTR Sustainable Finance Report 2024
 
-Generated 2027-01-01T07:38:41+00:00 · engine 1.2.2 · **9/9 checks passed**
+Generated 2027-01-01T19:24:00+00:00 · engine 1.2.2 · **9/9 checks passed**
 
 Source: `FinGraph_GreenBond_Data/02_Ban_nop_MinhAnh/greenbond/GreenBond_MinhAnh/C02_MTR/MTR_Sustainable_Finance_Rpt_2024.pdf`
 

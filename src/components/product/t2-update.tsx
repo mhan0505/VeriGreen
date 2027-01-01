@@ -45,8 +45,8 @@ function Draft({ question, text, locale }: { question: string; text: string; loc
   </div>;
 }
 
-export function T2Update({ locale }: { locale: Locale }) {
-  const [open, setOpen] = useState(false);
+export function T2Update({ locale, initiallyOpen=false }: { locale: Locale; initiallyOpen?:boolean }) {
+  const [open, setOpen] = useState(initiallyOpen);
   const [day, setDay] = useState(t2Cutoffs[1]);
   const id = useId();
   const l = (en: string, vi: string, zh: string) => ({ en, vi, zh })[locale];

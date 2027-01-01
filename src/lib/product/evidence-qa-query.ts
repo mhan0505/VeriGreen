@@ -33,8 +33,27 @@ function normalizeDates(text: string) {
 // A year in the bond name, a fiscal year and the day of a disclosure are
 // different constraints. Publication cutoffs are applied upstream by reportScope.
 const bondYear =
-  /\b(?:(\d{4}) (?:green )?bond|(?:green bond|trai phieu(?: xanh)?) (\d{4}))\b|(\d{4})年?(?:綠色)?債券/g;
+  /\b(?:(\d{4}) (?:green )?bonds?|(?:green bonds?|bonds? issued in|trai phieu(?: xanh)?)(?: issued(?: in)?| phat hanh(?: nam)?| nam)? (\d{4}))\b|(\d{4})\s*年?\s*(?:發行的?\s*)?(?:綠色)?債券/g;
 const fiscal = /(?:fy\s*)?((?:19|20)\d{2})\s*\/\s*(\d{2}|\d{4})(?!\d)/g;
+// Keep the instrument when replacing a period in a follow-up. Rebuild only
+// simple topic queries; free-form text, IDs and qualifiers must be edited explicitly.
+export function refinePeriod(previous: string, year: string) {
+  const q = evidenceQuestion(previous);
+  if (q.wanted.size !== 1 || !/^(?:19|20)\d{2}$/.test(year)) return year + " ";
+  const text = normalizeDates(previous);
+  const issues: string[] = [];
+  const cleaned = text
+    .replace(bondYear, (match) => {
+      issues.push(match);
+      return "§";
+    })
+    .replace(fiscal, " ")
+    .replace(/(?<!\d)(?:19|20)\d{2}(?:-\d{2}-\d{2})?(?!\d)/g, " ")
+    .replace(/§/g, () => issues.shift() ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return `${cleaned} · ${year}`;
+}
 function periods(text: string) {
   return (
     normalizeDates(text)
@@ -99,14 +118,15 @@ export function metricTopic(c: Claim) {
 }
 
 export function evidenceQuestion(question: string) {
-  const q = fold(question).replace(
-    /\bterminal (\d+)\b|第?(\d+)號客運大樓/g,
-    (_, a, b) => `t${a || b}`,
-  );
+  const q = fold(question)
+    .replace(/二號客運廊/g, " t2 ")
+    .replace(/\bterminal (\d+)\b|第?(\d+)號客運大樓/g, (_, a, b) => `t${a || b}`);
   const issues = [...q.matchAll(bondYear)].map((m) => m[1] || m[2] || m[3]);
   const dates = [...new Set(periods(q.replace(bondYear, "")))];
   const projects = projectIds(q);
-  const wantsSplit = !!financingSide(q) || split.test(q);
+  // Never look up a ratio by substring (e.g. 51/49 in 6,051 and 5,498).
+  const ratio = /(?<![\d/.,])([1-9]\d?)\s*%?\s*[:/]\s*([1-9]\d?)\s*%?(?![\d/])/u.exec(q);
+  const wantsSplit = !!financingSide(q) || split.test(q) || !!ratio;
   const wanted: Set<ReturnType<typeof metricTopic>> = new Set(
     topicNames.filter((name) => topics[name].test(q)),
   );
@@ -186,6 +206,15 @@ export function evidenceQuestion(question: string) {
     return true;
   }
   function matches(c: Claim, doc: ProductDocument, quotes: string[]) {
+    if (ratio) {
+      const side = financingSide(c.metricName || c.text);
+      return (
+        !!side &&
+        metricTopic(c) === "split" &&
+        c.unit === "%" &&
+        Number(c.valueRaw) === Number(ratio[side === "new" ? 1 : 2])
+      );
+    }
     if (wanted.size) return wanted.has(metricTopic(c));
     if (pending) return true;
     const text = fold(
@@ -207,10 +236,14 @@ export function evidenceQuestion(question: string) {
     inScope,
     pending,
     wantsSplit,
+    ratio: !!ratio,
+    issues,
+    projects,
+    wanted,
     dates,
     latest: /latest|current|most recent|moi nhat|gan nhat|hien tai|最新|最近|現時/.test(q),
     compare:
-      /compar|chang|differ|versus|\bvs\b|so sanh|thay doi|chenh lech|bien dong|比較|變動|變化|相差/.test(
+      /compar|chang|differ|versus|\bvs\b|how much more|so sanh|thay doi|chenh lech|bien dong|tang bao nhieu|比較|變動|變化|相差/.test(
         q,
       ),
   };

@@ -6,6 +6,10 @@ The headings, names and decision passages come from the English HKEX pages. The 
 
 ## Review and storage
 
+The last successful lookup is available on Home during this visit. Reopen it without another request. Changing the monitoring cutoff invalidates the result. The bond comparison date is independent. A failed refresh can show the earlier result with its timestamp and an error. Check the official link before acting.
+
+The result separates the regulatory event, excerpt quality, instrument relevance and suggested next review. “Historical” means at least 31 days between the publication date and check time. This display threshold is a product convention. It carries no regulatory significance. The PDF action opens a local print view.
+
 - The lookup reads objects of supported censure, criticism and statement clauses in the decision block. It distinguishes named people from the organisation in a role description, and processes separately listed subjects in either order. Unsupported structures, multiple codes and unrecognised lists can yield **Undetermined**. A listing cancellation may have no disciplinary decision passage.
 - **Check entity** is available only for one corporate subject independently matched to the coded headline. Individual-only and undetermined results cannot be linked as company events. The editor starts with a blank legal name and unchecked confirmation. Enter the exact company name, confirm the original source and save. Changing the name clears confirmation. The existing case and whitespace normalisation applies; aliases, parents and subsidiaries are not substituted.
 - Searches do not create monitoring records. A confirmed event retains the headline, date, URL, code, corporate scope and an excerpt in `source` (350 characters including the label; `…` marks truncation). The lookup displays up to 2,400 characters and 20 identified subjects. Check the original for the full list. An incomplete decision passage in the lookup cannot create a company link.

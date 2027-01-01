@@ -6,7 +6,9 @@ VeriGreen helps reviewers compare green bond disclosures across reporting period
 
 ## Start a review
 
-The [home page](https://baseproduct.vercel.app/) opens the T2 Concourse example. **Resume workspace** reopens the active section and PDF page during a visit. After a fresh visit to Home, resume opens **Overview** for a saved portfolio or **SLL & ESG** for monitoring-only records. The logo and **Home** return to T2. Reloading a section link such as `/?section=documents` reopens that section. Search text, drafts and PDF citations stay out of the URL.
+The [home page](https://baseproduct.vercel.app/) opens with the T2 Concourse example on a first visit. Ask “How much more did AAHK allocate to T2 from the 2023 green bond in 2025 compared with 2024?” and follow with “Source?”. Both page 10 citations can be checked before importing the example. A bare `2025` prompts you to choose a reporting year or stock code. A longer monitoring objective opens an editable draft.
+
+With records in this browser, **Home** and **Overview** show pending reviews, reported changes, YES alerts, recent checks and the reminder schedule. A dash means no current comparison. **Resume workspace** reopens the active section and PDF page during a visit. After a fresh visit to Home, resume opens **Overview** for a saved portfolio or **SLL & ESG** for monitoring-only records. Reloading a section link such as `/?section=documents` reopens that section. Search text, drafts and PDF citations stay out of the URL.
 
 **Overview** shows the next step for the selected bond and the most recent attached analysis for the whole workspace. **Bonds & Watchlist** distinguishes issuer documents from cited links to a bond. Filter **Documents** by type, publication dates, reporting period or text coverage. Tab totals retain the bond scope while search and filters narrow the list.
 
