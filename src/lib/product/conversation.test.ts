@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { routeQuestion } from "./conversation.ts";
+import { kpiSummary, monitoringSummary } from "./monitoring-summary.ts";
+import { fictionalCase, type Entry } from "./monitoring.ts";
+import type { Comparison } from "./comparisons.ts";
 import { answerEvidence } from "./evidence-qa.ts";
 import { evidenceQuestion } from "./evidence-qa-query.ts";
 import { reportScope } from "./report-scope.ts";
@@ -16,6 +19,46 @@ const question =
   "How much more did AAHK allocate to T2 Concourse from the 2023 green bond in 2025 compared with 2024?";
 const answer = (q: string, cutoff = "2025-12-31") =>
   answerEvidence(data, reportScope(data, data.claims, cutoff, null, null).selected, q);
+
+test("status questions use saved checks and preserve limits on verdicts and automatic runs", () => {
+  for (const q of ["Hôm nay có cảnh báo mới gì?", "Có gì mới?", "What changed overnight?", "Any new alerts?", "今日有甚麼新警示？", "今天有新警報嗎？"]) {
+    assert.equal(routeQuestion(q, question).kind, "alerts", q);
+    assert.notEqual(routeQuestion(q, question, true).kind, "alerts");
+  }
+  for (const q of ["Any overdue KPIs?", "KPI nào quá hạn?", "有逾期的關鍵績效指標嗎？"]) assert.equal(routeQuestion(q).kind, "kpi", q);
+  assert.equal(routeQuestion("Tôi cần xem gì trước?").kind, "queue");
+  assert.notEqual(routeQuestion("Any new alerts for CLP?").kind, "alerts");
+  assert.equal(routeQuestion("Any overdue KPIs in breach?").kind, "limit");
+});
+
+test("effective YES alerts precede review items and stale or incompatible comparisons give no counts", () => {
+  const run:Comparison = {at:"2027-01-01T00:00:00Z",date:"2025-12-31",source:"file",documents:5,claims:16,stale:false,
+    result:JSON.parse(readFileSync(new URL("../../../public/pilot/analysis_result_dev.json",import.meta.url),"utf8"))};
+  const get = (result:Comparison, cutoff="2025-12-31")=>monitoringSummary(data,data.claims,cutoff,result);
+  assert.equal(get(run).updates.length,3);
+  assert.equal(get(run).reviews.length,1);
+  assert.equal(get(run).flags.length,0);
+  const last = {...run.result.findings[0],id:"F-G6-last",alertDecision:"YES" as const};
+  run.result.findings.push(last);
+  assert.equal(get(run).active[0],last);
+  assert.equal(run.result.findings.at(-1),last);
+  assert.equal(get(run,"2024-09-01").current,undefined);
+  assert.equal(get({...run,stale:true}).active.length,0);
+  assert.equal(get({...run,date:undefined},"").current,undefined);
+  assert.equal(monitoringSummary(data,[],"2025-12-31",run).active.length,0);
+});
+
+test("loan observations use their own date, skip fictional records and withhold future actuals", () => {
+  const demo=fictionalCase("en");
+  const record = demo.find(e=>e.record.kind==="sll")!.record;
+  assert.ok(record.kind==="sll");
+  const entry:Entry={id:"test",origin:"manual",record:{...record,direction:"max",target:1,actual:{value:2,published:"2025-01-02",source:"A",url:""}}};
+  assert.equal(kpiSummary(demo,"2026-01-01").total,0);
+  assert.equal(kpiSummary([entry],"2023-12-01").total,0);
+  assert.equal(kpiSummary([entry],"2024-12-30").upcoming,1);
+  assert.equal(kpiSummary([entry],"2025-01-01").missing,1);
+  assert.equal(kpiSummary([entry],"2025-01-02").outside,1);
+});
 
 test("issue year, fiscal period, observation and publication date remain distinct", () => {
   assert.deepEqual(evidenceQuestion(question).dates, ["2025", "2024"]);

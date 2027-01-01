@@ -24,11 +24,11 @@ const platformErrors = [];
 const expectedProviderErrors = [];
 const checks = [];
 function observe(page) {
-  if (prefix === 'product-flow') page.on('websocket', socket => {
-    socket.on('framereceived', ({ payload }) => {
-      if (typeof payload === 'string' && payload.includes('"full-reload"')) console.warn('Vite reload:', payload.slice(0, 250));
-    });
-  });
+  // Isolate long-running local checks from Vite hot reloads triggered by files
+  // written during QA. Explicit reloads, application requests and errors stay live.
+  if (baseUrl === 'http://127.0.0.1:8080/') {
+    void page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:8080\/\?token=/, () => {});
+  }
   page.on("pageerror", (error) => applicationErrors.push(error.message));
   page.on("console", (message) => {
     if (message.type() !== "error") return;
@@ -156,6 +156,16 @@ try {
     await noOverflow(entry);
     return content;
   };
+  for(const q of ['Hôm nay có cảnh báo mới gì?', 'What changed overnight?', '今日有甚麼新警示？']) {
+    const reply = await askLocal(q,'alerts');
+    assert.match(await reply.innerText(),/Alert counts are unknown/);
+    assert.doesNotMatch(await reply.innerText(),/YES alerts: 0/);
+  }
+  const kpi = await askLocal('Any overdue KPIs?', 'kpi');
+  assert.match(await kpi.innerText(), /reporting deadline/);
+  assert.equal(await kpi.getByRole('button',{name:'SLL & ESG'}).count(),1);
+  assert.deepEqual(requests,[]);
+  checks.push('Alert and KPI questions separate unknown counts and reporting deadlines without starting a check');
   await askLocal('T2?', 'choose');
   await askLocal('2025','year');
   const answer = await askLocal('How much more did AAHK allocate to T2 Concourse from the 2023 green bond in 2025 compared with 2024?', 'answer');
@@ -550,6 +560,15 @@ try {
     await page.locator(`[data-finding-id="${findingId}"] h3[id="finding-${findingId}"]`).waitFor({ timeout: 12000 });
   }
   assert.deepEqual(await page.locator('[data-finding-id] h3[id^=finding-]').allTextContents(), ['Financing and refinancing split', 'Allocation status', 'T2 Concourse allocation', 'Estimated environmental impact']);
+  await page.locator('[data-brand-home]').click();
+  await page.locator('#home-objective').fill('Any new alerts?');
+  await page.locator('#home-objective').press('Enter');
+  const alerts = page.locator('[data-alert-summary]');
+  assert.match(await alerts.innerText(),/2025-12-31[\s\S]*HKT[\s\S]*YES alerts: 0 · Needs human review: 1 · Reported changes: 3/);
+  assert.match(await alerts.innerText(),/no last-visit baseline/);
+  await alerts.getByRole('button',{name:/Review first: Financing and refinancing split/}).click();
+  await page.locator('#finding-F-R4-B001:focus').waitFor({timeout:5000});
+  checks.push('Current alerts show dated replay scope, separate review from YES and focus the financing question');
   await page.getByRole('navigation', {name:'Findings'}).getByRole('button', {name:/T2 Concourse allocation/}).click();
   assert.equal(await page.evaluate(() => document.activeElement.id), 'finding-F-R2-B001');
   checks.push('Plain-language topics replace rule codes in all four headings and the jump link moves keyboard focus to the T2 result');

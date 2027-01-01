@@ -3,6 +3,9 @@ import { ArrowRight, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/product";
 import type { Claim, Evidence, Workspace } from "@/lib/product/contracts";
 import type { HkexResults } from "@/lib/product/hkex";
+import { comparisonTime } from "@/lib/product/comparisons";
+import type { kpiSummary, monitoringSummary } from "@/lib/product/monitoring-summary";
+import { findingTopic } from "./finding-topic";
 import { answerKinds, routeQuestion } from "@/lib/product/conversation";
 import { answerEvidence } from "@/lib/product/evidence-qa";
 import { evidenceQuestion, fold, refinePeriod } from "@/lib/product/evidence-qa-query";
@@ -40,7 +43,9 @@ export type QuestionProps = {
   documents: () => void;
   schedules: () => void;
   pending: number;
-  findings: number | null;
+  summary: ReturnType<typeof monitoringSummary>;
+  openFinding: (id?: string) => void;
+  savedKpis: () => ReturnType<typeof kpiSummary> | null;
 };
 
 export function ReviewQuestion(props: QuestionProps) {
@@ -53,6 +58,8 @@ export function ReviewQuestion(props: QuestionProps) {
   const prior = memory?.workspace === workspace && memory.key === key ? memory : undefined;
   const { draft, setDraft } = props;
   const [turn, setTurn] = useState<ReturnType<typeof routeQuestion>>();
+  const [kpis, setKpis] = useState<ReturnType<typeof kpiSummary> | null>(null);
+  const {current, flags, reviews, updates, active} = props.summary;
   const [instrument, setInstrument] = useState(prior?.instrument ?? bondId);
   const [example, setExample] = useState<Workspace>();
   const [failed, setFailed] = useState(false);
@@ -125,6 +132,8 @@ export function ReviewQuestion(props: QuestionProps) {
     if (next.kind === "timeline" && !fresh) next.kind = "scope";
     if (next.kind === "lookup") return props.lookup(next.text);
     if (next.kind === "setup") return props.setup(next.text);
+    if (next.kind === "kpi") setKpis(props.savedKpis());
+    if (["queue", "alerts", "kpi"].includes(next.kind)) remember(undefined);
     setTurn(next);
     if (answerKinds.includes(next.kind) && next.text)
       remember({ workspace, key, question: next.text, instrument });
@@ -274,13 +283,29 @@ export function ReviewQuestion(props: QuestionProps) {
               {link(t("Review queue"), () => props.review())}
             </p>
           )}
-          {kind === "queue" && (
-            <p>
-              {link(`${t("Review queue")}: ${props.pending}`, () => props.review())} · {cutoff} ·{" "}
-              {l("Current workspace findings", "Phát hiện hiện tại của hồ sơ", "工作區目前發現")}:{" "}
-              {props.findings ?? l("Run a comparison first", "Cần so sánh trước", "請先比對")}
-            </p>
+          {(kind === "queue" || kind === "alerts") && (
+            <div className="space-y-2" data-alert-summary>
+              <strong>{workspace.bonds.find(b => b.id === bondId)?.name ?? t("All bonds")} · {cutoff || t("Document review")}</strong>
+              {current ? <>
+                <p>{t("Selected result")} · {comparisonTime(current.at)} · {t(current.source === "http" ? "live graph service" : "approved replay file")}</p>
+                <p>{l("YES alerts", "Cảnh báo YES", "YES 警示")}: {flags.length} · {t("Needs human review")}: {reviews.length} · {l("Reported changes", "Thay đổi trong báo cáo", "披露變動")}: {updates.length}</p>
+                {active.length > 0 && link(`${l("Review first", "Ưu tiên xem", "優先覆核")}: ${findingTopic(active[0].id,locale)}`,()=>props.openFinding(active[0].id))}
+              </> : <p>{l("No current comparison. Alert counts are unknown.", "Chưa có so sánh phù hợp nên chưa biết số cảnh báo.", "暫無相符比對，警示數目未明。")}</p>}
+              {kind === "alerts" && <p className="text-muted">{l("This view uses saved disclosures. There is no last-visit baseline to identify new alerts.","Chỉ xét công bố đã lưu. Chưa có mốc lần xem trước để xác định cảnh báo mới.","此處只核對已存披露，沒有上次查閱的基準可識別新增警示。")}</p>}
+              <div className="flex flex-wrap gap-x-4">
+                {props.pending > 0 && link(`${t("Review queue")}: ${props.pending}`, () => props.review())}
+                {fresh ? link(t("Explore AAHK example"),props.sample) : link(t(current ? "Open findings" : "Findings"),()=>props.openFinding())}
+                {link("SLL & ESG",props.monitor)}
+              </div>
+            </div>
           )}
+          {kind === "kpi" && <div className="space-y-2">
+            <strong>SLL · {l("Saved targets", "Mục tiêu đã lưu", "已存目標")} {kpis && `· ${kpis.day} HKT`}</strong>
+            <p>{!kpis ? l("Saved records unavailable.","Không đọc được hồ sơ đã lưu.","未能讀取已存記錄。") : !kpis.total ? l("No eligible loan targets saved.","Chưa có mục tiêu khoản vay đủ điều kiện.","沒有合資格的已存貸款目標。") :
+              `${l("Observation date reached, result missing", "Đã đến ngày đo, thiếu kết quả", "已到觀察日但缺少結果")}: ${kpis.missing} · ${l("Outside target", "Chưa đạt mục tiêu", "未達標")}: ${kpis.outside} · ${l("Total", "Tổng", "總數")}: ${kpis.total}`}</p>
+            <p>{l("Check the reporting deadline in the loan terms. The observation date alone cannot establish an overdue report.","Kiểm tra hạn báo cáo trong điều khoản vay. Riêng ngày đo chưa đủ để kết luận quá hạn.","請核對貸款條款的報告期限。單憑觀察日無法判定報告逾期。")}</p>
+            {link("SLL & ESG",props.monitor)}
+          </div>}
           {kind === "limit" && !text && (
             <p>
               {l(

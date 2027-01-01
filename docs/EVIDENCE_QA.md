@@ -1,5 +1,9 @@
 # Ask about the evidence
 
+On Home, ask **“Any new alerts?”**, **“Có gì mới?”** or **“今日有甚麼新警示？”**. The answer describes the selected bond scope and comparison time in Hong Kong, separating YES alerts, items needing review and changes in the reports. With no valid comparison, alert counts are unknown. There is no saved last-visit baseline or overnight news scan. **“What should I review first?”** links to a YES alert first, then to a finding needing review if there is no YES alert. The review queue counts claims separately.
+
+**“Any overdue KPIs?”** checks saved loan targets as of today in Hong Kong. A missing observation and a reported value outside target are different. Confirm contractual reporting deadlines in the loan terms. Open **SLL & ESG** to inspect the records and its own date filter.
+
 On **Home** or **Overview**, ask “T2?” and select allocation or avoided emissions. In an empty workspace the T2 example reads the bundled public data without importing it. With saved records, choose an instrument when prompted. **Edit scope** returns the question to the input. Use **Findings** to change the publication cutoff. A follow-up re-runs the last evidence query against eligible records. A new workspace, review or incompatible selection requires a new question. The question stays in memory for this visit.
 
 Try “Source?” / “Nguồn đâu?” / “出處呢？” after comparing T2 in 2024 and 2025. At a cutoff of 29 August 2025, D004 and D003 each supply a page 10 quotation. The HK$126 million difference is +2.08% relative to 2024. At 28 August only D004 qualifies. “Why?” separates the arithmetic from the missing explanation. “Draft it” displays an unsent question. PDF uses the browser print dialog. No conversational turn records a decision, contacts an issuer or runs the planner.

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Activity, CalendarClock, ChevronRight } from "lucide-react";
-import { findingState } from "@/lib/product/analysis";
+import type { monitoringSummary } from "@/lib/product/monitoring-summary";
 import { comparisonTime, type Comparison } from "@/lib/product/comparisons";
 import type { Claim, Workspace } from "@/lib/product/contracts";
 import type { HkexResults } from "@/lib/product/hkex";
@@ -17,7 +17,8 @@ type Props = {
   bondId: string;
   claims: Claim[];
   pending: Claim[];
-  result?: Comparison;
+  summary: ReturnType<typeof monitoringSummary>;
+  openFinding: (id?: string) => void;
   latest?: Comparison | null;
   cutoff: string;
   attempt: Attempt | null;
@@ -40,7 +41,8 @@ export function MonitoringOverview({
   bondId,
   claims,
   pending,
-  result,
+  summary,
+  openFinding,
   latest,
   cutoff,
   attempt,
@@ -68,15 +70,7 @@ export function MonitoringOverview({
     return () => clearInterval(id);
   }, []);
   const status = scheduleStatus(schedule, now);
-  const current = result && !result.stale && (result.date ?? "") === cutoff ? result : undefined;
-  const ids = new Set(claims.map((c) => c.id));
-  const rows =
-    current?.result.findings.filter(
-      (row) => row.claimIds.length && row.claimIds.every((id) => ids.has(id)),
-    ) ?? [];
-  const active = rows.filter((row) => findingState(workspace, row).alertDecision !== "NO");
-  const updates = rows.filter((row) => /^F-(?:R[123]|G9)-/.test(row.id) && !active.includes(row));
-  const flags = active.filter((row) => findingState(workspace, row).alertDecision === "YES");
+  const {current, active, flags, updates} = summary;
   const bond = workspace.bonds.find((b) => b.id === bondId);
   const item = lookup?.items[0];
   const stats = [
@@ -85,7 +79,7 @@ export function MonitoringOverview({
     [
       l("YES alerts", "Cảnh báo YES", "YES 警示"),
       current ? flags.length : "—",
-      () => open("findings"),
+      () => openFinding(flags[0]?.id),
     ],
   ] as const;
   return (
@@ -120,6 +114,19 @@ export function MonitoringOverview({
           {l("What needs attention", "Việc cần xử lý", "待處理事項")}
         </h3>
         <div className="divide-y divide-line text-sm">
+          {active.slice(0, 3).map((row) => (
+            <button
+              disabled={disabled}
+              key={row.id}
+              className="flex min-h-12 w-full items-center justify-between gap-4 text-left font-medium hover:underline"
+              onClick={() => openFinding(row.id)}
+            >
+              <span>{findingTopic(row.id, locale)}</span>
+              <span className="text-amber-300">
+                {flags.includes(row) ? "YES" : l("Needs review", "Cần rà soát", "待覆核")}
+              </span>
+            </button>
+          ))}
           {lookup && (
             <button
               data-reopen-hkex
@@ -142,25 +149,12 @@ export function MonitoringOverview({
               </p>
             </button>
           )}
-          {active.slice(0, 3).map((row) => (
-            <button
-              disabled={disabled}
-              key={row.id}
-              className="flex min-h-12 w-full items-center justify-between gap-4 text-left font-medium hover:underline"
-              onClick={() => open("findings")}
-            >
-              <span>{findingTopic(row.id, locale)}</span>
-              <span className="text-amber-300">
-                {flags.includes(row) ? "YES" : l("Needs review", "Cần rà soát", "待覆核")}
-              </span>
-            </button>
-          ))}
           {!!updates.length && (
             <button
               data-recent-updates
               className="w-full space-y-1 py-3 text-left"
               disabled={disabled}
-              onClick={() => open("findings")}
+              onClick={() => openFinding(updates[0]?.id)}
             >
               <strong className="text-accent">
                 {l("Reported changes", "Thay đổi trong báo cáo", "披露變動")} · {updates.length}

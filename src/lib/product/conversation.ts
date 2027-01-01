@@ -22,6 +22,8 @@ export function routeQuestion(input: string, previous = "", evidenceOnly = false
       | "lookup"
       | "schedule"
       | "queue"
+      | "alerts"
+      | "kpi"
       | "choose"
       | "scope"
       | "setup"
@@ -75,8 +77,17 @@ export function routeQuestion(input: string, previous = "", evidenceOnly = false
     )
   )
     return result("limit", hasTopic ? raw : previous);
+  if (!evidenceOnly) {
+    if (/\bkpis?\b|績效指標|關鍵表現指標/.test(q) &&
+      /overdue|past due|missing|due today|qua han|den han|tre han|chua bao cao|逾期|到期|未報告|未披露/.test(q))
+      return result("kpi");
+    // A generic status question is about saved checks. Never turn an issuer-
+    // specific request into an unqualified count for the whole portfolio.
+    if (/^(?:(?:what(?:'s| is) new|what changed|anything new)(?: overnight| today| since yesterday| since (?:my |the )?last (?:visit|check))?|(?:(?:are there |do (?:we|i) have )?any |show (?:me )?(?:the )?)?(?:new |latest |pending )?(?:risk )?alerts?(?: today| overnight)?|(?:hom nay |dem qua |tu hom qua )?(?:co gi moi|(?:co )?canh bao(?: nao)?(?: moi)?(?: gi| nao| khong)?|co thay doi gi)(?: hom nay| dem qua| khong)?|(?:今天|今日|昨晚)?(?:有(?:甚麼|什麼|沒有|哪些|咩)?)?(?:新|最新)?(?:警示|警報|預警|變化|消息)(?:嗎|呢)?)$/.test(q))
+      return result("alerts");
+  }
   if (
-    /can (?:xem gi truoc|ra soat gi)|cho duyet|what (?:needs review|should i review)|review queue|pending review|待覆核|先看甚麼/.test(
+    /can (?:xem gi truoc|ra soat gi)|cho duyet|what (?:needs review|should i review|should i (?:look at|check) first|needs attention)|review queue|pending review|待覆核|先看甚麼|先處理甚麼/.test(
       q,
     ) &&
     !evidenceOnly

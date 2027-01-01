@@ -43,7 +43,8 @@ import { OcrPanel } from "./ocr-panel";
 import { authEnabled } from "@/lib/auth/client";
 import { useCurrentUser } from "@/lib/auth/use-current-user";
 import { resolveTenant } from "@/lib/product/tenant";
-import { monitorKey, restoreMonitor } from "@/lib/product/monitoring";
+import { hongKongDay, monitorKey, restoreMonitor } from "@/lib/product/monitoring";
+import { kpiSummary, monitoringSummary } from "@/lib/product/monitoring-summary";
 import {
   loadSchedule,
   markCycleCompleted,
@@ -2822,14 +2823,32 @@ export function ProductDesk() {
   const reviewClaims = home && reporting && reportSelection ? shownClaims.filter(c=>reportSelection.includes(c.id)) : shownClaims;
   const eligibleIds = comparisonScope(workspace,reviewDay || null).included;
   const datedPending = scopedPending.filter(c=>eligibleIds.has(c.documentId));
+  const summary = monitoringSummary(workspace, scopedClaims.filter(c=>eligibleIds.has(c.documentId)), reviewDay,
+    analysis ? {...analysis,stale:analysisStale} : undefined);
+  function openFinding(id?:string) {
+    if (reviewDay !== asOfDate) chooseDate(reviewDay);
+    openSection('findings');
+    if (id) requestAnimationFrame(()=>{
+      const heading = document.getElementById(`finding-${id}`);
+      heading?.focus({preventScroll:true});
+      heading?.scrollIntoView({block:'start'});
+    });
+  }
+  function savedKpis() {
+    if (tenant.anonymous) return null;
+    try {
+      const raw = localStorage.getItem(monitorKey(tenant.storagePrefix));
+      return kpiSummary(raw ? restoreMonitor(raw).entries : [], hongKongDay());
+    } catch { return null; }
+  }
   const monitorOverview = storageReady && (hasPortfolio || hasMonitorRecords || recentLookup) ? <MonitoringOverview
     {...{locale,workspace,bondId,latest,attempt,schedule,hasMonitorRecords,disabled}} claims={scopedClaims} pending={datedPending}
-    result={analysis ? {...analysis,stale:analysisStale} : undefined} cutoff={reviewDay} lookup={recentLookup} consent={graphConsent===true}
+    summary={summary} openFinding={openFinding} cutoff={reviewDay} lookup={recentLookup} consent={graphConsent===true}
     running={runningCycle} objectiveReady={customGoal===null || objectiveReady} open={openSection} scheduleOpen={openSchedule} review={()=>{setQuery('');openQueue(datedPending[0]);}} reopen={openLookup}/> : null;
   const question = <ReviewQuestion key={JSON.stringify([tenant.tenantKey,bondId,reviewDay,workspace.reviews.length,workspace.claims.length,query,claimFilter])}
     {...{locale,workspace,disabled,bondId,recentLookup}} claims={reviewClaims} cutoff={reviewDay} memory={questionMemory} remember={setQuestionMemory}
     draft={localDraft} setDraft={setLocalDraft}
-    pending={datedPending.length} findings={analysis && !analysisStale && (analysis.date??'')===reviewDay ? analysis.result.findings.length : null}
+    pending={datedPending.length} summary={summary} openFinding={openFinding} savedKpis={savedKpis}
     setup={setupMonitoring} lookup={openLookup} monitor={()=>openSection('monitor')} schedules={openSchedule} review={claim=>openQueue(claim??datedPending[0])}
     open={(claim,source)=>{openDocument(claim.documentId,source.page,source.quote);navigateHome(false);}}
     sample={importDevPack} documents={()=>openSection('documents')}/>;
