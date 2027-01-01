@@ -2,6 +2,12 @@
   "ok": true,
   "baseUrl": "http://127.0.0.1:8081/",
   "checks": [
+    "Library filters intersect type and date, handle inverted ranges, and leave the scoped overview and its queue intact",
+    "C006 direct review shows matched text, pending review and unknown freshness. Browser Back/Forward restores the citation and unsaved note",
+    "C006 retains both reasons after reload: needs review 16 → 16 → 15, pending human review 16 → 15 → 15",
+    "An aborted save keeps C006 and its draft; retry advances once, blocked storage and history errors recover independently",
+    "The review queue fits Vietnamese, Traditional Chinese and English viewports at 390, 320 and 768 pixels",
+    "A timed-out restore closes late connections after retry; an unknown section returns to Home, preserving UTM and saved records",
     "Two T2 figures link to their original PDF pages, display preference survives reload and home fits six viewport widths",
     "Independent T2 case respects 27/28 August release boundary and shows both dated observations",
     "Official HKEX decisions distinguish 00171 individuals from 01747 company and individuals; no automatic link",
@@ -10,6 +16,7 @@
     "Synthetic SLL target, ESG disclosure and event cross-link in both directions; dates prevent look-ahead and demo exits cleanly",
     "Pinned AAHK source package loads with three documents and no claims",
     "DEV workspace exposes five pinned PDFs, 16 claims, 16 evidence rows and four links",
+    "Switching from the three practice PDFs to the prepared example requires confirmation; cancel keeps all three sources",
     "Document rows match all five publication dates and search restores the library after one or zero matches",
     "Singular claim labels and add-bond flow are correct with existing holdings",
     "DEV loader opens D005 at the source page with its 2023 wording",
@@ -29,11 +36,16 @@
     "Report cutoffs enforce 2/9/16 claims, zero is explicit, different dates exclude graph, grouped values and emissions units reconcile",
     "A date without a pinned fixture never reuses the pinned result: the live graph service answers, or the explicit empty state shows",
     "D004 page 6 and D005 page 6 render their own cited allocation statements",
+    "Replacing records with reused IDs clears drafts, keeps legacy decisions, distinguishes two matched quotes from a missing PDF and rejects unrelated saved findings",
     "Five documents, 16 claims and 16 evidence records restore from a clean IndexedDB state",
     "Claim capture rejects an invalid quotation, then saves matching page evidence with bond scope",
     "Document–bond applicability is a source-backed proposal, pending confirmation",
     "Report retains exact PDF page, unknown publication date and pending review status",
     "Human review history and captured claim survive a full reload",
+    "An interrupted digest keeps the result, blocks cutoff changes and reruns, and allows cancelling discard before retry",
+    "After an aborted analysis save, retry stores the original snapshot once, preserves the later review and makes no second graph request",
+    "Recovery skips a newer unrelated analysis and attaches the latest matching input with its original review status",
+    "Damaged history warns without overwriting the affected entry or hiding an older matching analysis",
     "Review isolates rules on the same claim, preserves machine badges and marks old snapshots stale for reports after reload",
     "Injected HTTP faults: 503 retries once with identical input, 403 and 429 stop, attributed reasons display and only success advances the schedule",
     "Record-pack restore returns the workspace and pinned PDF page after clearing IndexedDB",
@@ -45,6 +57,7 @@
     "Generated report prints its source and decision log and returns to the saved report",
     "Report is generated from selected claims, cites document and page, keeps unreviewed claims pending and exports with its prompt version",
     "Report snapshot survives a reload and the report tab fits a 390px viewport",
+    "Cancelling the first upload and reloading preserves the newly created bond with zero documents",
     "PDF.js extracts a real uploaded PDF and persists both page text and original PDF bytes across reload",
     "Audit log records the document import and exports as verigreen-audit-v1 JSON",
     "Duplicate PDF copies and malformed uploads are rejected without replacing stored sources",
@@ -68,6 +81,30 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
