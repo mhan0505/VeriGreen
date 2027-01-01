@@ -19,7 +19,7 @@ Select a finding by topic:
 
 ## 2. Let the agent choose the next check
 
-With the same cutoff, open **Monitoring**. Try this **Monitoring objective**:
+With the same cutoff, open **Monitoring**, check the latest successful comparison and expand **Run options and schedule**. Try this **Monitoring objective**:
 
 > Check evidence and compare allocations over time. If the financing split needs review, search saved pages for refinancing and draft an issuer question.
 
@@ -33,14 +33,14 @@ The planner can stop early. If **Current handoff** has a result, open it. Otherw
 
 ## 3. Prepare a question and record a review
 
-1. In **Findings → Issuer questions**, select the issuer. Edit the question, clear any you want to omit, and **Export questions** before leaving. The text file includes source references. The app sends no correspondence.
+1. In **Findings → Issuer questions**, select the issuer. Edit the question, check the cited page and return to the draft. Clear any you want to omit, and **Export questions** before reloading. The text file includes source references. The app sends no correspondence.
 2. Open R4's audit trail. Check the rule, request, linked claims, evidence and available hashes. Record **Unverified** with a reason such as: “The packet includes the 2023 split. Request the calculation and page for 31 March 2025.” The original machine proposal remains visible.
 3. In **Review queue**, use the arrows or claim picker. Check each cited page alongside the claim. A draft note stays in memory during a reader visit. Saving appends a decision and moves to the next pending claim when available. Supporting one claim cannot resolve an entire multi-claim comparison by itself.
 4. Rerun a stale result. **Saved analysis history** checks the saved input and review hashes on restore. **Unchanged since prior run** describes the machine signal for matching input and cutoff. It says nothing about whether the reviewer agrees.
 
 ## 4. Change the cutoff and check the report
 
-Run each date with the unchanged [DEV source records](../engine/05_Product_Bridge/verified_documents.csv). The annual reports use report-package release dates. The cutoff controls which sources are available, while review notes reflect current work.
+In **History**, inspect the included and excluded documents, then run each date with the unchanged [DEV source records](../engine/05_Product_Bridge/verified_documents.csv). The annual reports use report-package release dates. The cutoff controls which sources are available, while review notes reflect current work.
 
 | Cutoff | What the bundled comparison shows |
 | --- | --- |

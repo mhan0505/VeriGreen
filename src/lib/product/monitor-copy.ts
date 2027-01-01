@@ -1,9 +1,15 @@
+import { validInstant } from "./monitor-source.ts";
+
 export type MonitorLocale = "en" | "vi" | "zh";
 
 const labels = {
   heading: ["Green finance monitoring", "Giám sát tài chính xanh", "綠色金融監察"],
-  cutoff: ["Published through", "Công bố đến ngày", "公佈截至"],
-  reset: ["Use desk date", "Theo ngày của hồ sơ", "沿用工作區日期"],
+  cutoff: ["Published through (HKT)", "Công bố đến ngày (HKT)", "公佈截至（香港時間）"],
+  separate: [
+    "This date applies only to SLL & ESG.",
+    "Ngày chốt này chỉ áp dụng cho SLL & ESG.",
+    "此截止日期只適用於掛鈎貸款及 ESG。",
+  ],
   today: ["Today (HK)", "Hôm nay (HK)", "今日（香港）"],
   local: [
     "Local to this browser · Dated sources only",
@@ -70,9 +76,9 @@ const labels = {
   hidden: ["Outside date range", "Ngoài phạm vi ngày", "日期範圍以外"],
   edit: ["Edit", "Chỉnh sửa", "編輯"],
   editLater: [
-    "To edit, move the cutoff forward to include the later result.",
-    "Để sửa, hãy dời ngày chốt để bao gồm kết quả công bố sau đó.",
-    "如要編輯，請將截止日期延後至涵蓋較後公佈的結果。",
+    "This change could overwrite data outside the selected date range. Check the cutoff and try again.",
+    "Thay đổi này có thể ghi đè dữ liệu ngoài phạm vi đã chọn. Kiểm tra ngày chốt và thử lại.",
+    "此更改可能覆蓋所選日期範圍以外的資料。請檢查截止日期後重試。",
   ],
   remove: ["Remove", "Xoá", "移除"],
   removeHint: [
@@ -135,6 +141,35 @@ const labels = {
   discipline: ["Disciplinary action", "Quyết định kỷ luật", "紀律行動"],
   occurred: ["Event date", "Ngày xảy ra", "事件日期"],
   unknown: ["Unknown", "Chưa rõ", "未詳"],
+  unavailable: ["No information", "Không có thông tin", "沒有資料"],
+  provider: ["Source provider", "Bên cung cấp nguồn", "資料提供者"],
+  sourceId: ["Source ID", "Mã bên nguồn", "來源編號"],
+  ingestion: ["Added via", "Cách ghi nhận", "加入方式"],
+  confirmedEntity: ["Confirmed legal entity", "Pháp nhân đã xác nhận", "已確認法定實體"],
+  linkBasis: ["Link based on", "Căn cứ liên kết", "連結依據"],
+  decision: [
+    "Named in the headline and decision; confirmed by reviewer",
+    "Có tên trong tiêu đề và quyết định, người rà soát đã xác nhận",
+    "標題及裁決均列明，覆核人已確認",
+  ],
+  confirmed: [
+    "Reviewer checked the legal name against the source",
+    "Người rà soát đã đối chiếu tên pháp nhân với nguồn",
+    "覆核人已按來源核對法定名稱",
+  ],
+  truncated: [
+    "Excerpt shortened. Read the original for the full passage.",
+    "Đoạn trích đã rút gọn. Xem toàn văn tại nguồn.",
+    "摘錄已截短。請查閱原文。",
+  ],
+  retrievedAt: ["Retrieved from source", "Lấy từ nguồn lúc", "擷取來源時間"],
+  recordedAt: ["Saved to this file", "Ghi vào hồ sơ lúc", "儲存至此檔案的時間"],
+  originalRecordedAt: ["Saved in the original file", "Ghi vào hồ sơ gốc lúc", "原檔案儲存時間"],
+  caseHint: [
+    "Includes this record, dated comparisons and the applicable review note, if any.",
+    "Gồm mục này, các đối chiếu đến ngày chốt và ghi chú rà soát áp dụng nếu có.",
+    "包括此紀錄、截至所選日期的核對項目及適用的覆核備註（如有）。",
+  ],
   published: ["Published", "Ngày công bố", "公佈日期"],
   source: [
     "Source · publisher or document & page",
@@ -166,7 +201,16 @@ const labels = {
     "Không lưu được lịch sử tin. Số tin mới có thể bị lặp.",
     "無法儲存消息記錄，新項目數目可能重複。",
   ],
-  refreshed: ["Last refresh", "Lần cập nhật cuối", "上次更新"],
+  limited: [
+    "Partial HKMA results. Up to 100 recent releases are checked. Some may be unavailable.",
+    "Kết quả HKMA chưa đầy đủ. Chỉ kiểm tra tối đa 100 thông cáo gần nhất, một số có thể không khả dụng.",
+    "香港金管局的結果並不完整。最多查閱最近 100 則新聞稿，部分或未能取得。",
+  ],
+  noReleases: [
+    "HKMA returned no releases.",
+    "HKMA không trả về thông cáo nào.",
+    "香港金管局沒有傳回新聞稿。",
+  ],
   newNews: ["New this refresh", "Tin mới lần này", "本次新增"],
   selectNews: ["Check entity", "Kiểm tra pháp nhân", "核對實體"],
   linked: ["Already linked", "Đã liên kết", "已連結"],
@@ -290,3 +334,29 @@ export function monitorText(locale: MonitorLocale) {
   return (key: keyof typeof labels) => labels[key][column];
 }
 export type MonitorText = ReturnType<typeof monitorText>;
+
+const dates = (locale: MonitorLocale, time: boolean) =>
+  new Intl.DateTimeFormat({ en: "en-HK", vi: "vi-VN", zh: "zh-HK" }[locale], {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    ...(time
+      ? ({ hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false } as const)
+      : {}),
+  });
+const formats = {
+  en: [dates("en", false), dates("en", true)],
+  vi: [dates("vi", false), dates("vi", true)],
+  zh: [dates("zh", false), dates("zh", true)],
+};
+
+export function displayDay(day: string, locale: MonitorLocale) {
+  return formats[locale][0].format(new Date(`${day}T00:00:00Z`));
+}
+
+export function displayInstant(instant: string | null | undefined, locale: MonitorLocale) {
+  return validInstant(instant)
+    ? `${formats[locale][1].format(new Date(instant))} HKT`
+    : monitorText(locale)("unavailable");
+}

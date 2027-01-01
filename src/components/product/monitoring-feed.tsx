@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Radio, RefreshCw } from "lucide-react";
 import { Badge, Button } from "../ui/product";
-import type { MonitorText } from "../../lib/product/monitor-copy";
 import {
-  newsKey,
-  parseFeed,
-  type Feed,
-  type NewsItem,
-  type MonitorRow,
-} from "../../lib/product/monitoring";
+  displayDay,
+  displayInstant,
+  type MonitorLocale,
+  type MonitorText,
+} from "../../lib/product/monitor-copy";
+import { parseHkmaFeed } from "../../lib/product/signals";
+import { newsKey, type Feed, type NewsItem, type MonitorRow } from "../../lib/product/monitoring";
 
-type Batch = Feed & { refreshed: string; fresh: Set<string> };
+type Batch = Feed & { fresh: Set<string> };
 
 export function MonitoringFeed({
   t,
+  locale,
   storageKey,
   cutoff,
   rows,
   select,
 }: {
   t: MonitorText;
+  locale: MonitorLocale;
   storageKey: string;
   cutoff: string;
   rows: MonitorRow[];
@@ -41,9 +43,9 @@ export function MonitoringFeed({
     try {
       const response = await fetch("/api/signals", { cache: "no-store", signal: request.signal });
       if (!response.ok) throw new Error("feed");
-      const feed = parseFeed(await response.json());
-      if (request.signal.aborted) return;
-      const keys = feed.items.map(newsKey);
+      const feed = parseHkmaFeed(await response.json());
+      request.signal.throwIfAborted();
+      const keys = feed.items.filter((item) => item.published <= cutoff).map(newsKey);
       let fresh = new Set(keys);
       try {
         const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
@@ -58,7 +60,7 @@ export function MonitoringFeed({
       } catch {
         setError("seenError");
       }
-      setBatch({ ...feed, refreshed: new Date().toISOString(), fresh });
+      setBatch({ ...feed, fresh });
     } catch {
       if (active.current === request) setError("fetchError");
     } finally {
@@ -68,15 +70,19 @@ export function MonitoringFeed({
         setBusy(false);
       }
     }
-  }, [storageKey]);
+  }, [storageKey, cutoff]);
 
   useEffect(
     () => () => {
       active.current?.abort();
       active.current = null;
     },
-    [],
+    [cutoff],
   );
+
+  useEffect(() => {
+    setBusy(false);
+  }, [cutoff]);
 
   useEffect(() => {
     if (!auto) return;
@@ -106,7 +112,7 @@ export function MonitoringFeed({
           {t("emerging")}
         </h4>
         <Button data-monitor-refresh disabled={busy} onClick={run} className="px-3">
-          <RefreshCw aria-hidden size={15} className={busy ? "animate-spin" : ""} />
+          <RefreshCw aria-hidden size={15} className={busy ? "motion-safe:animate-spin" : ""} />
           {t(busy ? "loading" : "refresh")}
         </Button>
         <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted">
@@ -135,12 +141,20 @@ export function MonitoringFeed({
       <p role="status" className="py-1 text-xs text-muted" data-monitor-feed-status>
         {batch ? (
           <>
-            {batch.source} · {t("refreshed")}: {batch.refreshed.slice(0, 19).replace("T", " ")} UTC
-            ·{" "}
+            {batch.source} ·{" "}
+            <span data-monitor-retrieved>
+              {t("retrievedAt")}: {displayInstant(batch.retrievedAt, locale)}
+            </span>
+            {" · "}
             <strong className="text-fg">
               {t("newNews")}: {fresh.length}
             </strong>{" "}
             · {t("hidden")}: {batch.items.length - visible.length}
+            {batch.partial && (
+              <span className="block" data-monitor-partial>
+                {t("limited")}
+              </span>
+            )}
           </>
         ) : (
           t("feedHint")
@@ -162,7 +176,7 @@ export function MonitoringFeed({
                 <li key={key} className="flex flex-wrap items-center justify-between gap-x-4 py-2">
                   <div className="min-w-0 flex-1 basis-64">
                     <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                      {item.published}{" "}
+                      <time dateTime={item.published}>{displayDay(item.published, locale)}</time>{" "}
                       {existing ? (
                         <Badge>{t("linked")}</Badge>
                       ) : (
@@ -181,7 +195,10 @@ export function MonitoringFeed({
                   </div>
                   <Button
                     data-monitor-link
-                    onClick={() => select({ ...item, source: batch.source })}
+                    disabled={existing || busy || error === "fetchError"}
+                    onClick={() =>
+                      select({ ...item, source: batch.source, retrievedAt: batch.retrievedAt })
+                    }
                   >
                     {t("selectNews")}
                   </Button>
@@ -190,7 +207,7 @@ export function MonitoringFeed({
             })}
           </ul>
         ) : (
-          <p className="py-2">{t("noNews")}</p>
+          <p className="py-2">{t(batch.items.length ? "noNews" : "noReleases")}</p>
         ))}
     </section>
   );

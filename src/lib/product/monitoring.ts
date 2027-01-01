@@ -1,4 +1,6 @@
 import type { Workspace } from "./contracts.ts";
+import { headlineCompany, hkexId, hkmaId, validDay, validInstant } from "./monitor-source.ts";
+export { validDay } from "./monitor-source.ts";
 
 type Citation = { entity: string; title: string; published: string; source: string; url: string };
 export type Loan = Citation & {
@@ -12,22 +14,46 @@ export type Loan = Citation & {
 };
 type Disclosure = Citation & { kind: "esg"; stockCode: string; period: string };
 export const categories = ["notice", "news", "discipline", "penalty"] as const;
-type Signal = Citation & {
+type Ingestion = "manual" | "import" | "feed";
+export type EventProvenance = {
+  provider: "HKEX" | "HKMA" | null;
+  sourceId: string | null;
+  confirmedEntity: string | null;
+  linkBasis: "decision" | "confirmed" | null;
+  excerptTruncated: boolean | null;
+  retrievedAt: string | null;
+  recordedAt: string | null;
+  originalRecordedAt: string | null;
+  ingestion: Ingestion;
+};
+export type Signal = Citation & {
   kind: "event";
   category: (typeof categories)[number];
   occurred: string | null;
+  provenance?: EventProvenance;
 };
 export type MonitorRecord = Loan | Disclosure | Signal;
 export type Entry = {
   id: string;
   feedId?: string;
-  origin: "manual" | "import" | "feed" | "demo";
+  origin: Ingestion | "demo";
   record: MonitorRecord;
 };
 export type Review = { revision: string; reviewer: string; note: string; at: string };
 export type MonitorState = { entries: Entry[]; reviews: Review[] };
-export type NewsItem = { id: string; title: string; published: string; url: string };
-export type Feed = { source: string; items: NewsItem[] };
+export type NewsItem = {
+  id: string;
+  title: string;
+  published: string;
+  url: string;
+  retrievedAt?: string | null;
+};
+export type Feed = {
+  source: string;
+  items: NewsItem[];
+  retrievedAt: string | null;
+  partial: boolean;
+};
 export const maxFileBytes = 2_000_000;
 export const monitorKey = (prefix: string) => `${prefix}verigreen.monitoring.v1`;
 
@@ -46,10 +72,9 @@ function text(value: unknown, field: string, limit = 350) {
   return value.trim();
 }
 
-export function validDay(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(value);
-  return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+function instant(value: unknown, field: string) {
+  check(value === null || validInstant(value), field);
+  return value;
 }
 
 function day(value: unknown, field: string) {
@@ -88,6 +113,147 @@ function amount(value: unknown, field: string) {
   return value;
 }
 
+function providerOf(citation: Citation) {
+  const exchange = hkexId(citation.url, citation.published);
+  const authority = hkmaId(citation.url);
+  return {
+    provider: exchange ? ("HKEX" as const) : authority ? ("HKMA" as const) : null,
+    sourceId: exchange ?? authority,
+  };
+}
+
+function provenanceOf(input: unknown, citation: Citation): EventProvenance {
+  const data = object(input, [
+    "provider",
+    "sourceId",
+    "confirmedEntity",
+    "linkBasis",
+    "excerptTruncated",
+    "retrievedAt",
+    "recordedAt",
+    "originalRecordedAt",
+    "ingestion",
+  ]);
+  const { ingestion, confirmedEntity, linkBasis, excerptTruncated } = data;
+  const source = providerOf(citation);
+  check(data.provider === source.provider && data.sourceId === source.sourceId, "sourceId");
+  check(ingestion === "manual" || ingestion === "feed" || ingestion === "import", "ingestion");
+  check(confirmedEntity === null || confirmedEntity === citation.entity, "confirmedEntity");
+  check(linkBasis === null || linkBasis === "decision" || linkBasis === "confirmed", "linkBasis");
+  check((confirmedEntity === null) === (linkBasis === null), "confirmedEntity");
+  check(excerptTruncated === null || typeof excerptTruncated === "boolean", "excerptTruncated");
+  if (linkBasis === "decision") {
+    const company = headlineCompany(citation.title);
+    const code = [...citation.title.matchAll(/\bstock\s+code\s*:\s*(\d{1,5})\b/gi)];
+    const label = /^HKEX · (\d{5}) · (?:Company and individuals|Company)\n\S/.exec(citation.source);
+    check(
+      source.provider === "HKEX" &&
+        company &&
+        entityKey(company) === entityKey(citation.entity) &&
+        code.length === 1 &&
+        label &&
+        Number(label[1]) > 0 &&
+        Number(label[1]) === Number(code[0][1]),
+      "decision",
+    );
+    check(
+      excerptTruncated !== null && (!excerptTruncated || citation.source.endsWith("…")),
+      "excerptTruncated",
+    );
+    check(
+      excerptTruncated || entityKey(citation.source).includes(entityKey(citation.entity)),
+      "decision",
+    );
+  }
+  const retrievedAt = instant(data.retrievedAt, "retrievedAt");
+  check(!retrievedAt || (!!source.provider && ingestion !== "manual"), "retrievedAt");
+  check(excerptTruncated === null || source.provider === "HKEX", "excerptTruncated");
+  check(data.originalRecordedAt === null || ingestion === "import", "originalRecordedAt");
+  if (ingestion === "feed") {
+    const legacy = !retrievedAt && data.recordedAt === null && linkBasis === null;
+    check(
+      legacy ||
+        (source.provider &&
+          (source.provider === "HKEX" ? linkBasis === "decision" : linkBasis === "confirmed")),
+      "feed",
+    );
+  }
+  return {
+    ...source,
+    confirmedEntity,
+    linkBasis,
+    excerptTruncated,
+    retrievedAt,
+    recordedAt: instant(data.recordedAt, "recordedAt"),
+    originalRecordedAt: instant(data.originalRecordedAt, "originalRecordedAt"),
+    ingestion,
+  };
+}
+
+/** v1 has no stored source or save clock. Never fill either from the review or publication date. */
+export function eventProvenance(record: Signal, ingestion: Ingestion): EventProvenance {
+  if (record.provenance) return record.provenance;
+  const source = providerOf(record);
+  const excerpt =
+    source.provider === "HKEX" &&
+    /^HKEX · \d{5} · (?:Company and individuals|Company)\n/.test(record.source);
+  return {
+    ...source,
+    ingestion,
+    confirmedEntity: null,
+    linkBasis: null,
+    excerptTruncated: excerpt ? record.source.endsWith("…") : null,
+    retrievedAt: null,
+    recordedAt: null,
+    originalRecordedAt: null,
+  };
+}
+
+/** Apply only to newly confirmed events, immediately before the atomic storage write. */
+export function confirmedEntry(
+  entry: Entry,
+  at: string,
+  news?: NewsItem & { excerptTruncated?: boolean },
+  editing = false,
+): Entry {
+  const { origin, record } = entry;
+  check(origin !== "demo", "origin");
+  if (record.kind !== "event") return entry;
+  const prior = eventProvenance(record, origin);
+  check(validInstant(at), "recordedAt");
+  if (news)
+    check(
+      origin === "feed" &&
+        news.id === entry.feedId &&
+        news.id === prior.sourceId &&
+        news.title === record.title &&
+        news.url === record.url &&
+        news.published === record.published,
+      "sourceId",
+    );
+  const imported = origin === "import" && !editing;
+  const decision =
+    prior.provider === "HKEX" && (prior.linkBasis === "decision" || origin === "feed");
+  if (prior.provider === "HKEX") {
+    const titled = headlineCompany(record.title);
+    if (titled) check(entityKey(titled) === entityKey(record.entity), "confirmedEntity");
+  }
+  const provenance = provenanceOf(
+    {
+      ...prior,
+      ingestion: origin,
+      confirmedEntity: record.entity,
+      linkBasis: decision ? "decision" : "confirmed",
+      excerptTruncated: news?.excerptTruncated ?? prior.excerptTruncated,
+      retrievedAt: news?.retrievedAt ?? prior.retrievedAt,
+      originalRecordedAt: prior.originalRecordedAt ?? (imported ? prior.recordedAt : null),
+      recordedAt: editing && prior.recordedAt ? prior.recordedAt : at,
+    },
+    record,
+  );
+  return { ...entry, record: { ...record, provenance } };
+}
+
 /** Reconstruct only known fields, in a stable order. A blank actual must be null, never 0. */
 export function parseRecord(input: unknown): MonitorRecord {
   const common = ["kind", "entity", "title", "published", "source", "url"];
@@ -97,7 +263,7 @@ export function parseRecord(input: unknown): MonitorRecord {
       ? ["facility", "target", "direction", "unit", "observation", "actual"]
       : kind === "esg"
         ? ["stockCode", "period"]
-        : ["category", "occurred"];
+        : ["category", "occurred", "provenance"];
   const row = object(input, [...common, ...fields]);
   const citation = {
     entity: text(row.entity, "entity"),
@@ -144,17 +310,21 @@ export function parseRecord(input: unknown): MonitorRecord {
   check(category, "category");
   const occurred = row.occurred === null ? null : day(row.occurred, "occurred");
   check(!occurred || occurred <= citation.published, "occurred ≤ published");
-  return { ...citation, kind, category, occurred };
+  const meta =
+    row.provenance === undefined ? {} : { provenance: provenanceOf(row.provenance, citation) };
+  return { ...citation, kind, category, occurred, ...meta };
 }
 
 export function parsePack(json: string) {
   check(new TextEncoder().encode(json).length <= maxFileBytes, "2 MB");
   const data = object(JSON.parse(json), ["version", "records"]);
-  check(data.version === 1, "version");
+  check(data.version === 1 || data.version === 2, "version");
   check(Array.isArray(data.records) && data.records.length <= 500, "records ≤ 500");
   return data.records.map((row, index) => {
     try {
-      return parseRecord(row);
+      const record = parseRecord(row);
+      check(data.version === 2 || record.kind !== "event" || !record.provenance, "version");
+      return record;
     } catch (error) {
       throw new Error(`#${index + 1} · ${(error as Error).message}`);
     }
@@ -162,13 +332,18 @@ export function parsePack(json: string) {
 }
 
 export function restoreMonitor(json: string): MonitorState {
-  const state = object(JSON.parse(json), ["entries", "reviews"]);
+  const state = object(JSON.parse(json), ["version", "entries", "reviews"]);
+  check(state.version === undefined || state.version === 1 || state.version === 2, "version");
   check(Array.isArray(state.entries) && state.entries.length <= 500, "entries");
   check(Array.isArray(state.reviews), "reviews");
   const entries = state.entries.map((item): Entry => {
     const { id, record, origin, feedId } = object(item, ["id", "record", "origin", "feedId"]);
     check(origin === "manual" || origin === "feed" || origin === "import", "origin");
     const parsed = parseRecord(record);
+    if (parsed.kind === "event" && parsed.provenance) {
+      check(state.version === 2 && parsed.provenance.ingestion === origin, "version");
+      check(origin !== "feed" || parsed.provenance.sourceId === feedId, "feedId");
+    }
     check(origin === "feed" ? parsed.kind === "event" : feedId === undefined, "feedId");
     const provenance = origin === "feed" ? { feedId: text(feedId, "feedId", 2048) } : {};
     return { id: text(id, "id", 100), record: parsed, origin, ...provenance };
@@ -189,6 +364,25 @@ export function restoreMonitor(json: string): MonitorState {
   return { entries, reviews };
 }
 
+/** Revalidate the entire next state; a failed write leaves the previous bytes intact. */
+export function serializeMonitor(state: MonitorState) {
+  const json = JSON.stringify({ version: 2, entries: state.entries, reviews: state.reviews });
+  const validated = restoreMonitor(json);
+  checkPackSize(
+    validated.entries.map(({ record, origin }) =>
+      record.kind === "event" && origin !== "demo"
+        ? { ...record, provenance: eventProvenance(record, origin) }
+        : record,
+    ),
+  );
+  return json;
+}
+
+function checkPackSize(records: MonitorRecord[]) {
+  const json = JSON.stringify({ version: 2, records });
+  check(new TextEncoder().encode(json).length <= maxFileBytes, "2 MB");
+}
+
 // Keep punctuation, accents and legal suffixes. No fuzzy matches or parent/subsidiary inference.
 export function entityKey(name: string) {
   return name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
@@ -204,6 +398,11 @@ export function identity(record: MonitorRecord) {
   return JSON.stringify(parts);
 }
 
+// Local recording times and import origin are not changes to the public evidence.
+function comparisonValue(record: MonitorRecord) {
+  return record.kind === "event" ? { ...record, provenance: undefined } : record;
+}
+
 /** Never silently replace an existing result or a reviewed source during merge. */
 export function mergeRecords(entries: Entry[], records: MonitorRecord[], origin: Entry["origin"]) {
   const existing = new Map(entries.map((e) => [identity(e.record), e.record]));
@@ -213,23 +412,21 @@ export function mergeRecords(entries: Entry[], records: MonitorRecord[], origin:
     const key = identity(record);
     const previous = existing.get(key);
     if (previous) {
-      if (JSON.stringify(previous) !== JSON.stringify(record)) conflicts++;
+      if (JSON.stringify(comparisonValue(previous)) !== JSON.stringify(comparisonValue(record)))
+        conflicts++;
       continue;
     }
     existing.set(key, record);
     added.push({ id: crypto.randomUUID(), origin, record });
   }
   check(existing.size <= 500, "500");
-  check(
-    new TextEncoder().encode(JSON.stringify({ version: 1, records: [...existing.values()] }))
-      .length <= maxFileBytes,
-    "2 MB",
-  );
+  checkPackSize([...existing.values()]);
   return { added, conflicts, duplicates: records.length - added.length - conflicts };
 }
 
 export function parseFeed(input: unknown): Feed {
-  const data = object(input, ["source", "items"]);
+  const data = object(input, ["source", "items", "retrievedAt", "partial"]);
+  check(data.partial === undefined || typeof data.partial === "boolean", "partial");
   check(Array.isArray(data.items) && data.items.length <= 500, "items");
   const items = new Map<string, NewsItem>();
   for (const raw of data.items) {
@@ -244,6 +441,8 @@ export function parseFeed(input: unknown): Feed {
   }
   return {
     source: text(data.source, "source"),
+    retrievedAt: instant(data.retrievedAt ?? null, "retrievedAt"),
+    partial: data.partial ?? false,
     items: [...items.values()].sort((a, b) => b.published.localeCompare(a.published)),
   };
 }
@@ -258,6 +457,12 @@ export function assessLoan(loan: Loan, cutoff: string) {
   const outside =
     loan.direction === "min" ? loan.actual.value < loan.target : loan.actual.value > loan.target;
   return outside ? "outside" : "within";
+}
+
+/** A projected edit or removal must not overwrite an unpublished result. */
+export function protectedResult(entries: Entry[], id: string, cutoff: string) {
+  const record = entries.find((item) => item.id === id)?.record;
+  return record?.kind === "sll" && !!record.actual && record.actual.published > cutoff;
 }
 
 type Reference = Citation & {
@@ -314,7 +519,8 @@ export function snapshot(workspace: Workspace, entries: Entry[], cutoff: string,
   ) {
     const status = record.kind === "sll" ? assessLoan(record, cutoff) : null;
     const ambiguous = (counts.get(entityKey(record.entity)) ?? 0) > 1;
-    const revision = revisionOf([origin, id, record, status, ambiguous, feedId]);
+    const evidence = record.kind === "event" ? comparisonValue(record) : record;
+    const revision = revisionOf([origin, id, evidence, status, ambiguous, feedId]);
     rows.push({ id, origin, record, ambiguous, status, revision, feedId });
   }
   for (const entry of entries) {
@@ -401,11 +607,18 @@ export function reviewKey(row: MonitorRow, related: MonitorRow[]) {
   return `${row.revision}|${revisionOf(related.map((other) => other.revision).sort())}`;
 }
 
+export function exportRecord(row: MonitorRow) {
+  const { record, origin } = row;
+  return record.kind === "event" && origin !== "demo" && origin !== "workspace"
+    ? { ...record, provenance: eventProvenance(record, origin) }
+    : record;
+}
+
 export function exportSnapshot(rows: MonitorRow[]) {
   const records = rows
     .filter((r) => r.origin !== "demo" && r.origin !== "workspace")
-    .map((r) => r.record);
-  const json = JSON.stringify({ version: 1, records });
+    .map(exportRecord);
+  const json = JSON.stringify({ version: 2, records });
   parsePack(json);
   return json;
 }

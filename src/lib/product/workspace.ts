@@ -9,6 +9,7 @@ export { latestReview, normalizeQuote } from "./evidence-status.ts";
 import type { ReconciliationIssue } from "./reconcile.ts";
 import { stableReportJson } from "./report.ts";
 import { findingState } from "./analysis.ts";
+import { comparisonScope } from './comparisons.ts';
 import { translateFinding } from "../../components/product/messages.ts";
 import { reportText, type ReportLocale } from "./report-locales.ts";
 import { relatedComparison, comparisonReference } from "./related-comparison.ts";
@@ -95,14 +96,8 @@ export function createAnalysisRequest(
   const checked = validateWorkspace(workspace);
   if (asOfDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(asOfDate))
     throw new Error("Use YYYY-MM-DD for the replay date.");
-  const documents =
-    asOfDate === null
-      ? checked.documents
-      : checked.documents.filter(
-          (doc) => doc.publicationDate !== null && doc.publicationDate <= asOfDate,
-        );
-  const documentIds = new Set(documents.map((doc) => doc.id));
-  const claims = checked.claims.filter((claim) => documentIds.has(claim.documentId));
+  const { included: documentIds, claims } = comparisonScope(checked, asOfDate);
+  const documents = checked.documents.filter(doc => documentIds.has(doc.id));
   const evidence = checked.evidence.filter((row) => documentIds.has(row.documentId));
   // Minimise what leaves the browser: only the pages cited by the evidence of
   // the included claims are sent for quote verification (G7). Pages that hold

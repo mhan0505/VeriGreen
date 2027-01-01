@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { checkedUrl } from "./browser-guard.mjs";
 import { projectRoot } from "./with-app-env.mjs";
 import { checkCoreWorkflow } from "./core-workflow-qa.mjs";
+import { checkComparisons } from './comparison-qa.mjs';
 
 // Isolated browser contexts exercise source reading and storage without changing user data.
 const baseUrl = checkedUrl(process.argv[2] || "http://127.0.0.1:8080/");
@@ -110,6 +111,7 @@ async function replaceFromHome(page, accept) {
 try {
   const scheduleKey = "verigreen.monitoring-schedule.v1";
   if (!process.argv.includes('--guide-only')) {
+  await checkComparisons({browser,baseUrl,checks,observe,output,prefix,noOverflow,exported});
   await checkCoreWorkflow({browser, baseUrl, checks, observe, output, prefix, noOverflow});
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -157,9 +159,12 @@ try {
     const reply = await lookup;
     assert.equal(reply.status(), 200, `HKEX ${code} HTTP ${reply.status()}`);
     const result = await reply.json();
+    assert.ok(Number.isFinite(Date.parse(result.retrievedAt)));
+    assert.ok(result.items.some(item => item.scope === kind && Number.isFinite(Date.parse(item.retrievedAt))));
     assert.ok(result.items.some(item => item.scope === kind), `HKEX ${code}: ${JSON.stringify(result)}`);
     const event = page.locator(`[data-hkex-result="${kind}"]`).first();
     await event.waitFor({timeout:25000});
+    assert.match(await event.locator('[data-hkex-retrieved]').innerText(),/HKT/);
     assert.match(await event.locator('[data-hkex-source]').getAttribute('href'), /^https:\/\/www\.hkex\.com\.hk\//);
     assert.equal(await event.locator('[data-hkex-link]').count(),kind==='both'?1:0);
     if (kind === 'both') {
@@ -199,12 +204,15 @@ try {
   await page.locator('[data-monitor-crosscheck="sll"]').filter({hasText:'Wastewater'}).click();
   const detail = page.locator('[data-monitor-detail="sll"]');
   await detail.waitFor();
+  await detail.locator('[data-monitor-kpi]').waitFor();
+  assert.match(await detail.locator('[data-monitor-reported]').innerText(),/2025/);
   assert.match(await detail.innerText(), /1,?280/);
   await page.locator('[data-monitoring-hub]').evaluate(el=>el.scrollIntoView({block:'start'}));
   await page.screenshot({path:join(output,`${prefix}-monitoring.png`)});
   await page.locator('[data-monitor-date]').fill('2025-01-15');
   assert.equal(await page.locator('[data-monitor-row=event]').count(),0);
   assert.doesNotMatch(await detail.innerText(), /1,?280/);
+  assert.doesNotMatch(await detail.locator('[data-monitor-reported]').innerText(),/2025/);
   await page.setViewportSize({width:390,height:844});
   await noOverflow(page);
   await page.setViewportSize({width:1280,height:800});
@@ -436,6 +444,8 @@ try {
   // "Back to previous view"; a plain library open shows "Back to library".
   await page.getByRole("button", { name: /Back to (library|previous view)/, exact: false }).click();
   await page.getByRole("tab", { name: "Findings 4", exact: true }).click();
+  assert.equal(await page.locator('[data-issuer-questions] textarea').inputValue(),'Please clarify the allocation split.');
+  checks.push('An edited question survives opening the cited PDF and returning to the same comparison');
   checks.push("A finding opens its cited claim in the source PDF at the evidence page");
 
   await page.getByRole('tab',{name:/^Evidence/}).click();
@@ -529,7 +539,7 @@ try {
   // shows an explicit empty state; with the (local or hosted) service up, the
   // live engine answers and the result is labelled as live. It must never fall
   // back to the pinned 2025-12-31 fixture either way.
-  const emptyState = page.getByText(/No analysis result yet/).first();
+  const emptyState = page.locator('[data-comparison-state=failed]');
   const liveHeading = page.locator('[data-finding-id^="F-R"] h3').first();
   await Promise.race([
     emptyState.waitFor({ timeout: 15000 }),
@@ -1628,6 +1638,11 @@ try {
   checks.push("Helper also explains a selected evidence quote with its document and page context");
   await guide.locator('[data-tour="agent-tab"]').click();
   const activityTitle = guide.getByRole('heading', {name:'Agent activity',exact:true});
+  const savedCycle = guide.locator('[data-saved-cycles] details').first();
+  await savedCycle.locator('summary').click();
+  assert.match(await savedCycle.innerText(),/HKT/);
+  assert.ok(await savedCycle.locator('li').count() >= 2);
+  checks.push('Saved monitoring cycles expose the HKT run time and individual tool steps on demand');
   await activityTitle.evaluate(el => window.scrollBy({top:el.getBoundingClientRect().top-16,behavior:'instant'}));
   assert.ok((await activityTitle.boundingBox()).y >= 0);
   await guide.screenshot({path:join(output,`${prefix}-agent-cycle.png`)});

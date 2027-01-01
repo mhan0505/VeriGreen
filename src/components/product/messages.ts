@@ -12,6 +12,41 @@ Overview|Tổng quan|概覽
 Bonds & Watchlist|Trái phiếu và danh sách theo dõi|債券及監察清單
 Settings|Cài đặt|設定
 Monitoring|Giám sát|監察
+Monitoring overview|Tổng quan giám sát|監察概覽
+Historical comparison|So sánh lịch sử|歷史比較
+Findings & alerts|Phát hiện và cảnh báo|發現及警示
+History|Lịch sử|歷史
+Run options and schedule|Cách chạy và lịch|執行方式及排程
+Graph access allowed|Đã cho phép phân tích đồ thị|已允許圖譜分析
+Withdraw permission|Thu hồi quyền|撤銷權限
+Graph access requires permission|Cần cho phép phân tích đồ thị|圖譜分析須先獲授權
+No permission granted. Nothing was sent.|Chưa cấp quyền. Chưa gửi dữ liệu.|尚未授權。未有傳送資料。
+Comparison failed. Retry or review the evidence manually.|So sánh không thành công. Thử lại hoặc rà soát bằng chứng thủ công.|比較失敗。請重試或手動覆核證據。
+Latest successful comparison|Lần so sánh thành công gần nhất|最近一次成功比較
+No comparison for these records yet|Hồ sơ này chưa được so sánh|這些紀錄尚未進行比較
+No result for this cutoff|Chưa có kết quả cho ngày chốt này|此截止日期尚無結果
+Next comparison|Lần so sánh tiếp theo|下次比較
+Run time|Thời điểm chạy|執行時間
+Publication cutoff|Ngày chốt công bố|公佈截止日期
+Documents excluded|Tài liệu bị loại|已排除文件
+Observation date|Ngày quan sát|觀察日期
+Current decisions|Quyết định hiện tại|現時決定
+Current decisions are shown separately. Only sources published by the cutoff enter the comparison.|Quyết định hiện tại được hiển thị riêng. Chỉ so sánh các nguồn đã công bố đến ngày chốt.|現時決定獨立顯示。只比較截至所選日期已公佈的來源。
+AAHK example dates|Ngày mẫu AAHK|機管局示例日期
+This comparison covers the whole workspace. It uses cited pages and metadata, excluding PDFs and review decisions.|So sánh toàn hồ sơ, dùng trang được trích dẫn và siêu dữ liệu, loại trừ tệp PDF và quyết định duyệt.|比較整個工作區，使用引述頁面及中繼資料，不包括 PDF 檔案及覆核決定。
+No matching earlier run|Chưa có lần chạy trước cùng điều kiện|沒有條件相同的較早紀錄
+Machine signals since|Tín hiệu máy so với|機器訊號相比於
+New signals|Tín hiệu mới|新增訊號
+Changed signals|Tín hiệu thay đổi|變更訊號
+No longer present|Không còn xuất hiện|不再出現
+Open findings|Mở phát hiện|開啟發現
+Review claim|Rà soát phát biểu|覆核陳述
+Selected result|Kết quả đang chọn|已選結果
+Sources in scope|Nguồn trong phạm vi|範圍內的來源
+Outside comparison|Ngoài phạm vi so sánh|比較範圍以外
+Previous result retained|Đã giữ kết quả trước|已保留上次結果
+Results in this browser|Kết quả trong trình duyệt này|此瀏覽器的結果
+Only matching source data can be loaded. The five most recent saved runs are shown.|Chỉ mở được kết quả khớp dữ liệu nguồn. Hiển thị năm lần lưu gần nhất.|只可載入來源相符的結果。顯示最近五次儲存的紀錄。
 Data import / export|Nhập / xuất dữ liệu|匯入及匯出資料
 This browser only. Clearing site data can erase your records. Keep original PDFs separately.|Chỉ lưu trong trình duyệt này. Xóa dữ liệu trang có thể làm mất hồ sơ. Hãy giữ riêng PDF gốc.|資料只儲存在此瀏覽器。清除網站資料可能會刪除記錄。請另存原始 PDF。
 JSON includes page text and decisions for all bonds. PDFs, analysis runs, audit logs, reports and SLL records are separate.|JSON chứa văn bản trang và quyết định của tất cả trái phiếu. PDF, lịch sử phân tích, nhật ký, báo cáo và hồ sơ SLL được lưu riêng.|JSON 包含所有債券的頁面文字及決定。PDF、分析歷史、操作紀錄、報告及 SLL 記錄另行儲存。

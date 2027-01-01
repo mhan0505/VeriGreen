@@ -1,15 +1,22 @@
 import { useId, useState, type FormEvent } from "react";
 import { Button, Field, Input, Modal, Textarea, inputClass } from "../ui/product";
-import type { MonitorLocale, MonitorText } from "../../lib/product/monitor-copy";
+import {
+  displayDay,
+  displayInstant,
+  type MonitorLocale,
+  type MonitorText,
+} from "../../lib/product/monitor-copy";
 import { hkexSource, hkexText } from "../../lib/product/hkex-copy";
 import { officialArticle } from "../../lib/product/hkex";
 import {
   categories,
+  confirmedEntry,
   entityKey,
   maxFileBytes,
   mergeRecords,
   parsePack,
   parseRecord,
+  protectedResult,
   type Entry,
   type MonitorRecord,
   type NewsItem,
@@ -18,7 +25,7 @@ import {
 export type EditRequest = {
   kind: MonitorRecord["kind"];
   entry?: Entry;
-  news?: NewsItem & { source: string };
+  news?: NewsItem & { source: string; excerptTruncated?: boolean };
   hkexCompany?: string;
   entity?: string;
 };
@@ -54,10 +61,13 @@ export function RecordEditor({
   const loan = record?.kind === "sll" ? record : undefined;
   const disclosure = record?.kind === "esg" ? record : undefined;
   const event = record?.kind === "event" ? record : undefined;
-  const locked = !!news || entry?.origin === "feed";
+  const locked = !!news || entry?.origin === "feed" || !!event?.provenance?.provider;
   const source = news ?? record;
   const company =
-    request.hkexCompany ?? (entry?.feedId?.startsWith("hkex-") ? event?.entity : undefined);
+    request.hkexCompany ??
+    (entry?.feedId?.startsWith("hkex-") || event?.provenance?.linkBasis === "decision"
+      ? event?.entity
+      : undefined);
   const [entity, setEntity] = useState(record?.entity ?? request.entity ?? "");
   const [result, setResult] = useState(!!loan?.actual);
   const [error, setError] = useState("");
@@ -66,7 +76,9 @@ export function RecordEditor({
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (entry && protectedResult(entries, entry.id, cutoff)) return setError(t("editLater"));
     const data = new FormData(e.currentTarget);
+    if (kind === "event" && !data.has("confirmed")) return setError(t("confirm"));
     if (
       company &&
       (!source ||
@@ -109,10 +121,19 @@ export function RecordEditor({
         url: locked ? source?.url : read("url"),
         published: locked ? source?.published : read("published"),
       });
+      if (
+        next.kind === "event" &&
+        event?.provenance &&
+        next.url === event.url &&
+        next.published === event.published
+      ) {
+        next.provenance = event.provenance;
+      }
       const others = entries.filter((item) => item.id !== entry?.id);
-      const { added } = mergeRecords(others, [next], locked ? "feed" : "manual");
+      const { added } = mergeRecords(others, [next], entry?.origin ?? (news ? "feed" : "manual"));
       if (!added.length) return setError(t("duplicate"));
-      if (!save({ ...added[0], id: entry?.id ?? added[0].id, feedId: news?.id ?? entry?.feedId }))
+      const item = { ...added[0], id: entry?.id ?? added[0].id, feedId: news?.id ?? entry?.feedId };
+      if (!save(confirmedEntry(item, new Date().toISOString(), news, !!entry)))
         setError(t("writeError"));
     } catch (err) {
       setError(`${t("invalid")}: ${(err as Error).message}`);
@@ -135,11 +156,19 @@ export function RecordEditor({
         {locked && source && (
           <div className="rounded-md border border-line bg-bg p-3">
             <p className="whitespace-pre-line text-muted">
-              {source.published} · {company ? hkexSource(source.source, locale) : source.source}
+              {displayDay(source.published, locale)} ·{" "}
+              {company ? hkexSource(source.source, locale) : source.source}
             </p>
             <a className="source-link" href={source.url} target="_blank" rel="noopener noreferrer">
               {source.title}
             </a>
+            <p className="text-xs text-muted">
+              {t("retrievedAt")}:{" "}
+              {displayInstant(news?.retrievedAt ?? event?.provenance?.retrievedAt, locale)}
+            </p>
+            {(news?.excerptTruncated || event?.provenance?.excerptTruncated) && (
+              <p>{t("truncated")}</p>
+            )}
             {company && <p className="mt-2 text-xs text-muted">{hkexText(locale)("caution")}</p>}
           </div>
         )}
@@ -195,7 +224,11 @@ export function RecordEditor({
         {kind === "event" && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("category")}>
-              <select className={inputClass} name="category" defaultValue={event?.category}>
+              <select
+                className={inputClass}
+                name="category"
+                defaultValue={event?.category ?? (company ? "discipline" : "notice")}
+              >
                 {categories.map((key) => (
                   <option key={key} value={key}>
                     {t(key)}
@@ -326,11 +359,13 @@ export function RecordEditor({
 
 export function ImportRecords({
   t,
+  locale,
   close,
   entries,
   cutoff,
   save,
 }: Props & {
+  locale: MonitorLocale;
   save: (entries: Entry[]) => boolean;
 }) {
   const [preview, setPreview] = useState<ReturnType<typeof mergeRecords>>();
@@ -363,7 +398,19 @@ export function ImportRecords({
         className="space-y-4 text-sm wrap-anywhere"
         onSubmit={(e) => {
           e.preventDefault();
-          if (preview?.added.length && !save(preview.added)) setError(t("writeError"));
+          if (!preview?.added.length) return;
+          if (
+            preview.added.some(({ record }) => record.kind === "event") &&
+            !new FormData(e.currentTarget).has("confirmed")
+          )
+            return setError(t("confirm"));
+          try {
+            const at = new Date().toISOString();
+            if (!save(preview.added.map((item) => confirmedEntry(item, at))))
+              setError(t("writeError"));
+          } catch {
+            setError(`${t("invalid")}: ${t("file")}`);
+          }
         }}
       >
         <Field label={t("file")}>
@@ -389,7 +436,8 @@ export function ImportRecords({
                   </p>
                   <p>{record.title}</p>
                   <p className="text-muted">
-                    {record.published} {record.published > cutoff && `· ${t("hidden")}`}
+                    {displayDay(record.published, locale)}{" "}
+                    {record.published > cutoff && `· ${t("hidden")}`}
                   </p>
                   {record.url && (
                     <a
@@ -400,6 +448,11 @@ export function ImportRecords({
                     >
                       {record.source} · {new URL(record.url).hostname}
                     </a>
+                  )}
+                  {record.kind === "event" && (
+                    <p className="text-xs text-muted">
+                      {t("retrievedAt")}: {displayInstant(record.provenance?.retrievedAt, locale)}
+                    </p>
                   )}
                 </li>
               ))}

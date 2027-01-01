@@ -5,7 +5,7 @@ import type { emptyFilters } from "@/lib/product/library-filter";
 // Only publish destinations which already have a working view.
 const sections = {
   overview: "overview", bonds: "bonds", documents: "documents", claims: "claims",
-  reviews: "reviews", agent: "monitoring", findings: "findings", monitor: "sll-esg",
+  reviews: "reviews", agent: "monitoring", findings: "findings", history: "history", monitor: "sll-esg",
   report: "reports", data: "data",
 } as const;
 export type View = keyof typeof sections;

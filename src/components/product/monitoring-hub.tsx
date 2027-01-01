@@ -10,16 +10,26 @@ import {
 } from "lucide-react";
 import { Badge, Button, Field, Input, Modal, Panel, Textarea, inputClass } from "../ui/product";
 import type { Workspace } from "../../lib/product/contracts";
-import { monitorText, type MonitorLocale, type MonitorText } from "../../lib/product/monitor-copy";
+import {
+  displayDay,
+  displayInstant,
+  monitorText,
+  type MonitorLocale,
+  type MonitorText,
+} from "../../lib/product/monitor-copy";
 import {
   entityKey,
+  eventProvenance,
+  exportRecord,
   exportSnapshot,
   fictionalCase,
   hongKongDay,
   monitorKey,
+  protectedResult,
   relatedRows,
   restoreMonitor,
   reviewKey,
+  serializeMonitor,
   snapshot,
   timing,
   validDay,
@@ -38,8 +48,9 @@ type Props = {
   locale: MonitorLocale;
   storagePrefix: string;
   workspace: Workspace;
-  asOfDate: string;
 };
+// Session-only preference; leave local storage untouched when opening or navigating.
+const cutoffs = new Map<string, string>();
 const empty: MonitorState = { entries: [], reviews: [] };
 const types = ["all", "sll", "esg", "event", "bond"] as const;
 
@@ -52,10 +63,22 @@ function download(name: string, json: string) {
   window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
-function Source({ source, published, url }: { source: string; published: string; url: string }) {
+function Source({
+  source,
+  published,
+  url,
+  locale,
+}: {
+  source: string;
+  published: string;
+  url: string;
+  locale: MonitorLocale;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 text-sm">
-      <time className="text-muted tabular-nums">{published}</time>
+      <time className="text-muted tabular-nums" dateTime={published}>
+        {monitorText(locale)("published")}: {displayDay(published, locale)}
+      </time>
       {url ? (
         <a className="source-link min-w-0" href={url} target="_blank" rel="noopener noreferrer">
           <span>
@@ -73,7 +96,12 @@ function Source({ source, published, url }: { source: string; published: string;
 function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale: MonitorLocale }) {
   const record = row.record;
   const hkex = record.kind === "event" && officialArticle(record.url, record.published);
-  const [source, excerpt] = hkex ? record.source.split("\n", 2) : [record.source];
+  const [source, ...passage] = hkex ? record.source.split("\n") : [record.source];
+  const excerpt = passage.join("\n");
+  const meta =
+    record.kind === "event" && row.origin !== "demo" && row.origin !== "workspace"
+      ? eventProvenance(record, row.origin)
+      : null;
   const number = (n: number) =>
     n.toLocaleString(locale === "zh" ? "zh-HK" : locale, { maximumSignificantDigits: 17 });
   return (
@@ -81,19 +109,32 @@ function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale:
       {record.kind === "sll" && row.status && (
         <>
           <p className="text-muted">
-            {record.facility} · {t("observation")}: {record.observation}
+            {record.facility} · {t("observation")}:{" "}
+            <time dateTime={record.observation}>{displayDay(record.observation, locale)}</time>
           </p>
-          <dl className="grid grid-cols-2 gap-3 bg-bg p-3 tabular-nums">
+          <dl data-monitor-kpi className="grid gap-3 bg-bg p-3 tabular-nums @lg:grid-cols-2">
             <div>
-              <dt className="text-xs text-muted">{t("target")}</dt>
+              <dt className="text-xs text-muted">
+                {t("target")} · {t(record.direction)}
+              </dt>
               <dd className="mt-1 text-lg font-medium">
-                {record.direction === "min" ? "≥" : "≤"} {number(record.target)} {record.unit}
+                {number(record.target)} {record.unit}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted">{t("actual")}</dt>
               <dd className="mt-1 text-lg font-medium">
-                {record.actual ? `${number(record.actual.value)} ${record.unit}` : "—"}
+                {record.actual ? `${number(record.actual.value)} ${record.unit}` : t("unavailable")}
+              </dd>
+              <dt className="mt-1 text-xs text-muted">{t("reported")}</dt>
+              <dd data-monitor-reported>
+                {record.actual ? (
+                  <time dateTime={record.actual.published}>
+                    {displayDay(record.actual.published, locale)}
+                  </time>
+                ) : (
+                  t("unavailable")
+                )}
               </dd>
             </div>
           </dl>
@@ -120,15 +161,21 @@ function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale:
       {record.kind === "event" && (
         <>
           <p className="text-muted">
-            {t(record.category)} · {t("occurred")}: {record.occurred ?? t("unknown")}
+            {t(record.category)} · {t("occurred")}:{" "}
+            {record.occurred ? displayDay(record.occurred, locale) : t("unavailable")}
           </p>
           <p>{t("verifyEvent")}</p>
           {hkex && (
             <>
               {excerpt && (
-                <blockquote lang="en" className="border-l-2 border-line pl-3">
+                <blockquote lang="en" className="border-l-2 border-line pl-3 whitespace-pre-line">
                   {excerpt}
                 </blockquote>
+              )}
+              {meta?.excerptTruncated && (
+                <p className="text-xs text-muted" data-monitor-truncated>
+                  {t("truncated")}
+                </p>
               )}
               <p className="text-xs text-muted">{hkexText(locale)("caution")}</p>
             </>
@@ -153,15 +200,18 @@ function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale:
         </>
       )}
       <div className="border-t border-line pt-2">
-        <p className="text-xs text-muted">
-          {t(row.origin)}
-          {row.feedId && ` · ${row.feedId}`}
-          {record.kind === "bond" &&
-            ` · ${record.claimId.length > 14 ? record.claimId.slice(0, 10) + "…" : record.claimId}`}
-          {record.kind === "sll" && ` · ${t("target")}`}
-        </p>
+        {!meta && (
+          <p className="text-xs text-muted">
+            {t(row.origin)}
+            {row.feedId && ` · ${row.feedId}`}
+            {record.kind === "bond" &&
+              ` · ${record.claimId.length > 14 ? record.claimId.slice(0, 10) + "…" : record.claimId}`}
+            {record.kind === "sll" && ` · ${t("target")}`}
+          </p>
+        )}
         <Source
           {...record}
+          locale={locale}
           source={hkex ? hkexSource(source, locale) : source}
           url={
             record.kind === "bond" && record.evidence.length && /\.pdf$/i.test(record.url)
@@ -169,10 +219,51 @@ function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale:
               : record.url
           }
         />
+        {meta && (
+          <dl
+            data-monitor-provenance
+            className="mt-3 grid gap-x-4 gap-y-2 tabular-nums @lg:grid-cols-2"
+          >
+            <div>
+              <dt className="text-xs text-muted">{t("provider")}</dt>
+              <dd>{meta.provider ?? t("unavailable")}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t("sourceId")}</dt>
+              <dd>{meta.sourceId ?? row.feedId ?? t("unavailable")}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t("retrievedAt")}</dt>
+              <dd data-monitor-retrieved>{displayInstant(meta.retrievedAt, locale)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t("recordedAt")}</dt>
+              <dd data-monitor-recorded>{displayInstant(meta.recordedAt, locale)}</dd>
+            </div>
+            {meta.originalRecordedAt && (
+              <div>
+                <dt className="text-xs text-muted">{t("originalRecordedAt")}</dt>
+                <dd>{displayInstant(meta.originalRecordedAt, locale)}</dd>
+              </div>
+            )}
+            <div>
+              <dt className="text-xs text-muted">{t("ingestion")}</dt>
+              <dd>{t(row.origin)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted">{t("confirmedEntity")}</dt>
+              <dd>{meta.confirmedEntity ?? t("unavailable")}</dd>
+            </div>
+            <div className="col-span-full">
+              <dt className="text-xs text-muted">{t("linkBasis")}</dt>
+              <dd>{meta.linkBasis ? t(meta.linkBasis) : t("unavailable")}</dd>
+            </div>
+          </dl>
+        )}
         {record.kind === "sll" && record.actual && (
           <>
             <p className="mt-2 text-xs text-muted">{t("actual")}</p>
-            <Source {...record.actual} />
+            <Source locale={locale} {...record.actual} />
           </>
         )}
       </div>
@@ -251,7 +342,7 @@ function TenantMonitor(props: Props) {
   }, [key]);
   function commit(next: MonitorState) {
     try {
-      const json = JSON.stringify(next);
+      const json = serializeMonitor(next);
       const checked = restoreMonitor(json);
       if (localStorage.getItem(key) !== previous.current) return false;
       localStorage.setItem(key, json);
@@ -279,7 +370,6 @@ function TenantMonitor(props: Props) {
 function Board({
   locale,
   workspace,
-  asOfDate,
   storagePrefix,
   state,
   commit,
@@ -292,24 +382,36 @@ function Board({
   toggle: () => void;
 }) {
   const t = monitorText(locale);
+  const [dialog, setDialog] = useState<EditRequest | "import" | "review" | "remove" | null>(null);
   const [today, setToday] = useState(hongKongDay);
   useEffect(() => {
+    if (dialog) return;
+    setToday(hongKongDay());
     const timer = window.setInterval(() => setToday(hongKongDay()), 60_000);
     return () => window.clearInterval(timer);
-  }, []);
-  const [override, setOverride] = useState<{ base: string; value: string }>();
-  const base = demo ? "2025-12-31" : asOfDate;
-  const cutoff = (override?.base === base ? override.value : base) || today;
+  }, [dialog]);
+  const [override, setOverride] = useState(() =>
+    demo ? "2025-12-31" : (cutoffs.get(storagePrefix) ?? ""),
+  );
+  const cutoff = override || today;
+  function changeDate(value: string) {
+    if (value && !validDay(value)) return;
+    if (!demo) {
+      if (value) cutoffs.set(storagePrefix, value);
+      else cutoffs.delete(storagePrefix);
+    }
+    setOverride(value);
+    setMessage("");
+  }
   const [kind, setKind] = useState<(typeof types)[number]>("all");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState("");
-  const [dialog, setDialog] = useState<EditRequest | "import" | "review" | "remove" | null>(null);
   const [message, setMessage] = useState("");
   const [demoReviews, setDemoReviews] = useState<Review[]>([]);
   const detail = useRef<HTMLHeadingElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const entries = state.entries;
+  const entries = demo ? empty.entries : state.entries;
   const reviews = demo ? demoReviews : state.reviews;
   const rows = useMemo(
     () =>
@@ -350,9 +452,15 @@ function Board({
   const selected = filtered.find((item) => item.id === selectedId) ?? filtered[0];
   const links = selected ? relatedRows(rows, selected) : [];
   const decision = selected && reviewed.get(selected.id);
-  const entry = entries.find((item) => item.id === selected?.id);
-  const laterResult =
-    entry?.record.kind === "sll" && entry.record.actual && entry.record.actual.published > cutoff;
+  const entry =
+    selected && selected.record.kind !== "bond" && selected.origin !== "workspace" && !demo
+      ? {
+          id: selected.id,
+          record: selected.record,
+          origin: selected.origin,
+          feedId: selected.feedId,
+        }
+      : undefined;
   const close = () => setDialog(null);
   function clear() {
     setFilter("all");
@@ -372,7 +480,7 @@ function Board({
     });
   }
   function update(next: MonitorState, message: string) {
-    if (!commit(next)) {
+    if (demo || !commit(next)) {
       setMessage(t("writeError"));
       return false;
     }
@@ -405,7 +513,7 @@ function Board({
       id: row.id,
       origin: row.origin,
       feedId: row.feedId,
-      record: row.record,
+      record: exportRecord(row),
       status: row.status,
       ambiguous: row.ambiguous,
     });
@@ -432,7 +540,7 @@ function Board({
   }
   const entities = Array.from(
     new Set([
-      ...workspace.issuers.map((issuer) => issuer.legalName),
+      ...(demo ? [] : workspace.issuers.map((issuer) => issuer.legalName)),
       ...rows.map(({ record }) => record.entity),
     ]),
   );
@@ -447,6 +555,7 @@ function Board({
         <div>
           <h3 className="text-lg font-medium">{t("heading")}</h3>
           <p className="text-xs text-muted">{t(demo ? "demo" : "local")}</p>
+          {!demo && <p className="text-xs text-muted">{t("separate")}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted">
@@ -456,9 +565,7 @@ function Board({
               type="date"
               className="w-auto max-w-full scheme-dark"
               value={cutoff}
-              onChange={(e) => {
-                if (validDay(e.target.value)) setOverride({ base, value: e.target.value });
-              }}
+              onChange={(e) => changeDate(e.target.value)}
             />
           </label>
           {cutoff !== today && (
@@ -466,14 +573,14 @@ function Board({
               variant="ghost"
               className="px-2"
               data-monitor-today
-              onClick={() => setOverride({ base, value: "" })}
+              onClick={() => changeDate("")}
             >
               {t("today")}
             </Button>
           )}
-          {cutoff !== (base || today) && (
-            <Button className="px-2" onClick={() => setOverride(undefined)}>
-              {demo ? base : t("reset")}
+          {demo && cutoff !== "2025-12-31" && (
+            <Button className="px-2" onClick={() => changeDate("2025-12-31")}>
+              {displayDay("2025-12-31", locale)}
             </Button>
           )}
         </div>
@@ -537,6 +644,7 @@ function Board({
           {t(demo ? "leave" : "sample")}
         </Button>
       </div>
+      {!demo && <p className="text-xs text-muted">{t("dataHint")}</p>}
       {message && (
         <p className="text-xs text-muted" role="status">
           {message}
@@ -547,6 +655,7 @@ function Board({
       ) : (
         <MonitoringFeed
           t={t}
+          locale={locale}
           rows={rows}
           storageKey={`${monitorKey(storagePrefix)}.news`}
           cutoff={cutoff}
@@ -631,7 +740,7 @@ function Board({
                   >
                     <span className="flex flex-wrap justify-between gap-x-2 text-xs text-muted">
                       <span>
-                        {t(item.record.kind)} · {item.record.published}
+                        {t(item.record.kind)} · {displayDay(item.record.published, locale)}
                       </span>
                       <span>{t(reviewed.has(item.id) ? "reviewed" : "new")}</span>
                     </span>
@@ -684,7 +793,8 @@ function Board({
                               <span className="block text-xs text-muted">
                                 {t(other.record.kind)}
                                 {other.record.kind === "bond" &&
-                                  ` · ${t(other.record.basis)}`} · {other.record.published} ·{" "}
+                                  ` · ${t(other.record.basis)}`} ·{" "}
+                                {displayDay(other.record.published, locale)} ·{" "}
                                 {t(timing(selected, other))}
                               </span>
                               <span className="line-clamp-2">{other.record.title}</span>
@@ -718,13 +828,12 @@ function Board({
                 {decision && (
                   <div className="rounded-lg bg-bg p-3" data-monitor-reviewed>
                     <p className="text-xs text-muted">
-                      {t("reviewed")} · {decision.reviewer} ·{" "}
-                      {new Date(decision.at).toLocaleString(locale === "zh" ? "zh-HK" : locale)}
+                      {t("reviewed")} · {decision.reviewer} · {displayInstant(decision.at, locale)}
                     </p>
                     <p className="mt-1 whitespace-pre-line">{decision.note}</p>
                   </div>
                 )}
-                {laterResult && <p className="text-xs text-muted">{t("editLater")}</p>}
+                {!demo && <p className="text-xs text-muted">{t("caseHint")}</p>}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button data-monitor-review onClick={() => setDialog("review")}>
                     {t("review")}
@@ -735,7 +844,7 @@ function Board({
                       {t("handoff")}
                     </Button>
                   )}
-                  {!demo && entry && !laterResult && (
+                  {!demo && entry && (
                     <>
                       <Button
                         className="px-2"
@@ -790,7 +899,14 @@ function Board({
         />
       )}
       {dialog === "import" && (
-        <ImportRecords t={t} entries={entries} cutoff={cutoff} close={close} save={add} />
+        <ImportRecords
+          t={t}
+          locale={locale}
+          entries={entries}
+          cutoff={cutoff}
+          close={close}
+          save={add}
+        />
       )}
       {dialog === "review" && selected && (
         <ReviewDialog t={t} row={selected} close={close} save={saveReview} />
@@ -805,12 +921,17 @@ function Board({
         >
           <p className="mb-3 wrap-anywhere">{entry.record.title}</p>
           <Button
-            onClick={() =>
+            onClick={() => {
+              if (protectedResult(entries, entry.id, cutoff)) {
+                close();
+                setMessage(t("editLater"));
+                return;
+              }
               update(
                 { entries: entries.filter((item) => item.id !== entry.id), reviews },
                 t("saved"),
-              )
-            }
+              );
+            }}
           >
             {t("remove")}
           </Button>

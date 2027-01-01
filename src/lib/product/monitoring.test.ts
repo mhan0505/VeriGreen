@@ -2,9 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Workspace } from "./contracts.ts";
+import { displayInstant, monitorText } from "./monitor-copy.ts";
 import {
   assessLoan,
+  confirmedEntry,
   entityKey,
+  eventProvenance,
+  exportRecord,
   exportSnapshot,
   fictionalCase,
   hongKongDay,
@@ -14,10 +18,12 @@ import {
   parseFeed,
   parsePack,
   parseRecord,
+  protectedResult,
   relatedRows,
   restoreMonitor,
   reviewKey,
   safeSource,
+  serializeMonitor,
   snapshot,
   timing,
   validDay,
@@ -118,6 +124,26 @@ test("actual and its citation cannot appear in detail, revision or export before
   assert.doesNotMatch(JSON.stringify(historical), /Later report|example.org\/later/);
   assert.doesNotMatch(exportSnapshot(historical), /Later report/);
   assert.equal(local("2025-02-15")[0].status, "outside");
+  const withoutResult = entries.map((entry) =>
+    entry.record.kind === "sll" ? { ...entry, record: { ...entry.record, actual: null } } : entry,
+  );
+  const projected = snapshot(workspace, withoutResult, "2025-02-14").filter(
+    (row) => row.origin !== "workspace",
+  );
+  assert.deepEqual(historical, projected);
+  assert.equal(exportSnapshot(historical), exportSnapshot(projected));
+  for (const i of [0, 2]) {
+    assert.equal(
+      reviewKey(historical[i], relatedRows(historical, historical[i])),
+      reviewKey(projected[i], relatedRows(projected, projected[i])),
+    );
+    assert.doesNotMatch(
+      JSON.stringify(relatedRows(historical, historical[i]).map(exportRecord)),
+      /Later report|example.org\/later|2025-02-15/,
+    );
+  }
+  assert.equal(protectedResult(entries, entries[0].id, "2025-02-14"), true);
+  assert.equal(protectedResult(entries, entries[0].id, "2025-02-15"), false);
 });
 
 test("both directions are inclusive; actual zero differs from a missing report", () => {
@@ -176,10 +202,10 @@ test("a name shared by two workspace issuers blocks candidate links", () => {
 test("validated JSON round trip excludes bond references, keeps stock code and deduplicates without overwriting", () => {
   const exported = exportSnapshot(snapshot(workspace, entries, "2025-12-31"));
   const records = parsePack(exported);
-  assert.deepEqual(
-    records,
-    entries.map((entry) => entry.record),
-  );
+  assert.equal(JSON.parse(exported).version, 2);
+  assert.deepEqual(records, local("2025-12-31").map(exportRecord));
+  assert.equal(records.length, 3);
+  assert.ok(records[2].kind === "event" && records[2].provenance?.retrievedAt === null);
   assert.equal(records[1].kind === "esg" && records[1].stockCode, "00012");
   const result = mergeRecords(entries, [...records, parseRecord({ ...loan, target: 1 })], "import");
   assert.equal(result.duplicates, 3);
@@ -210,9 +236,141 @@ test("reject malformed packs atomically, unsafe URLs and unsupported provenance"
   ]) {
     assert.throws(() => parsePack(JSON.stringify({ version: 1, records: [loan, row] })));
   }
-  assert.throws(() => parsePack(JSON.stringify({ version: 2, records: [] })));
+  assert.throws(() => parsePack(JSON.stringify({ version: 3, records: [] })));
   assert.throws(() => parsePack(JSON.stringify({ version: 1, records: Array(501).fill(esg) })));
   assert.throws(() => parseRecord({ ...loan, target: Infinity }));
+});
+
+const hkma = {
+  ...event,
+  url: "https://www.hkma.gov.hk/eng/news-and-media/press-releases/2025/01/20250101-7/",
+};
+const retrievedAt = "2025-01-01T16:06:07.000Z";
+const recordedAt = "2025-01-02T00:20:00+08:00";
+const importedAt = "2026-01-01T00:00:00Z";
+const notice = { ...hkma, id: "hkma-20250101-7", retrievedAt };
+const savedNotice = confirmedEntry(
+  { id: "stable", origin: "feed", feedId: notice.id, record: parseRecord(hkma) },
+  recordedAt,
+  notice,
+);
+
+test("v2 preserves official citation and retrieval across exports and records import separately", () => {
+  const state = restoreMonitor(serializeMonitor({ entries: [savedNotice], reviews: [] }));
+  const rows = snapshot(workspace, state.entries, hkma.published);
+  const exported = exportSnapshot(rows);
+  const records = parsePack(exported);
+  const preview = mergeRecords([], records, "import").added[0];
+  const imported = confirmedEntry(preview, importedAt);
+  assert.equal(imported.origin, "import");
+  assert.equal(imported.feedId, undefined);
+  const copy = restoreMonitor(serializeMonitor({ entries: [imported], reviews: [] })).entries[0];
+  assert.ok(copy.record.kind === "event");
+  assert.deepEqual(copy.record.provenance, {
+    provider: "HKMA",
+    sourceId: notice.id,
+    ingestion: "import",
+    retrievedAt,
+    originalRecordedAt: recordedAt,
+    recordedAt: importedAt,
+    confirmedEntity: hkma.entity,
+    linkBasis: "confirmed",
+    excerptTruncated: null,
+  });
+  assert.equal(copy.record.url, hkma.url);
+  assert.equal(mergeRecords([copy], records, "import").duplicates, 1);
+  assert.equal(
+    mergeRecords([copy], [{ ...copy.record, source: "different source" }], "import").conflicts,
+    1,
+  );
+  assert.doesNotMatch(
+    exportSnapshot(snapshot(workspace, state.entries, "2024-12-31")),
+    /hkma|20250101|Review notice/,
+  );
+  for (const locale of ["en", "vi", "zh"] as const) {
+    assert.match(displayInstant(retrievedAt, locale), /00:06:07.*HKT$/);
+    assert.equal(displayInstant(null, locale), monitorText(locale)("unavailable"));
+  }
+});
+
+test("legacy review keys and both unknown clocks survive the first v2 write; old JSON receives only the new save time", () => {
+  const before = local("2025-01-01");
+  const revision = reviewKey(before[2], relatedRows(before, before[2]));
+  const reviews = [{ revision, at: recordedAt, note: "An older note", reviewer: "A" }];
+  const legacy = JSON.stringify({ entries, reviews });
+  const original = restoreMonitor(legacy);
+  const again = restoreMonitor(serializeMonitor(original));
+  assert.deepEqual(again, original);
+  const after = snapshot(workspace, again.entries, "2025-01-01");
+  const record = after[2].record;
+  assert.ok(record.kind === "event");
+  assert.equal(eventProvenance(record, "manual").recordedAt, null);
+  assert.equal(eventProvenance(record, "manual").retrievedAt, null);
+  assert.equal(reviewKey(after[2], relatedRows(after, after[2])), reviews[0].revision);
+  assert.doesNotMatch(exportSnapshot(after), /older note|00:20:00/);
+  const old = parsePack(JSON.stringify({ version: 1, records: [hkma] }));
+  const imported = confirmedEntry(mergeRecords([], old, "import").added[0], importedAt);
+  assert.ok(imported.record.kind === "event");
+  assert.equal(imported.record.provenance?.retrievedAt, null);
+  assert.equal(imported.record.provenance?.originalRecordedAt, null);
+  assert.equal(imported.record.provenance?.recordedAt, importedAt);
+});
+
+test("unknown versions, forged links and invalid or unzoned source metadata fail before saving", () => {
+  const record = savedNotice.record;
+  assert.ok(record.kind === "event");
+  const state = { entries: [savedNotice], reviews: [] };
+  for (const version of [undefined, 1, 3, "2"])
+    assert.throws(() => restoreMonitor(JSON.stringify({ ...state, version })));
+  assert.throws(() => parsePack(JSON.stringify({ version: 1, records: [record] })));
+  for (const patch of [
+    { provider: "HKEX" },
+    { sourceId: "another" },
+    { confirmedEntity: "Parent Ltd" },
+    { ingestion: "demo" },
+    { linkBasis: "decision" },
+    { excerptTruncated: "no" },
+    { retrievedAt: "2026-04-31T00:00:00Z" },
+    { recordedAt: "2026-01-01T00:00:00" },
+    { originalRecordedAt: "2026-01-01" },
+    { unrecognised: 1 },
+  ]) {
+    const invalid = { ...record, provenance: { ...record.provenance, ...patch } };
+    assert.throws(() => parsePack(JSON.stringify({ version: 2, records: [loan, invalid] })));
+    assert.throws(() =>
+      restoreMonitor(
+        JSON.stringify({ version: 2, entries: [{ ...savedNotice, record: invalid }], reviews: [] }),
+      ),
+    );
+  }
+  assert.throws(() =>
+    serializeMonitor({ entries: [{ ...savedNotice, feedId: "other" }], reviews: [] }),
+  );
+});
+
+test("entity corrections preserve retrieval and recording clocks, reopening only the affected reviews", () => {
+  const original = savedNotice.record;
+  assert.ok(original.kind === "event");
+  const changed = confirmedEntry(
+    { ...savedNotice, record: { ...original, entity: "Other Entity Ltd" } },
+    importedAt,
+    undefined,
+    true,
+  );
+  assert.ok(changed.record.kind === "event");
+  assert.equal(changed.record.provenance?.confirmedEntity, "Other Entity Ltd");
+  assert.equal(changed.record.provenance?.retrievedAt, retrievedAt);
+  assert.equal(changed.record.provenance?.recordedAt, recordedAt);
+  const keys = (notice: typeof savedNotice) => {
+    const rows = snapshot(workspace, [notice, ...entries.slice(0, 2)], "2025-01-02");
+    return rows.map((row) => reviewKey(row, relatedRows(rows, row)));
+  };
+  const before = keys(savedNotice);
+  const after = keys(changed);
+  assert.notEqual(before[0], after[0]);
+  assert.notEqual(before[1], after[1]);
+  assert.notEqual(before[2], after[2]);
+  assert.deepEqual(before.slice(3), after.slice(3));
 });
 
 test("tenant persistence restores review state; changed observations or new linked evidence reopen it", () => {

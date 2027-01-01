@@ -15,7 +15,12 @@ import { useReaderNavigation, useReviewSession } from "./reader-navigation";
 import { ReviewQueue } from "./reader-review";
 import { useDeskLocation, type View } from "./desk-location";
 import { WorkspaceOverview, BondWatchlist } from "./workspace-overview";
+import { ComparisonOverview, HistoricalScope, SavedResults, AttemptStatus, type Attempt } from './comparison-views';
+import { comparisonScope, comparisonTime, previousComparison, savedDate, type Comparison } from '@/lib/product/comparisons';
+import { SavedCycles } from './saved-cycles';
 import { EvidenceStatus } from "./evidence-status";
+import { evidenceText } from '@/lib/product/evidence-status';
+import { validDay, validInstant } from '@/lib/product/monitor-source';
 import { LibraryFilters, TextCoverage } from "./library-filters";
 import { emptyFilters, filterDocuments } from "@/lib/product/library-filter";
 import { reviewScope } from "@/lib/product/overview";
@@ -250,9 +255,7 @@ const pageLabel = (locale: Locale, page: number) => locale === "zh" ? `第 ${pag
 const localDate = (locale: Locale, date: string) => locale === "vi" ? date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$3/$2/$1") : date;
 const guideKey = "verigreen.guide-seen";
 async function restoredSnapshot(record: AnalysisRecord, workspace: Workspace) {
-  const date = record.asOfDate === undefined
-    ? /^run-dev-replay-(\d{4}-\d{2}-\d{2})$/.exec(record.requestId)?.[1]
-    : record.asOfDate;
+  const date = savedDate(record);
   // Reconstruct the same date-filtered, cited-pages-only input the graph saw.
   // A legacy live result with no recoverable cutoff cannot be treated as current.
   const request = createAnalysisRequest(workspace, date ?? null);
@@ -266,7 +269,8 @@ async function restoredSnapshot(record: AnalysisRecord, workspace: Workspace) {
   if (result.requestId !== record.requestId) throw new Error("Mismatched snapshot");
   return {
     date: date ?? "",
-    analysis: { result, source: record.source, recordId: record.resultId, inputHash: record.inputHash },
+    analysis: { result, source: record.source, recordId: record.resultId, inputHash: record.inputHash,
+      date, at: record.at, documents: request.workspace.documents.length, claims: request.workspace.claims.length },
     stale: date === undefined || (record.reviewHash === undefined ? workspace.reviews.length > 0 : record.reviewHash !== reviewHash),
   };
 }
@@ -480,7 +484,7 @@ function FindingDetails({
     state.review?.decision === "SUPPORTED"
       ? `${t("Resolved")}: ${t("Supported")}`
       : state.review?.decision === "OUTDATED"
-        ? `${t("Resolved")}: ${t("Outdated")}`
+        ? evidenceText[locale].OUTDATED
         : state.alertDecision === "YES"
       ? t("Contradiction — alert raised")
       : state.alertDecision === "NEEDS_REVIEW"
@@ -575,7 +579,7 @@ function FindingDetails({
             <p className="text-muted">
               {`${t("Status")}: `}
               {latest
-                ? `${t(pretty(latest.decision))} · ${localDate(locale, latest.reviewedAt.slice(0, 10))} · ${latest.reason}`
+                ? `${evidenceText[locale][latest.decision]} · ${localDate(locale, latest.reviewedAt.slice(0, 10))} · ${latest.reason}`
                 : t("Pending human review")}
             </p>
           </div>
@@ -620,7 +624,8 @@ function FindingDetails({
           {ordered.map((claim) => {
             const doc = workspace.documents.find((entry) => entry.id === claim.documentId);
             const claimEvidence = workspace.evidence.filter((item) => claim.evidenceIds.includes(item.id));
-            const claimDecisions = workspace.reviews.filter((review) => review.claimId === claim.id);
+            const claimDecisions = workspace.reviews.filter((review) => review.claimId === claim.id &&
+              (!review.findingId || (review.findingId === finding.id && (!review.findingReason || review.findingReason === finding.reason))));
             return (
               <div key={claim.id} className="rounded-md border border-line bg-surface-2 p-3 text-xs">
                 <p className="font-medium">
@@ -656,7 +661,7 @@ function FindingDetails({
                     <dd>
                       {claimDecisions.length
                         ? claimDecisions
-                            .map((review) => `${t(pretty(review.decision))} · ${review.reviewedAt.slice(0, 10)} · ${review.reason}`)
+                             .map((review) => `${review.findingId ?? claim.id} · ${evidenceText[locale][review.decision]} · ${comparisonTime(review.reviewedAt)} · ${review.reason}`)
                             .join(" | ")
                         : t("No human decision yet")}
                     </dd>
@@ -758,10 +763,16 @@ export function ProductDesk() {
     estimatedCostUsd: number;
   } | null>(null);
   const [reportHistory, setReportHistory] = useState<ReportRecord[]>([]);
-  const [analysis, setAnalysis] = useState<{
-    result: AnalysisResult; source: string; recordId?: string; inputHash?: string;
+  type ActiveResult = Omit<Comparison, 'stale'> & {
+    inputHash?: string;
     pendingSave?: () => Promise<AnalysisRecord>;
-  } | null>(null);
+  };
+  const [analysis, setAnalysis] = useState<ActiveResult | null>(null);
+  const [latest, setLatest] = useState<Comparison | null>(null);
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [cycleRevision, setCycleRevision] = useState('');
+  const [questionDrafts, setQuestionDrafts] = useState<Record<string,string>>({});
   const [analysisStale, setAnalysisStale] = useState(false);
   const unsavedAnalysis = Boolean(analysis?.pendingSave);
   useEffect(() => {
@@ -778,10 +789,8 @@ export function ProductDesk() {
   const [consentDialog, setConsentDialog] = useState<"agent" | "analysis" | null>(null);
   const [storedAnalyses, setStoredAnalyses] = useState<AnalysisRecord[]>([]);
   const [asOfDate, setAsOfDate] = useState("");
-  const snapshotIndex = storedAnalyses.findIndex(row => row.resultId === analysis?.recordId);
-  const previousRun = snapshotIndex < 0 ? undefined : storedAnalyses.slice(snapshotIndex + 1).find(
-    row => row.asOfDate === (asOfDate || null) && row.inputHash === analysis?.inputHash,
-  );
+  const previousRun = previousComparison(storedAnalyses, analysis?.recordId);
+  const dateChanged = !!analysis && (analysis.date ?? '') !== asOfDate;
   const [returnView, setReturnView] = useState<View | null>(null);
   const [citation, setCitation] = useState<{ documentId: string; page: number; quote?: string } | null>(null);
   const readerNavigation = useReaderNavigation(view === "documents" && !!docId);
@@ -798,7 +807,7 @@ export function ProductDesk() {
   const [agentSteps, setAgentSteps] = useState<import("./agent-activity").AgentProgress | []>([]);
   const agentRun = Array.isArray(agentSteps) ? null : agentSteps;
   const agentGraph = agentRun?.steps.find((step) => step.graph)?.graph;
-  const currentHandoff = !analysisStale && analysis && agentGraph && agentRun?.replayDate === (asOfDate || null)
+  const currentHandoff = !analysisStale && !dateChanged && analysis && agentGraph && agentRun?.replayDate === (asOfDate || null)
     && analysis.result.requestId === agentGraph.requestId && (analysis.recordId ?? null) === agentGraph.savedId ? analysis : null;
   const [agentLastRun, setAgentLastRun] = useState("");
   const [agentPlannerReady, setAgentPlannerReady] = useState<boolean | null>(null);
@@ -911,7 +920,7 @@ export function ProductDesk() {
 
   function changeGuideStep(step: number) {
     // Keep each highlighted agent control mounted before QuickGuide measures it.
-    if (step >= 1 && step <= 3) setView("agent");
+    if (step >= 1 && step <= 3) { setOptionsOpen(true); setView("agent"); }
     if (step === 4) setView("findings");
     if (step >= 5) setView("claims");
   }
@@ -920,8 +929,9 @@ export function ProductDesk() {
   async function retryAnalysisSave(save: () => Promise<AnalysisRecord>) {
     const record = await save();
     setAnalysis(current => current?.pendingSave === save ? {
-      result: record.result, source: record.source, inputHash: record.inputHash, recordId: record.resultId,
+      ...current, pendingSave: undefined, inputHash: record.inputHash, recordId: record.resultId,
     } : current);
+    setLatest(current => current?.at === record.at ? { ...current, recordId: record.resultId } : current);
     if (currentHandoff && agentRun && agentGraph) {
       setAgentSteps({ ...agentRun, steps: agentRun.steps.map(step => step.graph === agentGraph
         ? { ...step, graph: { ...agentGraph, savedId: record.resultId }, missingSnapshot: false } : step) });
@@ -929,7 +939,7 @@ export function ProductDesk() {
     await restoreHistory(workspace, false);
   }
 
-  async function restoreHistory(saved: Workspace, attach = !analysis) {
+  async function restoreHistory(saved: Workspace, attach = !analysis, refreshLatest = false) {
     const generation = ++historyGeneration.current;
     const current = () => historyGeneration.current === generation;
     try {
@@ -939,18 +949,19 @@ export function ProductDesk() {
       // original store untouched and show a warning for a partial read.
       const ids = (values: unknown) => Array.isArray(values) && values.every(id => typeof id === "string");
       const readable = records.filter(record => typeof record?.resultId === "string" &&
-        typeof record.at === "string" && Number.isFinite(Date.parse(record.at)) &&
+        validInstant(record.at) &&
         (record.source === "http" || record.source === "file") &&
-        (record.asOfDate == null || (typeof record.asOfDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(record.asOfDate))) &&
         typeof record.requestId === "string" && record.result?.requestId === record.requestId &&
+        (savedDate(record) == null || validDay(savedDate(record))) &&
+        record.result.contractVersion === 'sentinel-analysis-v1' &&
         typeof record.inputHash === "string" && Array.isArray(record.result?.findings) &&
         record.result.findings.every(finding => ids(finding?.claimIds) && ids(finding.evidenceIds) &&
           typeof finding.id === "string" && typeof finding.reason === "string" && typeof finding.nextAction === "string" &&
-          typeof finding.status === "string" && typeof finding.alertDecision === "string") &&
+          ['SUPPORTED','CONTRADICTED','UNVERIFIED','OUTDATED'].includes(finding.status) && ['NO','YES','NEEDS_REVIEW'].includes(finding.alertDecision)) &&
         (!record.result.engine || typeof record.result.engine.version === "string"));
       let incomplete = readable.length !== records.length;
       setStoredAnalyses(readable);
-      if (attach) {
+      if (attach || refreshLatest) {
         // Imports share the browser's history. Walk the five visible entries in
         // descending order; never attach a result based on a reused ID alone.
         const snapshot = await restoreWithin((async () => {
@@ -966,9 +977,12 @@ export function ProductDesk() {
         })());
         if (!current()) return;
         if (snapshot) {
-          setAsOfDate(snapshot.date);
-          setAnalysis(snapshot.analysis);
-          setAnalysisStale(snapshot.stale);
+          setLatest({ ...snapshot.analysis, stale: snapshot.stale });
+          if (attach) {
+            setAsOfDate(snapshot.date);
+            setAnalysis(snapshot.analysis);
+            setAnalysisStale(snapshot.stale);
+          }
         }
       }
       setHistoryProblem(incomplete);
@@ -999,6 +1013,10 @@ export function ProductDesk() {
     setHome(true);
     setStorageReady(false);
     setAnalysis(null);
+    setLatest(null);
+    setAttempt(null);
+    setOptionsOpen(false);
+    setQuestionDrafts({});
     setAnalysisStale(false);
     setStoredAnalyses([]);
     setWorkspace(emptyWorkspace);
@@ -1054,7 +1072,7 @@ export function ProductDesk() {
   const claims = scopedClaims.filter((claim) =>
     `${claim.id} ${claim.text} ${claim.scopeDescription}`.toLowerCase().includes(query.trim().toLowerCase()));
   const { pending: scopedPending, unassessed, insufficient, open } = useMemo(
-    () => reviewScope(workspace, scopedClaims, analysis?.result.findings), [workspace, scopedClaims, analysis]);
+    () => reviewScope(workspace, scopedClaims, dateChanged ? undefined : analysis?.result.findings), [workspace, scopedClaims, analysis, dateChanged]);
   const visibleIds = new Set(claims.map(claim => claim.id));
   const pending = scopedPending.filter(claim => visibleIds.has(claim.id));
   const openAlerts = (claim: Claim) => open.get(claim.id) ?? [];
@@ -1238,6 +1256,7 @@ export function ProductDesk() {
     // longer matches the snapshot the analysis ran against. The user can
     // re-run or clear it; nothing is silently presented as current.
     if (analysis) setAnalysisStale(true);
+    setLatest(current => current && { ...current, stale: true });
   }
 
   /** Append an audit entry (ids and counts only, never page text). */
@@ -1451,6 +1470,10 @@ export function ProductDesk() {
     setWorkspace(next);
     enterLibrary();
     setAnalysis(null);
+    setLatest(null);
+    setAttempt(null);
+    setOptionsOpen(false);
+    setQuestionDrafts({});
     setBondId("all");
     setAsOfDate("");
   }
@@ -1491,13 +1514,12 @@ export function ProductDesk() {
 
   async function runAnalysis(keepAgentView = false, consentOverride = false, agentAnalyze?: AgentAnalyze) {
     if (unsavedAnalysis) return null;
+    if (graphConsent !== true && !consentOverride) {
+      setConsentDialog('analysis');
+      return null;
+    }
+    setAttempt({ state: 'running', date: asOfDate });
     const completedResult = await perform(t("Running graph analysis…"), async () => {
-      // Sending workspace text to a graph service is opt-in. The approved DEV
-      // replay file stays local and never leaves the browser.
-      if (graphConsent !== true && !consentOverride) {
-        setConsentDialog("analysis");
-        throw new Error(t("Graph analysis needs your permission before any workspace text is sent. Nothing was sent."));
-      }
       const request = createAnalysisRequest(workspace, asOfDate || null);
       const base = import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787";
       const replayFile =
@@ -1546,7 +1568,6 @@ export function ProductDesk() {
             throw new Error(t("AnalysisResult.requestId does not match the current request."));
           const source = provider.name;
           historyGeneration.current++;
-          setAnalysis({ result, source });
           if (source === "http") setGraphEngine("connected");
           setAnalysisStale(false);
           recordAudit("analysis.run", `request=${result.requestId} findings=${result.findings.length} source=${source}`);
@@ -1554,6 +1575,9 @@ export function ProductDesk() {
           // reload restores the last analysis instead of dropping it.
           const resultId = newId("analysis");
           const at = new Date().toISOString();
+          const comparison = { at, result, source, date: request.asOfDate,
+            documents: request.workspace.documents.length, claims: request.workspace.claims.length };
+          setAttempt(null);
           // Capture the original input and decisions. Retrying never re-runs the
           // graph or incorporates reviews recorded after the comparison.
           const save = async (): Promise<AnalysisRecord> => {
@@ -1578,10 +1602,12 @@ export function ProductDesk() {
           try {
             const { inputHash } = await save();
             savedId = resultId;
-            setAnalysis({ result, source, recordId: resultId, inputHash });
+            setAnalysis({ ...comparison, recordId: resultId, inputHash });
+            setLatest({ ...comparison, recordId: resultId, stale: false });
             await restoreHistory(workspace, false);
           } catch {
-            setAnalysis({ result, source, pendingSave: save });
+            setAnalysis({ ...comparison, pendingSave: save });
+            setLatest({ ...comparison, stale: false });
           }
           if (!keepAgentView) setView("findings");
           setNotice(source === "http" ? "Analysis loaded from graph service." : "Analysis loaded from approved file.");
@@ -1599,10 +1625,13 @@ export function ProductDesk() {
           window.clearTimeout(timer);
         }
       }
-      throw new Error(
-        `${t("No analysis result yet: the graph is not ready. The manual workflow still works.")} ${messageOf(lastError, t("Something went wrong."))}`,
-      );
+      const summary = analysis ? t('Previous result retained') : t('No analysis result yet: the graph is not ready. The manual workflow still works.');
+      throw new Error(`${summary} · ${messageOf(lastError, t("Something went wrong."))}`);
     });
+    if (!completedResult) {
+      setAttempt({ state: 'failed', date: asOfDate });
+      setGraphEngine('unavailable');
+    }
     return completedResult ?? null;
   }
 
@@ -1630,6 +1659,7 @@ export function ProductDesk() {
       return;
     }
     cycleActive.current = true;
+    setOptionsOpen(true);
     setRunningCycle(true);
     setError("");
     setNotice("");
@@ -1697,6 +1727,7 @@ export function ProductDesk() {
         findingCount: analysisSummary?.findings ?? 0,
         needsHumanReview: cycle.needsReview,
       });
+      setCycleRevision(cycleId);
     } catch {
       setNotice(text.unsaved);
     }
@@ -2240,10 +2271,9 @@ export function ProductDesk() {
 
   const reportLabels = reportText[locale];
   const snapshot = analysis && storedAnalyses.find((row) => row.resultId === analysis.recordId);
-  const analysisCutoff = snapshot?.asOfDate !== undefined
-    ? snapshot.asOfDate : asOfDate || null;
+  const analysisCutoff = analysis ? analysis.date ?? null : asOfDate || null;
   const scope = reportScope(
-    workspace, view === "claims" ? shownClaims : claims, view === "report" ? reportAsOf || null : analysis ? analysisCutoff : null,
+    workspace, view === "claims" ? shownClaims : claims, view === "report" ? reportAsOf || null : analysis ? asOfDate || null : null,
     view === "report" ? reportSelection : null,
     analysis && {
       ...analysis,
@@ -2328,7 +2358,7 @@ export function ProductDesk() {
     setShowLibrary(false);
     if (value !== "documents") setReturnView(null);
     if (value === "report") {
-      setReportAsOf(analysisCutoff ?? "");
+      setReportAsOf(asOfDate);
       setReportSelection(null);
       setReportOutput(null);
       listReports(15)
@@ -2571,6 +2601,58 @@ export function ProductDesk() {
   }
 
   const disabled = !ready || !!busy || runningCycle || !storageReady;
+  function chooseDate(date: string) {
+    if (disabled || unsavedAnalysis) return;
+    setAsOfDate(date);
+    setAttempt(null);
+    setError('');
+    setNotice('');
+  }
+  function loadComparison(record: AnalysisRecord) {
+    if (disabled || unsavedAnalysis) return;
+    void perform(t('Load'), async () => {
+      const restored = await restoredSnapshot(record, workspace).catch(() => null);
+      if (!restored) throw new Error(t('This saved analysis does not match the current workspace and cannot be restored.'));
+      setAnalysis(restored.analysis);
+      setAnalysisStale(restored.stale);
+      setAsOfDate(restored.date);
+      setAttempt(null);
+      setView('findings');
+    });
+  }
+  const savedResults = (view === 'findings' || view === 'history') && <SavedResults locale={locale}
+    records={storedAnalyses} selected={dateChanged ? undefined : analysis?.recordId} disabled={disabled}
+    locked={unsavedAnalysis} load={loadComparison}
+    remove={record => void perform(t('Delete'), async () => {
+      await deleteAnalysisRecord(record.resultId);
+      setStoredAnalyses(rows => rows.filter(row => row.resultId !== record.resultId));
+      if (analysis?.recordId === record.resultId) {
+        setAnalysis(null);
+        setAnalysisStale(false);
+      }
+      const refreshLatest = latest?.recordId === record.resultId;
+      if (refreshLatest) setLatest(null);
+      await restoreHistory(workspace, refreshLatest && (!analysis || analysis.recordId === record.resultId), refreshLatest);
+    })} />;
+  const comparisonControls = (view === 'history' || view === 'findings') && <>
+    <div className="mb-2 flex flex-wrap items-end gap-3">
+      <Field label={t('Replay as-of date (optional)')}>
+        <Input data-tour="asof-date" disabled={disabled || unsavedAnalysis} type="date" value={asOfDate}
+          onChange={event => chooseDate(event.target.value)} />
+      </Field>
+      <Button variant="primary" disabled={disabled || unsavedAnalysis || !comparisonScope(workspace, asOfDate).included.size}
+        data-tour="run-analysis" onClick={() => void runAnalysis()}><Search size={15} />{t('Run analysis')}</Button>
+      <p className="max-w-xs self-center text-xs leading-relaxed text-muted sm:self-end sm:pb-1">{t('Unknown publication dates are excluded from historical replay.')}</p>
+    </div>
+    <AttemptStatus attempt={attempt} locale={locale} />
+    {analysis && !dateChanged && view === 'findings' && <p className="text-sm text-muted tabular-nums" data-selected-comparison>
+      {t('Selected result')} · {analysis.date ?? t(analysis.date === undefined ? 'Date unknown' : 'Document review')} · {comparisonTime(analysis.at)}
+    </p>}
+    {dateChanged && analysis && <div className="flex flex-wrap items-center gap-2 text-sm" data-retained-comparison>
+      <p>{t('Previous result retained')} · {analysis.date ?? t(analysis.date === undefined ? 'Date unknown' : 'Document review')} · {comparisonTime(analysis.at)}</p>
+      <Button disabled={disabled} variant="ghost" onClick={() => { chooseDate(analysis.date ?? ''); setView('findings'); }}>{t('Open findings')}</Button>
+    </div>}
+  </>;
   const hasPortfolio = workspace.bonds.length > 0 || workspace.documents.length > 0;
   const canResume = home && storageReady && (hasPortfolio || hasMonitorRecords);
   const themeLabel = locale === "vi" ? "Chế độ tối" : locale === "zh" ? "深色模式" : "Dark mode";
@@ -2771,7 +2853,7 @@ export function ProductDesk() {
           {!home && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="break-words text-xl font-semibold leading-tight tracking-tight lg:text-2xl">
-                {view === "data" ? t("Settings") : view === "bonds" ? t("Bonds & Watchlist") : view === "overview" ? t("Overview") : view === "monitor" ? (locale === "vi" ? "Theo dõi cam kết" : locale === "zh" ? "承諾監察" : "Commitment monitoring") : view === "agent" ? t("Monitoring agent") : activeBond ? activeBond.name : workspace.documents.length ? t("Disclosure monitoring") : t("Evidence starts here.")}
+                {view === "data" ? t("Settings") : view === "bonds" ? t("Bonds & Watchlist") : view === "overview" ? t("Overview") : view === "monitor" ? (locale === "vi" ? "Theo dõi cam kết" : locale === "zh" ? "承諾監察" : "Commitment monitoring") : view === "agent" ? t("Monitoring overview") : view === 'history' ? t('Historical comparison') : view === 'findings' ? t('Findings & alerts') : activeBond ? activeBond.name : workspace.documents.length ? t("Disclosure monitoring") : t("Evidence starts here.")}
               </h2>
             </div>
             {workspace.documents.length > 0 && !currentDoc && ["documents", "claims", "reviews", "report"].includes(view) && (
@@ -2828,6 +2910,8 @@ export function ProductDesk() {
             <Button disabled={disabled} variant="ghost" onClick={() => {
               if (!window.confirm(t("Discard this unsaved analysis? Your records and review decisions will be kept."))) return;
               setAnalysis(null);
+              setLatest(null);
+              void restoreHistory(workspace, true);
               setAnalysisStale(false);
               setError("");
             }}>{t("Discard unsaved analysis")}</Button>
@@ -3079,7 +3163,8 @@ export function ProductDesk() {
                       ["claims", t("Evidence"), scopedClaims.length],
                       ["reviews", t("Review queue"), scopedPending.length],
                       ["agent", t("Monitoring"), null],
-                      ["findings", t("Findings"), analysis?.result.findings.length ?? null],
+                      ["findings", t("Findings"), dateChanged ? null : analysis?.result.findings.length ?? null],
+                      ["history", t("History"), null],
                       ["monitor", "SLL & ESG", null],
                       ["report", t("Report"), null],
                     ] as const
@@ -3098,8 +3183,8 @@ export function ProductDesk() {
               </div>
               {view === "overview" && <WorkspaceOverview workspace={workspace} bondId={bondId} documents={scopedDocuments}
                 claims={scopedClaims} pending={scopedPending} locale={locale} disabled={disabled} hasMonitorRecords={hasMonitorRecords}
-                findings={analysis?.result.findings.length ?? null} stale={analysisStale} cutoff={analysis ? analysisCutoff ?? "" : ""}
-                source={analysis?.source} historyProblem={historyProblem}
+                findings={dateChanged ? null : analysis?.result.findings.length ?? null} stale={!dateChanged && analysisStale} cutoff={analysis && !dateChanged ? analysisCutoff ?? "" : ""}
+                source={dateChanged ? undefined : analysis?.source} historyProblem={historyProblem}
                 onAction={action => {
                   if (action === "bond" || action === "upload") return setDialog(action);
                   if (action === "sample") return void importDevPack();
@@ -3134,10 +3219,31 @@ export function ProductDesk() {
               <Tabs.Content value="monitor">
                 <Suspense fallback={<Panel role="status">{t("Restoring your workspace…")}</Panel>}>
                   {/* Live monitoring has its own Hong Kong cutoff; a historical bond replay must not hide new releases. */}
-                  <MonitoringHub locale={locale} workspace={workspace} storagePrefix={tenant.storagePrefix} asOfDate="" />
+                  <MonitoringHub locale={locale} workspace={workspace} storagePrefix={tenant.storagePrefix} />
                 </Suspense>
               </Tabs.Content>
               <Tabs.Content value="agent">
+                <ComparisonOverview locale={locale} latest={latest} workspace={workspace} records={storedAnalyses}
+                  attempt={attempt} disabled={disabled || unsavedAnalysis} cutoff={asOfDate} history={() => switchView('history')}
+                  run={() => void runAnalysis()} add={startOwnDocuments} sample={() => void importDevPack()}
+                  open={() => {
+                    if (!latest) return;
+                    if (analysis && latest.at === analysis.at && latest.recordId === analysis.recordId) {
+                      chooseDate(analysis.date ?? '');
+                      switchView('findings');
+                      return;
+                    }
+                    const row = storedAnalyses.find(record => record.resultId === latest.recordId);
+                    if (row) loadComparison(row);
+                    else {
+                      setAnalysis(latest);
+                      setAnalysisStale(latest.stale);
+                      chooseDate(latest.date ?? '');
+                      switchView('findings');
+                    }
+                  }} />
+                <details data-run-options open={optionsOpen} onToggle={event => setOptionsOpen(event.currentTarget.open)} className="border-t border-line">
+                <summary className="cursor-pointer py-4 text-base font-semibold text-accent">{t('Run options and schedule')}</summary>
                 <Panel className="mb-4">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="max-w-3xl">
@@ -3157,6 +3263,16 @@ export function ProductDesk() {
                     </div>
                   </div>
                   <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? agentText?.limits : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")} · {asOfDate || t("Document review")}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    {t(graphConsent ? 'Graph access allowed' : 'Graph access requires permission')}
+                    {graphConsent && <Button variant="ghost" disabled={disabled} onClick={() => {
+                       setGraphConsent(false);
+                       const paused = setAutoRun(schedule, false);
+                       setSchedule(paused);
+                       saveSchedule(paused, tenant.storagePrefix);
+                      try { localStorage.setItem(graphConsentKey, 'declined'); } catch { setError(t('Could not save. Check browser storage and retry.')); }
+                    }}>{t('Withdraw permission')}</Button>}
+                  </div>
                   <details className="mt-3 text-sm" data-monitor-schedule open={schedule.autoRun || schedule.cadence !== "off" || undefined}>
                     <summary className="pt-3 font-medium text-accent">{t("Review reminder")} · {schedule.cadence === "off" ? t("Off") : t(schedule.cadence[0].toUpperCase() + schedule.cadence.slice(1))}</summary>
                     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -3187,7 +3303,7 @@ export function ProductDesk() {
                             )}
                             {status.state === "scheduled" && status.nextAt !== null && (
                               <>
-                                {t("Next reminder")}: {new Date(status.nextAt).toLocaleString()}
+                                {t("Next reminder")}: {comparisonTime(new Date(status.nextAt).toISOString())}
                               </>
                             )}
                             {status.state === "off" && t("Reminders are off.")}
@@ -3233,7 +3349,7 @@ export function ProductDesk() {
                   <Panel>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <h3 className="text-lg font-medium">{t("Agent activity")}</h3>
-                      {agentLastRun && <span className="text-xs text-muted">{agentText?.lastGraph} · {new Date(agentLastRun).toLocaleString()}</span>}
+                      {agentLastRun && <span className="text-xs text-muted">{agentText?.lastGraph} · {comparisonTime(agentLastRun)}</span>}
                     </div>
                     {agentUI && agentRun ? (
                       <agentUI.AgentActivity cycle={agentRun} locale={locale} openPage={openDocument} disabled={disabled} />
@@ -3258,51 +3374,35 @@ export function ProductDesk() {
                     </Panel>
                   </div>
                 </div>
+                {optionsOpen && storageReady && <SavedCycles key={tenant.tenantKey} locale={locale} refreshKey={cycleRevision} />}
+                </details>
+              </Tabs.Content>
+              <Tabs.Content value="history">
+                {comparisonControls}
+                {savedResults}
+                <HistoricalScope workspace={workspace} cutoff={asOfDate} locale={locale} choose={chooseDate}
+                  disabled={disabled || unsavedAnalysis} read={openDocument} />
               </Tabs.Content>
               <Tabs.Content value="findings">
-                <div className="mb-2 flex flex-wrap items-end gap-3">
-                    <Field
-                      label={t("Replay as-of date (optional)")}
-                    >
-                      <Input
-                        data-tour="asof-date"
-                        disabled={disabled || unsavedAnalysis}
-                        type="date"
-                        value={asOfDate}
-                        onChange={(event) => {
-                          setAsOfDate(event.target.value);
-                          setAnalysis(null);
-                        }}
-                      />
-                    </Field>
-                    <Button
-                      variant="primary"
-                      disabled={disabled || unsavedAnalysis || !workspace.documents.length}
-                      data-tour="run-analysis"
-                      onClick={() => void runAnalysis()}
-                    >
-                      <Search size={15} />
-                      {t("Run analysis")}
-                    </Button>
-                    <p className="max-w-xs self-center text-xs leading-relaxed text-muted sm:self-end sm:pb-1">{t("Unknown publication dates are excluded from historical replay.")}</p>
-                </div>
+                {comparisonControls}
                 <div className="analysis-tools grid items-start gap-x-2">
                 <EngineStatusPanel
                   locale={locale}
                   agentPlannerReady={agentPlannerReady}
                   graphEngine={graphEngine}
-                  analysis={analysis}
+                  analysis={dateChanged ? null : analysis}
                   workspace={workspace}
                   onCheck={() => void checkGraphConnection()}
                 />
-                {analysis && !analysisStale && <IssuerQuestions key={analysis.recordId ?? analysis.result.requestId}
+                {analysis && !analysisStale && !dateChanged && <IssuerQuestions key={analysis.recordId ?? analysis.result.requestId}
+                  drafts={questionDrafts} edit={setQuestionDrafts} run={analysis.at}
                   workspace={workspace} locale={locale} findings={analysis.result.findings}
                   onExport={text => {
                     download("verigreen-questions.txt", text, "text/plain;charset=utf-8");
                     recordAudit("questions.export", `request=${analysis.result.requestId}`);
                   }} />}
                 </div>
-                {analysis && analysisStale && (
+                {analysis && analysisStale && !dateChanged && (
                   <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 px-4 py-3 text-sm">
                     <Badge tone="warning">{t("Stale")}</Badge>
                     <p className="mr-auto">{t("Workspace changed since this analysis — re-run to refresh, or clear it.")}</p>
@@ -3310,48 +3410,8 @@ export function ProductDesk() {
                     <Button disabled={disabled || unsavedAnalysis} variant="ghost" onClick={() => { setAnalysis(null); setAnalysisStale(false); }}>{t("Clear result")}</Button>
                   </div>
                 )}
-                {storedAnalyses.length > 0 && (
-                  <details className="mb-2 text-sm">
-                    <summary className="cursor-pointer text-muted">{t("Saved analysis history")} · {storedAnalyses.length}</summary>
-                    <ul className="mt-3 flex flex-col gap-2">
-                      {storedAnalyses.map((record) => (
-                        <li key={record.resultId} className="flex flex-wrap items-center gap-2">
-                          <span className="mr-auto text-xs text-muted">{new Date(record.at).toLocaleString()} · {record.source === "http" ? t("live graph service") : t("approved replay file")} · {record.result.engine?.version ?? "—"}</span>
-                          <Button
-                           
-                            variant="ghost"
-                            disabled={disabled || unsavedAnalysis || record.resultId === analysis?.recordId}
-                            onClick={() => void perform(t("Load"), async () => {
-                              const snapshot = await restoredSnapshot(record, workspace).catch(() => null);
-                              if (!snapshot) throw new Error(t("This saved analysis does not match the current workspace and cannot be restored."));
-                              setAnalysis(snapshot.analysis);
-                              setAnalysisStale(snapshot.stale);
-                              setAsOfDate(snapshot.date);
-                            })}
-                          >
-                            {t("Load")}
-                          </Button>
-                          <Button
-                           
-                            variant="ghost"
-                            disabled={disabled}
-                            onClick={() => void perform(t("Delete"), async () => {
-                                await deleteAnalysisRecord(record.resultId);
-                                setStoredAnalyses((rows) => rows.filter((row) => row.resultId !== record.resultId));
-                                if (analysis?.recordId === record.resultId) {
-                                  setAnalysis(null);
-                                  setAnalysisStale(false);
-                                }
-                            })}
-                          >
-                            {t("Delete")}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-                {!analysis ? (
+                {savedResults}
+                {dateChanged ? <Empty text={t('No result for this cutoff')} /> : !analysis ? (
                   <Empty text={t("No analysis results yet. Findings appear only when the graph returns results.")} />
                 ) : analysis.result.findings.length === 0 ? (
                   <Empty text={t("No findings in this analysis result.")} />
@@ -3424,11 +3484,11 @@ export function ProductDesk() {
                             </Badge>
                             {review && (
                               <Badge accent title={`${t("Human decision")}: ${review.decision}`} data-human-decision={review.decision}>
-                                {t("Human decision")}: {t(statusLabel(review.decision))}
+                                {t("Human decision")}: {evidenceText[locale][review.decision]}
                               </Badge>
                             )}
                           </div>
-                          {review && <p className="mt-2 break-words text-sm">{t("Human decision")}: {review.reason}</p>}
+                          {review && <p className="mt-2 break-words text-sm">{t("Human decision")}: {review.reason} · {comparisonTime(review.reviewedAt)}</p>}
                           <p className="mt-1 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")} · {shortId(finding.id)}</p>
                           {related ? <button className="mt-4 min-h-11 text-left text-sm text-accent underline" onClick={() => document.getElementById(`finding-${related.id}`)?.focus()}>{comparisonReference(related.id, locale)}</button>
                             : <p className="mt-4 max-w-prose leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>}
@@ -3471,6 +3531,14 @@ export function ProductDesk() {
                               “{item.quote}”
                             </button>
                           ))}
+                          <div className="mt-2 flex flex-wrap gap-x-4">
+                            {relatedClaims.map(claim => <Button variant="ghost" key={claim.id} data-finding-claim={claim.id}
+                              className="px-0 text-accent" onClick={() => {
+                                setQuery('');
+                                if (!scopedClaims.some(row => row.id === claim.id)) setBondId('all');
+                                openQueue(claim);
+                              }}>{t('Review claim')} · {shortId(claim.id)}</Button>)}
+                          </div>
                           {relatedClaims.length > 0 && (
                             <form
                               className="mt-5 flex flex-col gap-4 border-t border-line pt-4"
@@ -3612,7 +3680,7 @@ export function ProductDesk() {
                       issues={reconciliation.get(claim.id)}
                       openDocument={openDocument}
                       evidenceTourTarget={index === 0 ? "first-evidence" : undefined}
-                      findings={analysisStale ? undefined : analysis?.result.findings}
+                      findings={analysisStale || dateChanged ? undefined : analysis?.result.findings}
                     >
                       <Button data-review-direct={claim.id} className="mt-3" disabled={disabled} onClick={() => openQueue(claim)}>{t("Review this claim")}</Button>
                     </ClaimCard>
@@ -3623,8 +3691,8 @@ export function ProductDesk() {
                 <p role="status" data-queue-counts className="mb-4 text-sm text-muted">
                   {t("Needs review:")} {pending.length} · {t("Pending human review")}: {claims.filter(claim => unassessed.has(claim.id)).length}
                   {" · "}{t("Insufficient evidence")}: {claims.filter(claim => insufficient.has(claim.id)).length}
-                  {analysis && ` · ${t("Open alerts")}: ${claims.filter(claim => openAlerts(claim).length).length}`}
-                  {analysis && analysisStale && ` · ${t("Stale")}: ${t("Workspace changed since this analysis — re-run to refresh, or clear it.")}`}
+                  {analysis && !dateChanged && ` · ${t("Open alerts")}: ${claims.filter(claim => openAlerts(claim).length).length}`}
+                  {analysis && !dateChanged && analysisStale && ` · ${t("Stale")}: ${t("Workspace changed since this analysis — re-run to refresh, or clear it.")}`}
                 </p>
                 {!claims.length ? (
                   <Empty text={t(scopedClaims.length ? "No claims match these filters." : "Open a source document and capture a claim with its exact passage and page.")} />
@@ -3643,7 +3711,7 @@ export function ProductDesk() {
                         key={claim.id}
                         claim={claim}
                         workspace={workspace}
-                        findings={analysisStale ? undefined : analysis?.result.findings}
+                        findings={analysisStale || dateChanged ? undefined : analysis?.result.findings}
                         issues={reconciliation.get(claim.id)}
                         openDocument={openDocument}
                       >
@@ -4397,6 +4465,7 @@ export function ProductDesk() {
             <Button
               onClick={() => {
                 setGraphConsent(false);
+                setAttempt({ state: 'declined', date: asOfDate });
                 try { localStorage.setItem(graphConsentKey, "declined"); } catch { /* session consent still applies */ }
                 setConsentDialog(null);
               }}

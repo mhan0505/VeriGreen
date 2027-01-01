@@ -26,7 +26,7 @@ Vào **Tài liệu → Đọc tài liệu**. Trong **Văn bản trang**, chọn 
 
 Trong **Phát hiện**, để trống **Ngày chốt dữ liệu lịch sử** nếu cần xem cả tài liệu chưa rõ ngày công bố. Khi có ngày chốt, hệ thống chỉ dùng tài liệu đã công bố đến hết ngày đó. Chọn **Chạy phân tích** và đọc yêu cầu cho phép gửi dữ liệu. Dịch vụ đồ thị có thể nhận thông tin hồ sơ, trích dẫn và văn bản các trang được dẫn. Tệp PDF gốc và quyết định rà soát được giữ ngoài yêu cầu này.
 
-Giữ nguyên hồ sơ ví dụ AAHK và thử các mốc dưới đây. Xem **Nguồn phát hiện** để biết kết quả đến từ tệp mẫu hay dịch vụ đồ thị.
+Giữ nguyên hồ sơ ví dụ AAHK và thử các mốc dưới đây trong **Lịch sử**. Kiểm tra những tài liệu bị loại theo ngày công bố trước khi chạy. Xem **Nguồn phát hiện** để biết kết quả đến từ tệp mẫu hay dịch vụ đồ thị. Quyết định của người rà soát phản ánh công việc hiện tại.
 
 | Ngày chốt | Kết quả trong tệp mẫu |
 | --- | --- |
@@ -38,7 +38,7 @@ Trở về mốc 31/12/2025 và chạy lại. Chọn **Vốn cho T2 Concourse**,
 
 ## 4. Giao việc cho trợ lý và rà soát kết quả
 
-Nếu có kết nối mô hình, vào **Trợ lý giám sát → Mục tiêu giám sát**, nhập yêu cầu rồi chọn **Chạy lượt giám sát**:
+Trong **Giám sát**, xem ngày chốt và thời điểm chạy thành công gần nhất. Nếu có kết nối mô hình, vào **Cách chạy và lịch → Mục tiêu giám sát**, nhập yêu cầu rồi chọn **Chạy lượt giám sát**:
 
 > Đối chiếu bằng chứng và so sánh phân bổ vốn qua các kỳ. Nếu còn thiếu tỷ lệ tái tài trợ, hãy tìm trong các trang đã lưu và soạn câu hỏi cho tổ chức phát hành.
 
@@ -46,7 +46,7 @@ Trong **Hoạt động của trợ lý**, xem từng bước, trang gợi ý và
 
 Trợ lý tìm trang trên trình duyệt. Chỉ bước so sánh bằng đồ thị mới có thể trả về phát hiện. Xem **Số lần gọi đồ thị qua HTTP** để biết lý do thử lại. Khi gặp lỗi mạng, hết thời gian phản hồi hoặc dịch vụ tạm ngừng, trợ lý có thể gọi lại một lần trong thời hạn ban đầu. Nếu đã hủy, hết hạn mức hoặc kết quả không hợp lệ, trợ lý không thử lại. Khi thiếu mô hình, vẫn có thể rà soát thủ công và chạy phân tích trực tiếp.
 
-1. Trong **Phát hiện → Câu hỏi cho tổ chức phát hành**, chọn pháp nhân, sửa câu hỏi và xóa nội dung câu muốn bỏ qua. **Xuất câu hỏi** trước khi rời trang. Ứng dụng không gửi thư.
+1. Trong **Phát hiện → Câu hỏi cho tổ chức phát hành**, chọn pháp nhân, sửa câu hỏi và xóa nội dung câu muốn bỏ qua. Có thể mở PDF rồi quay lại bản nháp trong cùng thẻ. **Xuất câu hỏi** trước khi tải lại trang. Ứng dụng không gửi thư.
 2. Mở **Tỷ lệ tài trợ mới và tái tài trợ** (R4), kiểm tra nguồn và ghi quyết định **Chưa xác minh** nếu chưa đủ bằng chứng. Ví dụ: “Hồ sơ ghi tỷ lệ 51%/49% tại 31/03/2023. Đề nghị cung cấp tỷ lệ tại 31/03/2025, cách tính và trang nguồn.” Hồ sơ thiếu một số liệu chưa đủ để khẳng định tổ chức phát hành không công bố số liệu đó.
 3. Trong **Hàng chờ rà soát**, dùng mũi tên hoặc danh sách để chuyển mục. Xem trang trích dẫn cạnh nội dung đang xét. **Lưu quyết định rà soát** giữ lại lịch sử và chuyển sang mục tiếp theo còn chờ. Kết quả máy đề xuất và quyết định của người rà soát được hiển thị riêng.
 4. Chạy lại nếu phân tích đã cũ. Nhãn **Không đổi so với lần trước** so sánh kết quả máy trên cùng dữ liệu đầu vào và ngày chốt.

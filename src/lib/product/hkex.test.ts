@@ -10,7 +10,13 @@ import {
   titleCodes,
 } from "./hkex.ts";
 import { decisionFromLines, hkexResponse, readArticle, readIndex } from "./hkex.server.ts";
-import { mergeRecords, parseRecord, restoreMonitor } from "./monitoring.ts";
+import {
+  confirmedEntry,
+  mergeRecords,
+  parseRecord,
+  restoreMonitor,
+  serializeMonitor,
+} from "./monitoring.ts";
 
 // Synthetic cases use the structure of the English index and decision paragraphs.
 const path = "/News/Regulatory-Announcements/2026/260905news?sc_lang=en";
@@ -144,7 +150,9 @@ test("event citations survive monitor v1 and respect dates; the client rejects b
   assert.equal(event.company, "Example Limited");
   assert.equal(hkexEvent(item, "09182", "2026-09-04"), undefined);
   assert.equal(hkexEvent(item, "09181", listing.published), undefined);
-  const { company: entity, id, ...citation } = event;
+  const { company: entity, id, retrievedAt, excerptTruncated, ...citation } = event;
+  assert.equal(retrievedAt, null);
+  assert.equal(excerptTruncated, false);
   const record = parseRecord({
     kind: "event",
     ...citation,
@@ -173,6 +181,57 @@ test("event citations survive monitor v1 and respect dates; the client rejects b
     ),
   );
   assert.throws(() => parseHkexResults({ ...result, cutoff: "2026-09-04" }, "09182", "2026-09-04"));
+  assert.throws(() =>
+    parseHkexResults(
+      { ...result, items: [{ ...item, retrievedAt: "2026-09-10" }] },
+      "09182",
+      listing.published,
+    ),
+  );
+  assert.equal(hkexEvent({ ...item, excerpt: "Mr A" }, "09182", listing.published), undefined);
+});
+
+test("confirmed corporate decisions retain a bounded excerpt and a source clock independent of the local save", () => {
+  const retrievedAt = "2026-11-01T01:00:00.000Z";
+  const savedAt = "2026-11-01T01:05:00.000Z";
+  const event = hkexEvent(
+    { ...item, retrievedAt, excerpt: item.excerpt + " followed by".repeat(45) },
+    "09182",
+    listing.published,
+  )!;
+  assert.ok(event.excerptTruncated && event.source.endsWith("…") && event.source.length <= 350);
+  const record = parseRecord({
+    ...listing,
+    source: event.source,
+    entity: event.company,
+    kind: "event",
+    category: "discipline",
+    occurred: null,
+  });
+  const linked = { ...mergeRecords([], [record], "feed").added[0], feedId: event.id };
+  const saved = confirmedEntry(linked, savedAt, event);
+  const again = restoreMonitor(serializeMonitor({ entries: [saved], reviews: [] }));
+  const restored = again.entries[0].record;
+  assert.ok(restored.kind === "event");
+  assert.deepEqual(restored.provenance, {
+    provider: "HKEX",
+    sourceId: "hkex-260905news",
+    ingestion: "feed",
+    confirmedEntity: event.company,
+    linkBasis: "decision",
+    excerptTruncated: true,
+    retrievedAt,
+    recordedAt: savedAt,
+    originalRecordedAt: null,
+  });
+  assert.throws(() =>
+    confirmedEntry(
+      { ...linked, record: { ...record, entity: "Parent Example Limited" } },
+      savedAt,
+      event,
+    ),
+  );
+  assert.throws(() => confirmedEntry(linked, savedAt, { ...event, id: "hkex-260904news" }));
 });
 
 const query = (params: string) =>
@@ -227,8 +286,17 @@ test("fixed outbound requests coalesce and project separate cutoffs without late
   const earlier = await before.json();
   assert.ok(earlier.outside && !earlier.items.length);
   assert.ok(!JSON.stringify(earlier).includes("Example Limited"));
-  assert.deepEqual((await on.json()).items, [item]);
-  await query("code=9182");
+  const current = await on.json();
+  const { retrievedAt, ...actual } = current.items[0];
+  assert.deepEqual(actual, item);
+  assert.equal(current.items.length, 1);
+  assert.ok(
+    Number.isFinite(Date.parse(retrievedAt)) && Number.isFinite(Date.parse(current.retrievedAt)),
+  );
+  assert.equal(earlier.retrievedAt, current.retrievedAt);
+  const cached = await (await query("code=9182")).json();
+  assert.equal(cached.retrievedAt, current.retrievedAt);
+  assert.equal(cached.items[0].retrievedAt, retrievedAt);
   assert.equal(calls.length, 2);
 });
 

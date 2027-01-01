@@ -1,7 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { Badge, Button, Input } from "../ui/product";
-import { monitorText, type MonitorLocale } from "../../lib/product/monitor-copy";
+import {
+  displayDay,
+  displayInstant,
+  monitorText,
+  type MonitorLocale,
+} from "../../lib/product/monitor-copy";
 import { hkexText } from "../../lib/product/hkex-copy";
 import {
   hkexEvent,
@@ -66,6 +71,7 @@ export function HkexLookup({
       });
       if (!response.ok) throw Error("HKEX");
       const batch = parseHkexResults(await response.json(), code, cutoff);
+      controller.signal.throwIfAborted();
       if (active.current === controller) setResults(batch);
     } catch {
       if (active.current === controller) setError("failed");
@@ -133,12 +139,15 @@ export function HkexLookup({
         {results && (
           <>
             <p>
-              {results.code} · {t("checked")}: {results.checked.slice(0, 19).replace("T", " ")} UTC
-              · {common("cutoff")}: {cutoff}
+              {results.code} · {t("checked")}: {displayInstant(results.retrievedAt, locale)}
+              {" · "}
+              {common("cutoff")}: {displayDay(cutoff, locale)}
             </p>
             {results.partial && <p>{t("partial")}</p>}
             {results.outside && <p>{t("outside")}</p>}
-            {!results.items.length && <p className="text-sm text-fg">{t("none")}</p>}
+            {!results.items.length && !results.partial && !results.outside && (
+              <p className="text-sm text-fg">{t("none")}</p>
+            )}
           </>
         )}
       </div>
@@ -164,10 +173,14 @@ export function HkexLookup({
               return (
                 <li key={item.url} data-hkex-result={item.scope} className="min-w-0 space-y-2 py-3">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                    <time dateTime={item.published}>{item.published}</time> · {t("scope")}
+                    <time dateTime={item.published}>{displayDay(item.published, locale)}</time> ·{" "}
+                    {t("scope")}
                     <Badge data-hkex-scope={item.scope}>{t(item.scope)}</Badge>
                     {linked && <Badge>{common("linked")}</Badge>}
                   </div>
+                  <p data-hkex-retrieved className="text-xs text-muted tabular-nums">
+                    {common("retrievedAt")}: {displayInstant(item.retrievedAt, locale)}
+                  </p>
                   <a
                     data-hkex-source
                     className="source-link min-h-11"
@@ -193,6 +206,9 @@ export function HkexLookup({
                     <blockquote data-hkex-excerpt className="border-l-2 border-line pl-3">
                       <p className="text-xs text-muted">{t("excerpt")}</p>
                       <p lang="en">{item.excerpt}</p>
+                      {item.excerptTruncated && (
+                        <p className="text-xs text-muted">{common("truncated")}</p>
+                      )}
                     </blockquote>
                   ) : (
                     <p>{t("unavailable")}</p>

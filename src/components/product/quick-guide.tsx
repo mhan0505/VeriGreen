@@ -42,7 +42,7 @@ const guide: Record<Locale, TourCopy> = {
     targetMissing: "Preparing this control…",
     steps: [
       { target: "source-choice", title: "Choose a starting point", body: "Choose Explore AAHK example to try five public documents, or add your own bond and PDF.", action: "click" },
-      { target: "agent-tab", title: "Open the monitoring agent", body: "The agent plans a review cycle and coordinates source checks, graph comparison and human handoff.", action: "click" },
+      { target: "agent-tab", title: "Open monitoring", body: "Check the latest comparison here. This guide opens Run options and schedule so you can try a review cycle.", action: "click" },
       { target: "agent-objective", title: "Set the monitoring objective", body: "State which changes matter to this review. The objective and workspace counts are sent to the configured planning model.", action: "change" },
       { target: "run-agent-cycle", title: "Run an agent cycle", body: "The model chooses from the available tools. VeriGreen validates graph results and leaves review decisions to a person.", action: "click" },
       { target: "findings-tab", title: "Inspect graph findings", body: "Open findings to inspect classifications and source-linked evidence before deciding what to do.", action: "click" },
@@ -63,7 +63,7 @@ const guide: Record<Locale, TourCopy> = {
     targetMissing: "Đang chuẩn bị bước này…",
     steps: [
       { target: "source-choice", title: "Chọn tài liệu", body: "Chọn Mở ví dụ AAHK để thử với 5 tài liệu công khai, hoặc thêm trái phiếu và tệp PDF của bạn.", action: "click" },
-      { target: "agent-tab", title: "Mở agent giám sát", body: "Agent lập kế hoạch rà soát và điều phối kiểm tra nguồn, so sánh đồ thị, rồi bàn giao cho người rà soát.", action: "click" },
+      { target: "agent-tab", title: "Mở mục Giám sát", body: "Xem lần so sánh gần nhất tại đây. Hướng dẫn mở sẵn Cách chạy và lịch để bạn thử một lượt giám sát.", action: "click" },
       { target: "agent-objective", title: "Đặt mục tiêu giám sát", body: "Nêu loại thay đổi cần chú ý. Mục tiêu và số lượng hồ sơ được gửi tới mô hình lập kế hoạch đã cấu hình.", action: "change" },
       { target: "run-agent-cycle", title: "Bắt đầu kiểm tra", body: "Trợ lý chọn từng công cụ dựa trên kết quả vừa nhận. Bạn là người đưa ra quyết định cuối cùng.", action: "click" },
       { target: "findings-tab", title: "Rà soát phát hiện đồ thị", body: "Mở phát hiện để kiểm tra phân loại và bằng chứng gắn nguồn trước khi quyết định bước tiếp theo.", action: "click" },
@@ -84,7 +84,7 @@ const guide: Record<Locale, TourCopy> = {
     targetMissing: "正在準備此控制項……",
     steps: [
       { target: "source-choice", title: "加入自己的來源", body: "不一定要有開發示範資料。新增你正在監察的債券並匯入第一份來源 PDF；只想觀看示範時才選擇示範資料。", action: "click" },
-      { target: "agent-tab", title: "開啟監察智能體", body: "智能體會規劃覆核週期，協調來源核對、圖譜比較，並交由人員跟進。", action: "click" },
+      { target: "agent-tab", title: "開啟監察", body: "在此查看最近一次比較。導覽已展開「執行方式及排程」，讓你試行一次覆核週期。", action: "click" },
       { target: "agent-objective", title: "設定監察目標", body: "說明本次需要留意的變化。目標及工作區數量會傳送至已設定的規劃模型。", action: "change" },
       { target: "run-agent-cycle", title: "執行智能體週期", body: "模型會從可用工具中選擇。VeriGreen 會驗證圖譜結果，覆核決定仍由人員作出。", action: "click" },
       { target: "findings-tab", title: "檢視圖譜發現", body: "開啟發現，查看分類及連結來源的證據，再決定如何跟進。", action: "click" },
@@ -286,7 +286,7 @@ export function QuickGuide({
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
-  }, [asking, current.action, current.target]);
+  }, [asking, current.action, current.target, current.fallbackTargets]);
 
   if (asking) {
     return (

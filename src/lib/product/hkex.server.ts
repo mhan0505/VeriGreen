@@ -12,7 +12,7 @@ import {
 import { hongKongDay, validDay } from "./monitoring.ts";
 
 type Listing = Pick<HkexArticle, "published" | "title" | "url">;
-type Decision = Pick<HkexArticle, "scope" | "subjects" | "excerpt">;
+type Decision = Pick<HkexArticle, "scope" | "subjects" | "excerpt" | "excerptTruncated">;
 const entities: Record<string, string> = {
   amp: "&",
   quot: '"',
@@ -142,13 +142,19 @@ export function decisionFromLines(lines: string[]): Decision {
   }
   const text = excerpt.join(" ");
   if (incomplete || needsName || subjects.length > 20 || text.length > 2400 || !subjects.length)
-    return { scope: "unknown", subjects: [], excerpt: text.slice(0, 2400) };
+    return {
+      scope: "unknown",
+      subjects: [],
+      excerpt: text.slice(0, 2400),
+      excerptTruncated: text.length > 2400,
+    };
   const company = subjects.some((s) => s.kind === "company");
   const people = subjects.some((s) => s.kind === "individual");
   return {
     scope: company ? (people ? "both" : "company") : "individuals",
     subjects,
     excerpt: text,
+    excerptTruncated: false,
   };
 }
 
@@ -181,7 +187,7 @@ export function readArticle(html: string, listing: Listing): HkexArticle {
     /^The Listing Committee censures\b/i.test(title) &&
     lines.some((s) => /the sanctions in this news release apply only to the Company\.$/i.test(s));
   if (titleCodes(title).length !== 1 || (!/disciplinary action/i.test(title) && !companyOnly)) {
-    return { ...listing, scope: "unknown", subjects: [], excerpt: decision.excerpt };
+    return { ...listing, ...decision, scope: "unknown", subjects: [] };
   }
   return { ...listing, ...decision };
 }
@@ -193,8 +199,14 @@ async function getHtml(url: string, signal: AbortSignal) {
     // A reset can occur before headers or partway through an article. Discard
     // the incomplete response. Never replay a denial, rate limit or bad HTML.
     const cause = error instanceof Error ? error.cause : undefined;
-    if (signal.aborted || !cause || typeof cause !== "object" || !("code" in cause) ||
-        (cause.code !== "ECONNRESET" && cause.code !== "UND_ERR_SOCKET")) throw error;
+    if (
+      signal.aborted ||
+      !cause ||
+      typeof cause !== "object" ||
+      !("code" in cause) ||
+      (cause.code !== "ECONNRESET" && cause.code !== "UND_ERR_SOCKET")
+    )
+      throw error;
     await new Promise((resolve) => setTimeout(resolve, 350));
     signal.throwIfAborted();
     return readHtml(url, signal);
@@ -233,26 +245,29 @@ async function readHtml(url: string, signal: AbortSignal) {
 
 type Batch = {
   checked: string;
+  retrievedAt: string;
   partial: boolean;
   articles: (HkexArticle | { published: string })[];
 };
 
 async function search(code: string): Promise<Batch> {
   const signal = AbortSignal.timeout(12_000);
-  const { items, partial } = readIndex(
-    await getHtml(`${hkexIndex}&Keyword=${Number(code)}`, signal),
-    code,
-  );
+  const index = await getHtml(`${hkexIndex}&Keyword=${Number(code)}`, signal);
+  const retrievedAt = new Date().toISOString();
+  const { items, partial } = readIndex(index, code);
   const articles = await Promise.all(
     items.slice(0, hkexLimit).map(async (listing) => {
       try {
-        return readArticle(await getHtml(listing.url, signal), listing);
+        const html = await getHtml(listing.url, signal);
+        const retrievedAt = new Date().toISOString();
+        return { ...readArticle(html, listing), retrievedAt };
       } catch {
         return { published: listing.published };
       }
     }),
   );
   return {
+    retrievedAt,
     checked: new Date().toISOString(),
     partial: partial || items.length > hkexLimit,
     articles,
@@ -303,6 +318,7 @@ export async function hkexResponse(request: Request) {
       code,
       cutoff,
       checked: batch.checked,
+      retrievedAt: batch.retrievedAt,
       items,
       outside: visible.length < batch.articles.length,
       partial: batch.partial || visible.length > items.length,
