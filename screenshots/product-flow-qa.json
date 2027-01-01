@@ -87,6 +87,7 @@
     "Image-only PDF offers three OCR models, shows real word scores, discards a preview and restores confirmed English OCR after reload",
     "Home asks before replacing an existing portfolio; cancelling retains the uploaded PDF across reload and confirming opens the imported records",
     "First-run prompt appears in EN/VI/ZH-HK; the language choice persists across reload",
+    "In a 681 px-high window the guide scrolls the shortfall and never covers the objective field",
     "Bounded agent re-plans after tool results, compares once and stops at human handoff",
     "Step 6 retargets the guide to the PDF reader link, which opens the same cited PDF page as Open PDF",
     "Passage helper answers a selected passage from the static glossary with zero model calls",
@@ -105,6 +106,10 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
