@@ -121,7 +121,7 @@ export function EvidenceQA({ workspace, claims, locale, onOpen }: Props) {
   return (
     <details
       data-evidence-qa
-      className="mb-4 min-w-0 rounded-lg border border-line bg-surface px-4 text-sm text-fg"
+      className="mb-4 min-w-0 bg-bg px-4 text-sm text-fg"
     >
       <summary className="min-h-11 py-3 font-semibold text-accent">{title}</summary>
       {!claims.length ? (

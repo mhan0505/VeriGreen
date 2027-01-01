@@ -17,7 +17,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-accent text-accent-fg enabled:hover:bg-accent/90",
-        secondary: "border border-line bg-surface text-fg hover:bg-surface-2",
+        secondary: "bg-surface-2 text-accent enabled:hover:bg-accent/15",
         ghost: "text-muted hover:bg-surface-2 hover:text-fg",
       },
     },
@@ -42,7 +42,7 @@ export const Button = forwardRef<
 export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={twMerge("rounded-xl border border-line bg-surface p-5", className)}
+      className={twMerge("bg-surface p-5", className)}
       {...props}
     />
   );
@@ -61,16 +61,16 @@ export function Badge({
   tone?: "neutral" | "warning" | "danger" | "muted";
 } & Omit<HTMLAttributes<HTMLSpanElement>, "children" | "title" | "className">) {
   const toneClass = {
-    neutral: accent ? "border-accent text-accent" : "border-line text-muted",
-    warning: "border-amber-500/40 bg-amber-400/10 text-amber-300",
-    danger: "border-rose-600/40 bg-rose-400/10 text-rose-300",
-    muted: "border-line text-muted",
+    neutral: accent ? "text-accent bg-surface-2" : "bg-bg text-muted",
+    warning: "bg-amber-400/15 text-amber-300",
+    danger: "bg-rose-400/10 text-rose-300",
+    muted: "text-muted",
   }[tone];
   return (
     <span
       title={title}
       {...props}
-      className={`inline-flex rounded-md border px-2 py-1 text-xs ${toneClass}`}
+      className={`inline-flex px-2 py-1 text-xs font-medium ${toneClass}`}
     >
       {children}
     </span>
@@ -123,7 +123,7 @@ export function Modal({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-overlay" />
-        <Dialog.Content className="modal-shell fixed left-1/2 top-1/2 z-50 max-h-dvh w-full max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-line bg-surface p-6 text-fg shadow-xl">
+        <Dialog.Content className="modal-shell fixed left-1/2 top-1/2 z-50 max-h-dvh w-full max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg bg-surface p-6 text-fg shadow-xl">
           <div className="flex items-start justify-between gap-4">
             <Dialog.Title className="text-xl font-medium">{title}</Dialog.Title>
             <Dialog.Close asChild>

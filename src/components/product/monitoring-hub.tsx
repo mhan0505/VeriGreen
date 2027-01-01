@@ -83,7 +83,7 @@ function Evidence({ t, row, locale }: { t: MonitorText; row: MonitorRow; locale:
           <p className="text-muted">
             {record.facility} · {t("observation")}: {record.observation}
           </p>
-          <dl className="grid grid-cols-2 gap-3 rounded-lg border border-line bg-bg p-3 tabular-nums">
+          <dl className="grid grid-cols-2 gap-3 bg-bg p-3 tabular-nums">
             <div>
               <dt className="text-xs text-muted">{t("target")}</dt>
               <dd className="mt-1 text-lg font-medium">
@@ -616,7 +616,7 @@ function Board({
               </select>
               <div
                 ref={list}
-                className="max-h-64 divide-y divide-line overflow-y-auto rounded-lg border border-line @3xl:max-h-128"
+                className="max-h-64 space-y-1 overflow-y-auto bg-bg @3xl:max-h-128"
                 role="group"
                 aria-label={t("list")}
               >

@@ -52,10 +52,10 @@ export function T2Update({ locale }: { locale: Locale }) {
   const l = (en: string, vi: string, zh: string) => ({ en, vi, zh })[locale];
   const { records, comparison, draft } = t2AsOf(day, locale);
   const page = (number: number) => l(`p. ${number}`, `tr. ${number}`, `第 ${number} 頁`);
-  return <section data-t2-update className="rounded-xl border border-line bg-surface text-fg">
+  return <section data-t2-update className="bg-bg text-fg">
     <h3>
       <Button variant="ghost" data-t2-toggle aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
-        className="w-full justify-start gap-3 rounded-xl py-3 text-left text-base text-fg">
+        className="w-full justify-start gap-3 py-3 text-left text-base text-fg">
         <CalendarDays size={20} className="text-accent" aria-hidden />
         <span className="flex-1">{l("AAHK 2026 · When will T2 Concourse be complete?", "AAHK 2026 · Khi nào T2 Concourse hoàn thành?", "機管局 2026 年報告 · 二號客運廊何時完工？")}</span>
         <ChevronDown size={18} aria-hidden className={open ? "rotate-180" : "text-muted"} />

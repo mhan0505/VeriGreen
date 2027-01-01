@@ -29,7 +29,7 @@ export function AgentActivity({ cycle, locale, openPage, disabled }: {
       <p role="status" aria-atomic="true" className="sr-only">
         {last && `${steps.length}/6 · ${text.names[last.tool]} · ${text.result(last)}`}
       </p>
-      <ol className="mt-2 divide-y divide-line">
+      <ol className="mt-2">
         {steps.map((step, i) => (
           <li
             key={`${i}-${step.tool}`}
@@ -43,7 +43,7 @@ export function AgentActivity({ cycle, locale, openPage, disabled }: {
             data-agent-http-attempts={step.httpAttempts}
             className="flex gap-3 py-3"
           >
-            <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-accent">
+            <span aria-hidden="true" className="flex h-5 shrink-0 items-center text-sm font-semibold tabular-nums text-accent">
               {step.state === "active" ? <LoaderCircle size={14} className="motion-safe:animate-spin" /> : i + 1}
             </span>
             <div className="min-w-0 flex-1 space-y-1">

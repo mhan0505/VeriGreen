@@ -379,7 +379,7 @@ function EngineStatusPanel({
     },
   ];
   return (
-    <details className="mb-2 rounded-lg border border-line bg-surface/40 px-4 text-sm" data-engine-status>
+    <details className="text-sm" data-engine-status>
       <summary className="cursor-pointer py-3 text-muted">
         {t("Engine status")} · {t("Evidence integrity")}: <span className="text-fg">{integrity}</span>
         {engine && <> · {engine.name} {engine.version}</>}
@@ -395,7 +395,7 @@ function EngineStatusPanel({
         {rows.map((row) => (
           <div
             key={row.label}
-            className="flex items-center justify-between gap-3 rounded-md border border-line bg-bg px-3 py-2"
+            className="flex items-center justify-between gap-3 bg-bg px-3 py-2"
           >
             <dt className="text-muted">{row.label}</dt>
             <dd className="text-right font-medium">{row.value}</dd>
@@ -2390,7 +2390,7 @@ export function ProductDesk() {
   const themeLabel = locale === "vi" ? "Chế độ tối" : locale === "zh" ? "深色模式" : "Dark mode";
   return (
     <LocaleContext.Provider value={locale}>
-    <div className="min-h-screen bg-bg text-fg">
+    <div className="min-h-screen bg-surface text-fg">
       {tenant.anonymous && (
         <div role="alert" data-anonymous-tenant className="border-b border-amber-500/40 bg-amber-500/10 px-5 py-3 text-sm text-amber-200 lg:px-8">
           <span className="mx-auto block max-w-screen-2xl">
@@ -2399,14 +2399,12 @@ export function ProductDesk() {
         </div>
       )}
       <a href="#review-workspace" className="sr-only focus:not-sr-only focus:block focus:bg-surface focus:p-3 focus:text-accent">{locale === "vi" ? "Tới nội dung chính" : locale === "zh" ? "跳至主要內容" : "Skip to workspace"}</a>
-      <header className="border-b border-line bg-surface">
+      <header className="bg-surface">
         <div className={`mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-3 lg:px-6 ${home ? "max-w-6xl" : "max-w-screen-2xl"}`}>
           <h1 className="font-display text-xl font-semibold leading-none tracking-tight sm:text-2xl">
-            <button type="button" data-brand-home onClick={goHome} aria-label={`VeriGreen · ${t("Home")}`}
-              className="flex min-h-11 items-center gap-3 rounded-xl transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-              <span className="flex size-10 items-center justify-center rounded-xl bg-ink">
-                <Leaf size={22} className="text-mint" aria-hidden />
-              </span>
+            <button type="button" translate="no" data-brand-home onClick={goHome} aria-label={`VeriGreen · ${t("Home")}`}
+              className="flex min-h-11 items-center gap-2 transition-colors hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <Leaf size={28} strokeWidth={1.8} className="text-accent" aria-hidden />
               VeriGreen
             </button>
           </h1>
@@ -2459,9 +2457,9 @@ export function ProductDesk() {
         />
       )}
       <div className={home ? "home-layout" : "product-layout mx-auto max-w-screen-2xl"}>
-        {!home && <aside className="product-sidebar flex min-w-0 flex-col border-b border-line bg-surface lg:sticky lg:top-0 lg:h-dvh lg:self-start lg:border-b-0 lg:border-r">
+        {!home && <aside className="product-sidebar flex min-w-0 flex-wrap items-center justify-between bg-bg lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:self-start">
       {guide !== "steps" && (
-        <div className="order-last border-t border-line px-4 py-2 lg:py-3">
+        <div className="order-2 px-4 py-1 lg:order-last lg:py-3">
         <PassageHelper
           locale={locale}
           onDocumentAction={
@@ -2478,15 +2476,16 @@ export function ProductDesk() {
         />
         </div>
       )}
-        <div className="flex flex-wrap gap-2 px-4 pt-3 lg:hidden">
-          <Button aria-expanded={showLibrary || guide === "steps"} aria-controls="portfolio-nav" onClick={() => setShowLibrary(!showLibrary)}><FolderOpen size={16}/>{t("Watchlist")} · {workspace.bonds.length}</Button>
-          <Button onClick={() => { setDocId(null); switchView("monitor"); setShowLibrary(false); }}>SLL & ESG</Button>
+        <div className="flex flex-wrap gap-2 px-4 py-1 lg:hidden">
+          <Button variant="ghost" className="px-0" aria-expanded={showLibrary || guide === "steps"} aria-controls="portfolio-nav" onClick={() => setShowLibrary(!showLibrary)}><FolderOpen size={16}/>{t("Watchlist")} · {workspace.bonds.length}</Button>
+          {currentDoc && <Button onClick={() => { setDocId(null); switchView("monitor"); setShowLibrary(false); }}>SLL & ESG</Button>}
         </div>
-        <div id="portfolio-nav" className={`${showLibrary || guide === "steps" ? "block" : "hidden"} min-h-0 flex-1 p-4 lg:block lg:overflow-y-auto lg:p-5`}>
-          <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted">{t("Watchlist")}</p>
+        <div id="portfolio-nav" className={`${showLibrary || guide === "steps" ? "block" : "hidden"} order-3 min-h-0 w-full p-4 lg:block lg:flex-1 lg:overflow-y-auto lg:p-5`}>
+          <p className="mb-2 px-2.5 text-sm font-semibold text-muted">{t("Watchlist")}</p>
           <Button
             variant="ghost"
-            className={`mb-2 w-full justify-between ${bondId === "all" ? "bg-surface-2 text-fg" : ""}`}
+            aria-pressed={bondId === "all"}
+            className="mb-1 w-full justify-between"
             onClick={() => {
               setBondId("all");
               setDocId(null);
@@ -2512,7 +2511,8 @@ export function ProductDesk() {
                   if (view === "monitor") switchView("documents");
                   setShowLibrary(false);
                 }}
-                className={`h-auto w-full justify-start whitespace-normal text-left ${bondId === bond.id ? "bg-surface-2 text-fg" : ""}`}
+                aria-pressed={bondId === bond.id}
+                className="h-auto w-full justify-start whitespace-normal text-left"
               >
                 <span>
                   <span className="block text-sm">
@@ -2526,11 +2526,11 @@ export function ProductDesk() {
           <Button variant="ghost" className="mt-2 hidden w-full justify-start lg:inline-flex" data-monitor-open onClick={() => { setDocId(null); switchView("monitor"); }}>
             <Leaf size={16} className="text-accent" />{locale === "vi" ? "Cam kết SLL và ESG" : locale === "zh" ? "SLL 與 ESG 承諾" : "SLL & ESG commitments"}
           </Button>
-          <div className="mt-4 border-t border-line pt-3">
-            <p className="hidden text-xs font-semibold text-muted lg:block">{t("Your browser workspace")}</p>
-            <div className="flex flex-wrap gap-2 lg:mt-4 lg:flex-col">
-              <div data-tour="source-choice" className="flex flex-col gap-2">
-                <Button className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
+          <div className="mt-7">
+            <p className="hidden px-2.5 text-sm font-semibold text-muted lg:block">{t("Your browser workspace")}</p>
+            <div className="flex flex-wrap gap-1 lg:mt-2 lg:flex-col">
+              <div data-tour="source-choice" className="flex flex-col gap-1">
+                <Button variant="ghost" className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
                   <FilePlus2 size={14} />
                   {t("Add my bond and source")}
                 </Button>
@@ -2547,6 +2547,7 @@ export function ProductDesk() {
               </div>
               {workspace.documents.length > 0 && (
                 <Button
+                  variant="ghost"
                   className="justify-start"
                   disabled={disabled}
                   onClick={() => {
@@ -2576,9 +2577,9 @@ export function ProductDesk() {
                 {t("Export analysis input")}
               </Button>
             </div>
-            <p className="mt-3 hidden text-xs leading-relaxed text-muted lg:block">{t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}</p>
+            <p className="mt-3 hidden px-2.5 text-xs leading-relaxed text-muted lg:block">{t("PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.")}</p>
             {auditLog.length > 0 && (
-              <details className="mt-5 border-t border-line pt-4 text-xs" data-audit-log>
+              <details className="mt-4 px-2.5 text-xs" data-audit-log>
                 <summary className="cursor-pointer text-muted">
                   {t("Audit log")} · {auditLog.length}
                 </summary>
@@ -2606,7 +2607,7 @@ export function ProductDesk() {
         </div>
         </aside>}
 
-        <main id="review-workspace" tabIndex={-1} className="min-w-0 p-4 lg:px-6">
+        <main id="review-workspace" tabIndex={-1} className={`min-w-0 p-4 ${home ? "lg:px-6" : "lg:px-8"}`}>
           {!home && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
               <h2 className="break-words text-xl font-semibold leading-tight tracking-tight lg:text-2xl">
@@ -2615,8 +2616,8 @@ export function ProductDesk() {
             </div>
             {workspace.documents.length > 0 && !currentDoc && view !== "monitor" && (
               <label className="relative w-full sm:w-80">
-                <Search size={15} className="absolute left-3 top-4 text-muted" />
-                <Input aria-label={t("Search workspace")} className="pl-9" placeholder={t("Search documents or claims")} value={query} onChange={(event) => setQuery(event.target.value)} />
+                <Search size={16} aria-hidden className="absolute left-3 top-3.5 text-muted" />
+                <Input type="search" autoComplete="off" name="search" aria-label={t("Search workspace")} className="border-0 bg-bg pl-9" placeholder={t("Search documents or claims")} value={query} onChange={(event) => setQuery(event.target.value)} />
               </label>
             )}
           </div>}
@@ -2645,7 +2646,7 @@ export function ProductDesk() {
             {notice && (
               <p
                 role="status"
-                className="mb-2 border-l-2 border-accent bg-surface px-3 py-2 text-sm"
+                className="mb-2 py-1 text-sm text-accent"
               >
                 {t(notice)}
               </p>
@@ -2892,8 +2893,8 @@ export function ProductDesk() {
             </>
           ) : (
             <Tabs.Root value={view} onValueChange={(value) => switchView(value as View)}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-                <Tabs.List aria-label={t("Workspace sections")} className="flex flex-wrap gap-1">
+              <div className="mb-5">
+                <Tabs.List aria-label={t("Workspace sections")} className="flex flex-wrap gap-x-3 gap-y-1 lg:gap-x-5">
                   {(
                     [
                       ["agent", t("Agent"), analysis?.result.findings.length ?? 0],
@@ -2909,7 +2910,7 @@ export function ProductDesk() {
                        key={key}
                        value={key}
                         data-tour={key === "agent" ? "agent-tab" : key === "findings" ? "findings-tab" : key === "claims" ? "evidence-tab" : undefined}
-                       className="tab-trigger flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted"
+                       className="tab-trigger flex min-h-11 items-center gap-1.5 text-sm text-muted"
                     >
                       {label}
                       {count !== null && <span className="text-xs tabular-nums">{count}</span>}
@@ -2943,7 +2944,7 @@ export function ProductDesk() {
                     </div>
                   </div>
                   <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? agentText?.limits : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")} · {asOfDate || t("Document review")}</p>
-                  <details className="mt-3 border-t border-line text-sm" data-monitor-schedule open={schedule.autoRun || schedule.cadence !== "off" || undefined}>
+                  <details className="mt-3 text-sm" data-monitor-schedule open={schedule.autoRun || schedule.cadence !== "off" || undefined}>
                     <summary className="pt-3 font-medium text-accent">{t("Review reminder")} · {schedule.cadence === "off" ? t("Off") : t(schedule.cadence[0].toUpperCase() + schedule.cadence.slice(1))}</summary>
                     <div className="flex flex-wrap items-end justify-between gap-3">
                       <label className="flex flex-col gap-1 text-xs font-medium text-muted">
@@ -3026,7 +3027,7 @@ export function ProductDesk() {
                     ) : <p className="mt-4 text-sm text-muted">{t("Set the monitoring objective and start a cycle. The agent will show each tool step and its result here.")}</p>}
                   </Panel>
                   <div className="flex flex-col gap-4">
-                    <details className="rounded-xl border border-line bg-surface px-5 py-2" open={!agentRun || undefined}>
+                    <details className="bg-bg px-5 py-2" open={!agentRun || undefined}>
                       <summary className="font-semibold">{t("Available tools")}</summary>
                       <ul className="mt-3 flex flex-col gap-3 text-sm">
                         <li><strong>{t("Source inventory")}</strong><span className="mt-1 block text-xs text-muted">{t("Counts documents and claims already in this workspace.")}</span></li>
@@ -3168,9 +3169,9 @@ export function ProductDesk() {
                        const { status: machineStatus, alertDecision: machineAlert } = finding;
                        const related = relatedComparison(finding, analysis.result.findings);
                       return (
-                        <Panel key={finding.id} data-finding-id={finding.id} data-machine-status={finding.status} data-machine-alert={finding.alertDecision} data-human-decision={review?.decision ?? "none"}>
+                        <Panel key={finding.id} className="px-0 pt-3 pb-8" data-finding-id={finding.id} data-machine-status={finding.status} data-machine-alert={finding.alertDecision} data-human-decision={review?.decision ?? "none"}>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 tabIndex={-1} id={`finding-${finding.id}`} title={finding.id} className="mr-auto scroll-mt-8 text-xl font-semibold tracking-tight">{findingTopic(finding.id, locale)}</h3>
+                            <h3 tabIndex={-1} id={`finding-${finding.id}`} title={finding.id} className="mr-auto scroll-mt-8 font-display text-xl font-semibold tracking-tight sm:text-2xl">{findingTopic(finding.id, locale)}</h3>
                             {previousRun && !analysisStale && repeatedSignal(finding, previousRun.result.findings) && (
                               <Badge data-repeat-signal>{locale === "vi" ? "Không đổi so với lần trước" : locale === "zh" ? "與上次相同" : "Unchanged since prior run"}</Badge>
                             )}
@@ -3302,48 +3303,48 @@ export function ProductDesk() {
                 )}
               </Tabs.Content>
               <Tabs.Content value="documents">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted">
+                <div className="library-head text-sm font-medium text-muted">
+                  <p>
                     {t("Source library ·")} {" "}{documents.length} {" "}{t("documents")}
                   </p>
+                  {!!documents.length && <span className="hidden md:block" aria-hidden>{t("Published")}</span>}
+                </div>
                   {!workspace.documents.some((doc) => doc.origin === "PINNED_PILOT") && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       <Button disabled={disabled} onClick={importPilot}>{t("Open 3 PDFs")}</Button>
                       <Button disabled={disabled} onClick={importDevPack}>{t("Explore AAHK example")}</Button>
                     </div>
                   )}
-                </div>
-                <div className="flex flex-col gap-3">
+                <div className="space-y-1">
                   {!documents.length && (
                     <Empty text={t("No matching documents. Import a PDF or adjust your search.")} />
                   )}
                   {documents.map((doc) => {
                     const claimCount = workspace.claims.filter((claim) => claim.documentId === doc.id).length;
                     return (
-                    <Panel key={doc.id}>
-                      <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap gap-2">
-                            <Badge>{t(pretty(doc.type))}</Badge>
-                            {!doc.publicationDate && <Badge accent>{t("Date unknown")}</Badge>}
-                          </div>
-                          <h3 className="mt-3 text-lg font-medium">{doc.title}</h3>
-                          <p className="mt-2 text-xs text-muted">
-                            {doc.publisher} · {doc.pages.length} {" "}{t("pages ·")}{" "}
-                            {claimCount} {countLabel(claimCount, "claim", "claims")}
+                    <article key={doc.id} className="library-row -mx-3 px-3 hover:bg-bg focus-within:bg-bg">
+                        <div className="min-w-0">
+                          <h3 className="text-pretty text-lg font-medium leading-snug" translate="no">{doc.title}</h3>
+                          <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+                            <span translate="no">{doc.publisher}</span>
+                            <span className="first-letter:uppercase">{t(pretty(doc.type))}</span>
+                            <span className="tabular-nums">{doc.pages.length} {t("pages ·")} {claimCount} {countLabel(claimCount, "claim", "claims")}</span>
                           </p>
                         </div>
-                        <Button
+                        <div className="flex flex-wrap gap-x-2 text-sm tabular-nums md:flex-col md:gap-y-1">
+                          <span className="text-muted md:sr-only">{t("Published")}</span>
+                          {doc.publicationDate ? <time dateTime={doc.publicationDate}>{doc.publicationDate}</time> : <span className="text-amber-300">{t("Date unknown")}</span>}
+                        </div>
+                        <Button variant="ghost" className="justify-self-start px-0 text-accent underline-offset-4 hover:underline md:justify-self-end"
                           onClick={() => {
                             const firstEvidence = workspace.evidence.find((item) => item.documentId === doc.id);
                             openDocument(doc.id, firstEvidence?.page ?? 1);
                           }}
                         >
-                          <BookOpen size={16} />
+                          <BookOpen size={16} aria-hidden />
                           {t("Read document")}
                         </Button>
-                      </div>
-                    </Panel>
+                    </article>
                   );})}
                 </div>
               </Tabs.Content>
@@ -3627,7 +3628,7 @@ export function ProductDesk() {
               </Tabs.Content>
             </Tabs.Root>
           )}
-          {!home && <footer className="mt-8 flex items-start gap-2 border-t border-line pt-4 text-xs text-muted">
+          {!home && <footer className="mt-8 flex items-start gap-2 pt-4 text-xs text-muted">
             <ShieldCheck size={15} className="shrink-0" />
             <p>
               {locale === "vi" ? "Thông tin chờ người rà soát. Kết quả đến từ dịch vụ đồ thị hoặc tệp mẫu đã duyệt. Phân tích lịch sử yêu cầu ngày công bố." : locale === "zh" ? "陳述須經人工覆核。分析結果來自圖譜服務或已核准的重播檔案。歷史分析須有發布日期。" : "Claims await human review. Findings come from the graph service or an approved replay file. Historical analysis requires a publication date."}

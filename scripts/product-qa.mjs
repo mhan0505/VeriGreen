@@ -272,6 +272,17 @@ try {
   await page.getByRole("tab", { name: "Evidence 16", exact: true }).waitFor();
   assert.doesNotMatch(await page.locator("main").innerText(), /\b1 claims\b/);
   assert.match(await page.locator("main").innerText(), /\b1 claim\b/);
+  const library = page.locator('main article.library-row');
+  assert.equal(await library.count(), 5);
+  assert.deepEqual(await library.locator('time').evaluateAll(nodes => nodes.map(node => node.dateTime)), devPack.documents.map(doc => doc.publicationDate));
+  const search = page.getByRole('searchbox', {name:'Search workspace'});
+  await search.fill('2022/23');
+  assert.equal(await library.count(), 1);
+  await search.fill('no matching source title');
+  await page.getByText('No matching documents. Import a PDF or adjust your search.', {exact:true}).waitFor();
+  await search.clear();
+  assert.equal(await library.count(), 5);
+  checks.push('Document rows match all five publication dates and search restores the library after one or zero matches');
   await page.locator('[data-tour="source-choice"]').getByRole('button', {name:'Add my bond and source'}).click();
   await page.getByRole('heading', {name:'Add a green bond'}).waitFor();
   await page.keyboard.press('Escape');

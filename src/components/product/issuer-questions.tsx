@@ -25,7 +25,7 @@ export function IssuerQuestions({ locale, workspace, findings, onExport }: {
     return { ...row, key, text: drafts[key] ?? financingQuestion(row.financing, locale) ?? [row.metrics, row.dates, question].filter(Boolean).join("\n") };
   });
   const included = questions.filter(q => q.text.trim());
-  return <details data-issuer-questions className="mb-3 rounded-lg border border-line px-4 text-sm">
+  return <details data-issuer-questions className="text-sm">
     <summary className="py-3 text-accent">{title} · {rows.length}</summary>
     <p className="mb-3 text-xs text-muted">{l("Edit locally. Clear a question to omit it. Export before leaving this view; nothing is sent.", "Sửa tại đây. Xóa nội dung để bỏ qua câu hỏi. Xuất trước khi rời trang; ứng dụng không gửi thư.", "在本機編輯。清空問題即可略過。離開前請匯出；不會自動發送。")}</p>
     <select className="mb-3 min-h-11 rounded-md border border-line bg-surface p-2" aria-label={title} value={selected.id} onChange={e => setIssuer(e.target.value)}>
