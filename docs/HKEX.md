@@ -19,6 +19,8 @@ The server checks the echoed keyword, examines up to 20 rows on the first result
 
 The response distinguishes `partial` (limits or failed checks), `outside` (later items hidden), and an empty result. Invalid input returns 400; inaccessible or unrecognisable index pages return 503. Requests reject redirects, omit credentials, enforce a shared 12-second deadline and limit each HTML body to 1 MB. Each process coalesces concurrent searches for the same code, allows six different searches in flight and caches up to 64 public batches for five minutes (30 seconds when a detail failed). Client responses use `no-store`; the browser times out after 18 seconds.
 
+For a connection reset or premature socket closure, the server discards the response and retries the same public URL once after 350 ms, within the original 12-second deadline. HTTP denials, rate limits and malformed pages are never retried. An unavailable source cannot create a company link.
+
 ## Reproducible checks
 
 Run `node --experimental-strip-types --test src/lib/product/hkex.test.ts src/lib/product/monitoring.test.ts src/lib/product/signals.test.ts` for offline tests with synthetic HKEX markup. Live checks on 2027-01-01 included these development cases. They are examples, with no estimate of accuracy or completeness on other announcements.

@@ -187,6 +187,21 @@ export function readArticle(html: string, listing: Listing): HkexArticle {
 }
 
 async function getHtml(url: string, signal: AbortSignal) {
+  try {
+    return await readHtml(url, signal);
+  } catch (error) {
+    // A reset can occur before headers or partway through an article. Discard
+    // the incomplete response. Never replay a denial, rate limit or bad HTML.
+    const cause = error instanceof Error ? error.cause : undefined;
+    if (signal.aborted || !cause || typeof cause !== "object" || !("code" in cause) ||
+        (cause.code !== "ECONNRESET" && cause.code !== "UND_ERR_SOCKET")) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    signal.throwIfAborted();
+    return readHtml(url, signal);
+  }
+}
+
+async function readHtml(url: string, signal: AbortSignal) {
   const response = await fetch(url, {
     signal,
     redirect: "error",

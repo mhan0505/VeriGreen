@@ -179,6 +179,28 @@ const query = (params: string) =>
   hkexResponse(new Request(`https://example.org/api/hkex?${params}`));
 const html = (body: string) => new Response(body, { headers: { "Content-Type": "text/html" } });
 
+test("HKEX retries a reset once at the same URL and deadline, never an HTTP denial", async (t) => {
+  const attempts: { url: string; signal: RequestInit["signal"] }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    attempts.push({ url, signal: init.signal });
+    if (url.endsWith("=9573")) return new Response(null, { status: 429 });
+    if (url.endsWith("=9574")) return new Response(null, { status: 403 });
+    if (attempts.length === 1 || url.endsWith("=9572")) {
+      throw new TypeError("fetch failed", { cause: { code: "ECONNRESET" } });
+    }
+    return html((url === listing.url ? article : index).replaceAll("9182", "9571"));
+  });
+  const result = await (await query("code=9571")).json();
+  assert.equal(result.items[0].scope, "both");
+  assert.equal(attempts.length, 3);
+  assert.equal(attempts[0].url, attempts[1].url);
+  assert.ok(attempts[0].signal && attempts.every((a) => a.signal === attempts[0].signal));
+  for (const code of [9572, 9573, 9574]) {
+    assert.equal((await query(`code=${code}`)).status, 503);
+    assert.equal(attempts.filter((a) => a.url.endsWith(`=${code}`)).length, code === 9572 ? 2 : 1);
+  }
+});
+
 test("fixed outbound requests coalesce and project separate cutoffs without later evidence", async (t) => {
   const calls: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
