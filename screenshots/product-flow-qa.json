@@ -10,8 +10,10 @@
     "Synthetic SLL target, ESG disclosure and event cross-link in both directions; dates prevent look-ahead and demo exits cleanly",
     "Pinned AAHK source package loads with three documents and no claims",
     "DEV workspace exposes five pinned PDFs, 16 claims, 16 evidence rows and four links",
+    "Document rows match all five publication dates and search restores the library after one or zero matches",
     "Singular claim labels and add-bond flow are correct with existing holdings",
     "DEV loader opens D005 at the source page with its 2023 wording",
+    "Home and logo reopen the T2 landing page, resume keeps the PDF page, and reopening AAHK avoids duplicates in EN/VI/ZH-HK",
     "Plain-language topics replace rule codes in all four headings and the jump link moves keyboard focus to the T2 result",
     "A finding starts undecided and changing claims clears the previous choice and reason",
     "First result, unobstructed helper, EN/VI/ZH search fit and R2/R3/R4 localization at 1280x800",
@@ -47,6 +49,7 @@
     "Audit log records the document import and exports as verigreen-audit-v1 JSON",
     "Duplicate PDF copies and malformed uploads are rejected without replacing stored sources",
     "Image-only PDF offers three OCR models, shows real word scores, discards a preview and restores confirmed English OCR after reload",
+    "Home asks before replacing an existing portfolio; cancelling retains the uploaded PDF across reload and confirming opens the imported records",
     "First-run prompt appears in EN/VI/ZH-HK; the language choice persists across reload",
     "Bounded agent re-plans after tool results, compares once and stops at human handoff",
     "Step 6 retargets the guide to the PDF reader link, which opens the same cited PDF page as Open PDF",
@@ -65,6 +68,10 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"

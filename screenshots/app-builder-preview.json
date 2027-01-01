@@ -7,15 +7,15 @@
       "status": 200,
       "title": "VeriGreen",
       "hasCanvas": false,
-      "bodyTextLen": 945,
-      "bodyTextHash": "76b3725a553d2101be5d77a32b8ec3a4a22f42825fcae4775c96523c44bc2f7b",
+      "bodyTextLen": 935,
+      "bodyTextHash": "6b4b0f2e8d2bdc357c06f335f157cfcc865855e2402456d537f235155a447e8f",
       "bodyTextPrefix": "Skip to workspace VeriGreen Language English Tiếng Việt 繁體中文（香港）",
       "horizontalOverflow": false,
       "consoleErrors": [
         "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
       ],
       "pageErrors": [],
-      "screenshot": "screenshots/app-builder-preview.png"
+      "screenshot": "D:\\Hongkong AI agents\\baseproduct\\screenshots\\app-builder-preview.png"
     },
     "mobile": {
       "width": 390,
@@ -23,18 +23,18 @@
       "status": 200,
       "title": "VeriGreen",
       "hasCanvas": false,
-      "bodyTextLen": 879,
-      "bodyTextHash": "d3df8909942b4700294ba92a39b85127b7afc40df5fbde78408f74f7dea43bb1",
+      "bodyTextLen": 869,
+      "bodyTextHash": "5e80c96a3c7ee6c1d682113565f8705715929f4aa51f80ed30d26a465823de4a",
       "bodyTextPrefix": "Skip to workspace VeriGreen Language EN English Tiếng Việt 繁體中文（",
       "horizontalOverflow": false,
       "consoleErrors": [
         "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
       ],
       "pageErrors": [],
-      "screenshot": "screenshots/app-builder-preview-mobile.png"
+      "screenshot": "D:\\Hongkong AI agents\\baseproduct\\screenshots\\app-builder-preview-mobile.png"
     }
   },
   "brandWarnings": [],
   "authWarnings": [],
-  "verdictFile": "D:\\Hongkong AI agents\\baseproduct\\screenshots\\verigreen-dev.json"
+  "verdictFile": "D:\\Hongkong AI agents\\baseproduct\\screenshots\\app-builder-preview.json"
 }
