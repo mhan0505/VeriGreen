@@ -2,6 +2,16 @@
   "ok": true,
   "baseUrl": "http://127.0.0.1:8081/",
   "checks": [
+    "Monitoring opens with controls collapsed; declining sends nothing and direct approved replay needs no planner",
+    "History and browser traversal preserve the 5/4/2 document and 16/9/2 claim boundary; the August 2026 T2 case stays independent",
+    "Withdrawing graph permission also pauses the saved automatic schedule and preserves the HKT reminder",
+    "Historical comparison fits four widths in EN/VI/ZH-HK, with mobile dark monitoring and on-demand agent controls",
+    "A failed graph request keeps the previous dated success but excludes it from a different cutoff report",
+    "Live G9 and R3 share observations but keep separate human decisions and history, with a direct return to C008",
+    "A malformed news refresh shows an error while retaining the original retrieval time and links",
+    "HKMA confirmation resets on entity change, and two HKT timestamps plus source ID survive reload and monitoring export",
+    "HKEX rejects a different company, then records the confirmed 01747 decision, article ID, excerpt status and both timestamps",
+    "Legacy monitoring import keeps retrieval unknown and hides a late KPI in both exports through the day before publication, independently of bond history",
     "Library filters intersect type and date, handle inverted ranges, and leave the scoped overview and its queue intact",
     "C006 direct review shows matched text, pending review and unknown freshness. Browser Back/Forward restores the citation and unsaved note",
     "C006 retains both reasons after reload: needs review 16 → 16 → 15, pending human review 16 → 15 → 15",
@@ -27,6 +37,7 @@
     "Pinned DEV replay loads four approved findings; R4 is UNVERIFIED/NEEDS_REVIEW and no alert is YES",
     "Issuer questions can be edited and exported with source references for open items only",
     "C002 highlights across line breaks, opens PDF table and returns to exact button and scroll offset",
+    "An edited question survives opening the cited PDF and returning to the same comparison",
     "A finding opens its cited claim in the source PDF at the evidence page",
     "Local evidence questions retrieve the split, T2 change and estimated emissions and open p.10",
     "Vietnamese and Traditional Chinese print views retain the source wording and ISIN",
@@ -73,6 +84,7 @@
     "Findings reason and next action localize correctly in EN, VI and ZH-HK",
     "Six-step guide gates Next; declined consent sends no plan, acceptance completes one cycle; a simulated invalid scheduled plan pauses auto-run without advancing the due date",
     "Helper also explains a selected evidence quote with its document and page context",
+    "Saved monitoring cycles expose the HKT run time and individual tool steps on demand",
     "Quick guide reopens the tour from step 1 and can be skipped",
     "Interactive guide stays inside a 390 px viewport without covering its control",
     "Without a model key the helper stays on the glossary and states that live AI is not configured",
@@ -81,6 +93,14 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
