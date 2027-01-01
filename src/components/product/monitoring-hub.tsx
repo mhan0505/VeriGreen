@@ -45,6 +45,7 @@ import { hkexSource, hkexText } from "../../lib/product/hkex-copy";
 import { officialArticle } from "../../lib/product/hkex";
 
 type Props = {
+  initialCode?: string;
   locale: MonitorLocale;
   storagePrefix: string;
   workspace: Workspace;
@@ -368,6 +369,7 @@ function TenantMonitor(props: Props) {
 }
 
 function Board({
+  initialCode,
   locale,
   workspace,
   storagePrefix,
@@ -665,6 +667,7 @@ function Board({
       {!demo && (
         <HkexLookup
           key={cutoff}
+          initialCode={initialCode}
           locale={locale}
           cutoff={cutoff}
           rows={rows}

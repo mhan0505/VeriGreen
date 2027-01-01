@@ -168,7 +168,7 @@ export async function checkReporting({browser,baseUrl,checks,observe,output,pref
     await find('[data-section-menu]:focus').waitFor();
     await page.keyboard.press('Tab'); await page.keyboard.press('Escape');
     await find('[data-section-menu][aria-expanded=false]:focus').waitFor();
-    assert.match(await menu.innerText(),/Reporting.*Audit trail/);
+    assert.match(await menu.innerText(),/Reporting.*Activity and decisions/);
     checks.push('Mobile section menu names group and destination, supports Space, Tab, Shift+Tab and restores focus on Escape');
     for (const key of ['audit','reports','export','storage','data','system']) {
       await page.setViewportSize({width:1280,height:800});

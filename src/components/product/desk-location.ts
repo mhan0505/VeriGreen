@@ -10,9 +10,9 @@ export const sections = {
 } as const;
 export type View = keyof typeof sections;
 export const destinations = {
-  overview: 'Overview', bonds: 'Bonds & Watchlist', documents: 'Source documents', claims: 'Evidence & claims', reviews: 'Review queue',
-  agent: 'Monitoring overview', findings: 'Findings & alerts', history: 'Historical comparison', monitor: 'SLL & ESG',
-  report: 'Reports', audit: 'Audit trail', export: 'Evidence export', storage: 'Storage & backup', data: 'Data import / export', system: 'System status',
+  overview: 'Overview', bonds: 'Bonds & Watchlist', documents: 'Source documents', claims: 'Claims and sources', reviews: 'Items to review',
+  agent: 'Monitor disclosures', findings: 'Findings & alerts', history: 'Compare past reviews', monitor: 'SLL & ESG',
+  report: 'Reports', audit: 'Activity and decisions', export: 'Export evidence', storage: 'What’s saved here', data: 'Import or export records', system: 'Service availability',
 } satisfies Record<View, string>;
 
 export const groups: [string, View[]][] = [

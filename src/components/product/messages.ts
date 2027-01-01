@@ -8,6 +8,18 @@ const rows = `Resolved|Đã xử lý|已解決
 Original automated result|Kết quả tự động ban đầu|原始自動分析結果
 Green bond disclosure workspace|Không gian rà soát công bố trái phiếu xanh|綠色債券披露工作台
 Home|Trang chủ|首頁
+Claims and sources|Thông tin và nguồn trích dẫn|陳述及出處
+Items to review|Thông tin cần rà soát|待覆核項目
+Monitor disclosures|Giám sát công bố|監察披露
+Compare past reviews|So sánh các lần rà soát|比較歷次覆核
+Activity and decisions|Thao tác và quyết định|操作及決定紀錄
+Export evidence|Tải bằng chứng|匯出證據
+What’s saved here|Dữ liệu đã lưu trên máy|本機已儲存的資料
+Import or export records|Nhập hoặc xuất hồ sơ|匯入或匯出紀錄
+Service availability|Tình trạng dịch vụ|服務狀態
+Pause automatic reviews before changing the monitoring objective?|Tạm dừng chạy tự động trước khi đổi mục tiêu giám sát?|更改監察目標前，是否暫停自動覆核？
+Add the bond first. You can check the PDF details next.|Thêm trái phiếu trước. Bạn sẽ kiểm tra thông tin PDF ở bước tiếp theo.|請先新增債券，再核對 PDF 詳情。
+Choose another PDF|Chọn PDF khác|選擇其他 PDF
 Overview|Tổng quan|概覽
 Bonds & Watchlist|Trái phiếu và danh sách theo dõi|債券及監察清單
 Settings|Cài đặt|設定

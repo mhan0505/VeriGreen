@@ -112,6 +112,82 @@ async function replaceFromHome(page, accept) {
 try {
   const scheduleKey = "verigreen.monitoring-schedule.v1";
   if (!process.argv.includes('--guide-only')) {
+  const entry = await browser.newPage({ viewport: {width:390, height:844} });
+  observe(entry);
+  const requests = [];
+  entry.on('request', r => {
+    if (r.method() === 'POST' || r.url().includes('/api/hkex?')) requests.push(new URL(r.url()).pathname);
+  });
+  await entry.goto(baseUrl);
+  const draft = entry.locator('#home-objective:enabled');
+  await draft.waitFor();
+  for (const language of ['vi','zh','en']) {
+    await entry.locator('header select').selectOption(language);
+    await entry.locator(`html[lang="${language==='zh'?'zh-HK':language}"]`).waitFor();
+    await entry.setViewportSize({width:320,height:681});
+    await draft.fill('00000');
+    await draft.press('Enter');
+    await entry.locator('#home-error').waitFor();
+    await noOverflow(entry);
+  }
+  await draft.fill('1747');
+  await entry.locator('[data-home-continue]').click();
+  await entry.waitForURL('**/?section=sll-esg');
+  assert.equal(await entry.locator('[data-hkex-code]:focus').inputValue(), '01747');
+  assert.deepEqual(requests, []);
+  checks.push('Home rejects zero codes in all three languages and focuses the padded HKEX code without searching');
+  await entry.locator('[data-brand-home]').click();
+  await draft.fill('review');
+  await draft.press('Enter');
+  await entry.locator('#home-error').waitFor();
+  const goal = 'Compare project allocations across the two latest reports';
+  await draft.fill(goal);
+  await draft.press('Enter');
+  await entry.waitForURL('**/?section=monitoring');
+  const objective = entry.locator('[data-tour=agent-objective]:focus');
+  assert.equal(await objective.inputValue(),goal);
+  await entry.setViewportSize({width:1024,height:768});
+  await entry.locator('header select').selectOption('vi');
+  await entry.locator('html[lang=vi]').waitFor();
+  assert.ok(await entry.locator('[data-tour=agent-objective]').evaluate(el => el.clientWidth >= 320));
+  await noOverflow(entry);
+  await entry.locator('header select').selectOption('en');
+  await entry.setViewportSize({width:320,height:681});
+  await entry.locator('[data-run-options]').getByRole('button',{name:'Explore AAHK example'}).click();
+  await entry.locator('[data-tour=run-agent-cycle]:enabled').waitFor();
+  assert.equal(await objective.inputValue(),goal);
+  assert.deepEqual(requests, []);
+  await noOverflow(entry);
+  checks.push('Home validates the objective, opens monitoring and retains the private draft after adding sample sources without running AI');
+  await entry.close();
+  const pdfEntry = await browser.newPage({viewport:{width:390,height:844}});
+  observe(pdfEntry);
+  await pdfEntry.goto(baseUrl);
+  const fileName = 'D001_AAHK_Framework.pdf';
+  const attach = pdfEntry.locator('[data-home-pdf]:enabled');
+  await attach.setInputFiles(join(root,'public/pilot',fileName));
+  const modal = pdfEntry.getByRole('dialog');
+  await modal.getByText(fileName,{exact:false}).waitFor();
+  await modal.locator('[name=issuer]').fill('Airport Authority');
+  await modal.locator('[name=name]').fill('PDF-first review');
+  await modal.getByRole('button',{name:'Save',exact:true}).click();
+  await modal.getByRole('button',{name:'Read and save PDF'}).click();
+  await pdfEntry.locator('.document-page').waitFor({timeout:45000});
+  await pdfEntry.locator('[data-brand-home]').click();
+  await pdfEntry.locator('[data-resume-workspace]').waitFor();
+  await attach.setInputFiles(join(root,'public/pilot',fileName));
+  await modal.getByRole('button',{name:'Choose another PDF'}).click();
+  assert.equal(await modal.locator('input[name=pdf]').inputValue(),'');
+  await pdfEntry.keyboard.press('Escape');
+  await modal.waitFor({state:'hidden'});
+  await pdfEntry.close();
+  checks.push('Home carries a PDF through bond creation, opens the saved document and allows changing the file for an existing issuer');
+  if (process.argv.includes('--home-only')) {
+    assert.deepEqual(applicationErrors, []);
+    console.log(checks);
+    await browser.close();
+    process.exit(0);
+  }
   await checkReporting({browser,baseUrl,checks,observe,output,prefix,noOverflow,exported});
   if (process.argv.includes('--reporting-only')) {
     assert.deepEqual(applicationErrors, []);
@@ -765,7 +841,7 @@ try {
   });
   await reviewPage.evaluate(() => {
     const digest = SubtleCrypto.prototype.digest;
-    SubtleCrypto.prototype.digest = function(...args) {
+    SubtleCrypto.prototype.digest = function() {
       SubtleCrypto.prototype.digest = digest;
       return Promise.reject(new Error('QA: digest unavailable'));
     };

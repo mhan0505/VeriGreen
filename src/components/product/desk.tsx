@@ -741,6 +741,9 @@ export function ProductDesk() {
   const [pageNumber, setPageNumber] = useState(1);
   const [selection, setSelection] = useState("");
   const [dialog, setDialog] = useState<DialogName>(null);
+  const [homePdf, setHomePdf] = useState<File | null>(null);
+  const [lookupCode, setLookupCode] = useState('');
+  const [focusObjective, setFocusObjective] = useState(false);
   const [claimScope, setClaimScope] = useState<Claim["scope"]>("UNKNOWN");
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [ocrLanguage, setOcrLanguage] = useState<OcrLanguage>("eng");
@@ -828,6 +831,18 @@ export function ProductDesk() {
   }));
   const cycleActive = useRef(false);
   const [runningCycle, setRunningCycle] = useState(false);
+  useEffect(() => {
+    if (home || view !== 'monitor') setLookupCode('');
+    if (!focusObjective) return;
+    if (home || view !== 'agent' || !optionsOpen) {
+      setFocusObjective(false);
+    } else if (agentUI && !busy) {
+      const field = document.querySelector<HTMLTextAreaElement>('[data-tour="agent-objective"]');
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: 'center', behavior: 'instant' });
+      setFocusObjective(false);
+    }
+  }, [home, view, optionsOpen, agentUI, focusObjective, busy]);
   // Load the audit log and schedule after mount: reading localStorage during
   // render would differ between the server HTML and the first client render.
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
@@ -1047,6 +1062,9 @@ export function ProductDesk() {
     setReportSelection(null);
     setReportOutput(null);
     setHome(true);
+    setHomePdf(null);
+    setAgentGoal(null);
+    setLookupCode('');
     setStorageReady(false);
     setAnalysis(null);
     setLatest(null);
@@ -1495,7 +1513,10 @@ export function ProductDesk() {
         reviews: [...workspace.reviews, ...pack.reviews],
       });
       if (workspace.documents.length === 0) setAsOfDate("2025-12-31");
-      enterLibrary();
+      if (!home && view === 'agent' && customGoal && !workspace.documents.length && guide !== 'steps') {
+        setOptionsOpen(true);
+        setFocusObjective(true);
+      } else enterLibrary();
       setBondId(pack.bonds[0]?.id ?? "all");
       recordAudit("workspace.import", `pack=DEV documents=${pack.documents.length} claims=${pack.claims.length}`);
       setNotice("Loaded the AAHK DEV sample: 5 documents, 16 claims.");
@@ -1568,6 +1589,21 @@ export function ProductDesk() {
   function startOwnDocuments() {
     // The bond form chains into upload. Existing instruments use Import PDF.
     setDialog("bond");
+  }
+
+  function setupMonitoring(objective: string) {
+    // An existing timer must never send a newly entered draft for review.
+    if (schedule.autoRun) {
+      if (!window.confirm(t('Pause automatic reviews before changing the monitoring objective?'))) return;
+      const paused = setAutoRun(schedule, false);
+      setSchedule(paused);
+      saveSchedule(paused, tenant.storagePrefix);
+    }
+    setAgentGoal(objective);
+    switchView('agent');
+    setOptionsOpen(true);
+    navigateHome(false);
+    setFocusObjective(true);
   }
 
   async function runAnalysis(keepAgentView = false, consentOverride = false, agentAnalyze?: AgentAnalyze) {
@@ -2537,7 +2573,7 @@ export function ProductDesk() {
         setNotice("Bond added. Identity awaits source review.");
         nextDialog = "upload";
       } else if (dialog === "upload") {
-        const file = data.get("pdf");
+        const file = homePdf ?? data.get("pdf");
         if (!(file instanceof File) || !file.size) throw new Error(t("Choose a PDF to import."));
         const result = await readPdf(file, setBusy);
         if (workspace.documents.some((doc) => doc.sha256 === result.sha256))
@@ -2565,6 +2601,8 @@ export function ProductDesk() {
           { documentId: document.id, file },
         );
         recordAudit("document.import", `doc=${document.id} pages=${document.pages.length} textPages=${document.pages.filter((page) => page.text.trim()).length}`);
+        if (home) navigateHome(false);
+        setHomePdf(null);
         openDocument(document.id);
         setNotice(
           result.pages.some((page) => page.text.trim())
@@ -3020,7 +3058,10 @@ export function ProductDesk() {
           </div>}
           {!home && saveState !== "idle" && <p role="status" data-workspace-save={saveState} className="my-1 text-xs text-muted">{t(saveState === "saving" ? "Saving records…" : saveState === "saved" ? "Records saved in this browser" : "Could not save. Check browser storage and retry.")}</p>}
           {home ? (
-            <StartReview locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot}
+            <StartReview key={tenant.tenantKey} locale={locale} disabled={disabled} add={startOwnDocuments} sample={importDevPack} pilot={importPilot}
+              setup={setupMonitoring}
+              lookup={code => { setLookupCode(code); switchView('monitor'); navigateHome(false); }}
+              attach={file => { setHomePdf(file); setDialog(workspace.issuers.length ? 'upload' : 'bond'); }}
               restore={home ? importRecords : undefined}
               resume={canResume ? () => {
                 if (!hasPortfolio) switchView("monitor");
@@ -3034,6 +3075,9 @@ export function ProductDesk() {
                   <ArrowLeft size={16} />
                   {returnView ? t("Back to previous view") : t("Back to library")}
                 </Button>
+                {customGoal && returnView !== 'agent' && <Button onClick={() => {
+                  switchView('agent'); setOptionsOpen(true); setFocusObjective(true);
+                }}>{t('Monitoring objective')} <ArrowRight size={16} aria-hidden /></Button>}
               </div>
               <Panel>
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -3325,7 +3369,7 @@ export function ProductDesk() {
               <Tabs.Content value="monitor">
                 <Suspense fallback={<Panel role="status">{t("Restoring your workspace…")}</Panel>}>
                   {/* Live monitoring has its own Hong Kong cutoff; a historical bond replay must not hide new releases. */}
-                  <MonitoringHub locale={locale} workspace={workspace} storagePrefix={tenant.storagePrefix} />
+                  <MonitoringHub locale={locale} workspace={workspace} storagePrefix={tenant.storagePrefix} initialCode={lookupCode} />
                 </Suspense>
               </Tabs.Content>
               <Tabs.Content value="agent">
@@ -3358,7 +3402,7 @@ export function ProductDesk() {
                     </div>
                     <Badge accent>{workspace.documents.length ? t("Ready for a review cycle") : t("Waiting for sources")}</Badge>
                   </div>
-                  <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                  <div className={`mt-5 grid gap-4 ${workspace.documents.length ? 'lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end' : ''}`}>
                     <Field label={t("Monitoring objective")} hint={agentText?.privacy}>
                       <Textarea data-tour="agent-objective" disabled={runningCycle || !agentUI} value={agentGoal} minLength={8} maxLength={500} aria-invalid={!!agentUI && agentGoal.trim().length < 8} onChange={(event) => setAgentGoal(event.target.value)} />
                     </Field>
@@ -4019,6 +4063,7 @@ export function ProductDesk() {
         onOpenChange={(open) => {
           if (!busy && !open) {
             setDialog(null);
+            setHomePdf(null);
             setError("");
           }
         }}
@@ -4267,6 +4312,7 @@ export function ProductDesk() {
           )}
           {dialog === "bond" && (
             <>
+              {homePdf && <p className="break-words text-sm text-accent">{homePdf.name} · {t('Add the bond first. You can check the PDF details next.')}</p>}
               <Field label={t("Legal issuer name")}>
                 <Input name="issuer" required maxLength={250} placeholder={t("Issuer legal entity")} />
               </Field>
@@ -4288,9 +4334,12 @@ export function ProductDesk() {
           )}
           {dialog === "upload" && (
             <>
-              <Field label={t("PDF file")}>
+              {homePdf ? <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 break-words text-sm font-medium">{t('PDF file')}: {homePdf.name}</span>
+                <Button disabled={disabled} onClick={() => setHomePdf(null)}>{t('Choose another PDF')}</Button>
+              </div> : <Field label={t("PDF file")}>
                 <Input name="pdf" type="file" accept="application/pdf,.pdf" required />
-              </Field>
+              </Field>}
               <Field label={t("Issuer")}>
                 <select
                   name="issuerId"

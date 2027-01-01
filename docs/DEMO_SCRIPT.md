@@ -8,6 +8,8 @@ Start in an empty browser workspace. Choose English, Tiếng Việt or 繁體中
 
 On the home page, choose **Explore AAHK example** for the [prepared workspace](../public/pilot/workspace.dev.json) with five PDFs and 16 cited claims. **Open 3 PDFs** is a separate AAHK exercise for practising extraction. For your own documents, **Add bond → Save** opens the PDF upload form automatically.
 
+You can also begin with **Import PDF**. If you have no issuer yet, enter the bond details first. The selected file stays attached for you to check before saving. To start with a question, enter “Compare the last two reports” and choose **Set up monitoring**. Add a source or choose the AAHK example, check the objective and date, then choose **Run monitoring cycle**. Entering a stock code such as `01747` instead opens the HKEX form. Check the code and cutoff before searching.
+
 In **Findings**, set **Replay as-of date** to `2025-12-31`, choose **Run analysis** and review the graph consent prompt. An exact match tries the bundled file first. If that file is unavailable, the app can send the filtered request to the configured graph service. Check **Findings source** to see which returned the result; **Check graph connection** only tests service availability.
 
 Select a finding by topic:

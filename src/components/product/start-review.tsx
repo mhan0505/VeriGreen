@@ -1,4 +1,6 @@
-import { ArrowRight, ArrowUpRight, FilePlus2, Files, Leaf, ShieldCheck, Upload } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ArrowUpRight, Files, Leaf, Paperclip, Plus, ShieldCheck, Upload } from "lucide-react";
+import { stockCode } from "@/lib/product/hkex";
 import { Button } from "@/components/ui/product";
 import { translate, type Locale } from "./messages";
 import { T2Update } from "./t2-update";
@@ -22,25 +24,62 @@ const sources = [
   { year: 2025, amount: 6177, pdf: "D003_AAHK_Report_2024_25.pdf" },
 ];
 
-export function StartReview({ locale, disabled, add, sample, pilot, monitor, restore, resume }: {
+export function StartReview({ locale, disabled, add, sample, pilot, monitor, restore, resume, attach, setup, lookup }: {
   locale: Locale; disabled: boolean; add: () => void; sample: () => void; pilot: () => void; monitor: () => void;
+  attach: (file: File) => void;
+  setup: (objective: string) => void;
+  lookup: (code: string) => void;
   restore?: (file: File) => void;
   resume?: () => void;
 }) {
   const t = (s: string) => translate(locale, s);
   const l = (en: string, vi: string, zh: string) => locale === "vi" ? vi : locale === "zh" ? zh : en;
-  return <div className="space-y-6 lg:space-y-9 lg:pt-3">
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="min-w-0 flex-auto sm:flex-1 sm:basis-96">
+  const [draft, setDraft] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const objective = draft.trim();
+  const numeric = /^\d+$/.test(objective);
+  return <div className="space-y-6 lg:space-y-8 lg:pt-3">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{l("Review a green bond", "Rà soát trái phiếu xanh", "覆核綠色債券")}</h2>
-        <p className="mt-2 text-muted">{l("Compare disclosures, check the original pages and decide what to ask the issuer.", "So sánh các kỳ công bố, kiểm tra trang gốc rồi chọn câu hỏi cho tổ chức phát hành.", "比對各期披露，查閱原文，再決定向發行人查詢甚麼。")}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>button]:grow">
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>*]:grow">
         {resume && <Button variant="primary" data-resume-workspace onClick={resume}>
           {t("Resume workspace")} <ArrowRight size={17} aria-hidden />
         </Button>}
-        <Button disabled={disabled} onClick={add}><FilePlus2 size={17} aria-hidden />{t("Add bond")}</Button>
+        <Button variant={resume ? 'secondary' : 'primary'} disabled={disabled} onClick={add}><Plus size={17} aria-hidden />{t("Add bond")}</Button>
+        <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold text-accent hover:bg-surface-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent has-[:disabled]:opacity-50">
+          <Paperclip size={16} aria-hidden />{t("Import PDF")}
+          <input data-home-pdf type="file" className="sr-only" accept="application/pdf,.pdf" disabled={disabled} onChange={event => {
+            const file = event.currentTarget.files?.[0];
+            if (file) attach(file);
+            event.currentTarget.value = '';
+          }} />
+        </label>
+        </div>
       </div>
+      <form className="space-y-2" onSubmit={event => {
+        event.preventDefault();
+        if (disabled) return;
+        const code = stockCode(objective);
+        if (code) lookup(code);
+        else if (numeric || objective.length < 8) {
+          setInvalid(true);
+          event.currentTarget.querySelector('input')?.focus();
+        } else setup(objective);
+      }}>
+        <label htmlFor="home-objective" className="block text-sm font-medium">{l("What should the AI agent check? You can also enter an HKEX stock code.", "Bạn muốn trợ lý AI kiểm tra điều gì? Bạn cũng có thể nhập mã cổ phiếu HKEX.", "想請 AI 智能體核對甚麼？亦可輸入港交所股份代號。")}</label>
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-control p-1 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
+          <input id="home-objective" className="min-h-11 min-w-0 flex-1 basis-60 bg-transparent px-3 text-base outline-none placeholder:text-muted" value={draft} maxLength={500} autoComplete="off" disabled={disabled}
+            placeholder={l("Compare the last two reports", "So sánh hai báo cáo gần nhất", "比較最近兩份報告")}
+            onChange={event => { setDraft(event.target.value); setInvalid(false); }} aria-invalid={invalid} aria-describedby={invalid ? 'home-error' : undefined} />
+          <Button type="submit" disabled={disabled} className="max-sm:w-full" data-home-continue>
+            {numeric ? l('Open HKEX lookup','Mở tra cứu HKEX','前往港交所查詢') : l('Set up monitoring','Thiết lập giám sát','設定監察')} <ArrowRight size={17} aria-hidden />
+          </Button>
+        </div>
+        {invalid && <p role="alert" id="home-error" className="text-sm text-rose-300">{numeric
+          ? l('Enter a stock code from 1 to 99999, for example 01747.', 'Nhập mã cổ phiếu từ 1 đến 99999, ví dụ 01747.', '請輸入 1 至 99999 的股份代號，例如 01747。')
+          : l('Describe the check in at least 8 characters, or enter a stock code.', 'Nhập yêu cầu từ 8 ký tự trở lên hoặc nhập mã cổ phiếu.', '請用最少 8 個字元描述核對事項，或輸入股份代號。')}</p>}
+      </form>
     </div>
     <section aria-labelledby="example-title" className="case-grid">
       <div className="flex min-w-0 flex-col items-start justify-center gap-4 lg:py-4">
@@ -54,7 +93,7 @@ export function StartReview({ locale, disabled, add, sample, pilot, monitor, res
             <span className="text-xs text-muted">PDF · {l("p. 10", "tr. 10", "第 10 頁")}</span>
           </a>)}
         </div>
-        <Button variant={resume ? "secondary" : "primary"} disabled={disabled} data-tour="load-dev" onClick={sample}>{t("Explore AAHK example")}</Button>
+        <Button disabled={disabled} data-tour="load-dev" onClick={sample}>{t("Explore AAHK example")}</Button>
         <p className="-mt-1 text-sm text-muted">{l("5 PDFs, 16 cited claims and saved results for three dates", "5 PDF, 16 thông tin có nguồn và kết quả mẫu cho 3 ngày chốt", "5 份 PDF、16 項附引文陳述及 3 個日期的已儲存示例結果")}</p>
       </div>
       <figure className="relative order-first aspect-[2.15] md:order-last md:aspect-auto">

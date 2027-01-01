@@ -20,11 +20,13 @@ import {
 import { validDay, type MonitorRow } from "../../lib/product/monitoring";
 
 export function HkexLookup({
+  initialCode,
   locale,
   cutoff,
   rows,
   select,
 }: {
+  initialCode?: string;
   locale: MonitorLocale;
   cutoff: string;
   rows: MonitorRow[];
@@ -32,7 +34,7 @@ export function HkexLookup({
 }) {
   const t = hkexText(locale);
   const common = monitorText(locale);
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialCode ?? '');
   const [results, setResults] = useState<HkexResults>();
   const [error, setError] = useState<"invalid" | "failed">();
   const [busy, setBusy] = useState(false);
@@ -97,6 +99,7 @@ export function HkexLookup({
           {common("stockCode")}
           <Input
             data-hkex-code
+            autoFocus={!!initialCode}
             inputMode="numeric"
             autoComplete="off"
             placeholder="01747"
