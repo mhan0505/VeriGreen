@@ -14,6 +14,7 @@ import { Route as ApiAgentPlanRouteImport } from './routes/api/agent-plan'
 import { Route as ApiExplainRouteImport } from './routes/api/explain'
 import { Route as ApiExtractRouteImport } from './routes/api/extract'
 import { Route as ApiHkexRouteImport } from './routes/api/hkex'
+import { Route as ApiMonitorRouteImport } from './routes/api/monitor'
 import { Route as ApiReportRouteImport } from './routes/api/report'
 import { Route as ApiSignalsRouteImport } from './routes/api/signals'
 
@@ -42,6 +43,11 @@ const ApiHkexRoute = ApiHkexRouteImport.update({
   path: '/api/hkex',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMonitorRoute = ApiMonitorRouteImport.update({
+  id: '/api/monitor',
+  path: '/api/monitor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiReportRoute = ApiReportRouteImport.update({
   id: '/api/report',
   path: '/api/report',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/api/explain': typeof ApiExplainRoute
   '/api/extract': typeof ApiExtractRoute
   '/api/hkex': typeof ApiHkexRoute
+  '/api/monitor': typeof ApiMonitorRoute
   '/api/report': typeof ApiReportRoute
   '/api/signals': typeof ApiSignalsRoute
 }
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/api/explain': typeof ApiExplainRoute
   '/api/extract': typeof ApiExtractRoute
   '/api/hkex': typeof ApiHkexRoute
+  '/api/monitor': typeof ApiMonitorRoute
   '/api/report': typeof ApiReportRoute
   '/api/signals': typeof ApiSignalsRoute
 }
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/api/explain': typeof ApiExplainRoute
   '/api/extract': typeof ApiExtractRoute
   '/api/hkex': typeof ApiHkexRoute
+  '/api/monitor': typeof ApiMonitorRoute
   '/api/report': typeof ApiReportRoute
   '/api/signals': typeof ApiSignalsRoute
 }
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/api/explain'
     | '/api/extract'
     | '/api/hkex'
+    | '/api/monitor'
     | '/api/report'
     | '/api/signals'
   fileRoutesByTo: FileRoutesByTo
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/api/explain'
     | '/api/extract'
     | '/api/hkex'
+    | '/api/monitor'
     | '/api/report'
     | '/api/signals'
   id:
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/api/explain'
     | '/api/extract'
     | '/api/hkex'
+    | '/api/monitor'
     | '/api/report'
     | '/api/signals'
   fileRoutesById: FileRoutesById
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   ApiExplainRoute: typeof ApiExplainRoute
   ApiExtractRoute: typeof ApiExtractRoute
   ApiHkexRoute: typeof ApiHkexRoute
+  ApiMonitorRoute: typeof ApiMonitorRoute
   ApiReportRoute: typeof ApiReportRoute
   ApiSignalsRoute: typeof ApiSignalsRoute
 }
@@ -158,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHkexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/monitor': {
+      id: '/api/monitor'
+      path: '/api/monitor'
+      fullPath: '/api/monitor'
+      preLoaderRoute: typeof ApiMonitorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/report': {
       id: '/api/report'
       path: '/api/report'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiExplainRoute: ApiExplainRoute,
   ApiExtractRoute: ApiExtractRoute,
   ApiHkexRoute: ApiHkexRoute,
+  ApiMonitorRoute: ApiMonitorRoute,
   ApiReportRoute: ApiReportRoute,
   ApiSignalsRoute: ApiSignalsRoute,
 }
