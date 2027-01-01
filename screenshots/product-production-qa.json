@@ -2,6 +2,15 @@
   "ok": true,
   "baseUrl": "https://baseproduct.vercel.app/",
   "checks": [
+    "All 15 workspace destinations accept Enter, identify the active section, focus the heading and support Back/Forward",
+    "System status separates seven services, unchecked operations and a dated graph response",
+    "Report selection and Evidence export share bond, search, cutoff and only complete comparisons through print and history",
+    "Storage inventory checks eleven areas and linked PDFs, retries and timestamps only a matching workspace export request",
+    "Blocked audit write retries without overwriting stored actions, keeps the latest 500 and excludes review text",
+    "Audit evidence opens page 10 and restores focus; reviewer history survives while stale findings stay outside exports",
+    "Unreadable action log stays byte-identical through export and retry, independently of reviewer decisions",
+    "Mobile section menu names group and destination, supports Space, Tab, Shift+Tab and restores focus on Escape",
+    "Six reporting and settings pages fit 252 combinations of three languages, two themes and seven widths from 320 to 1600 px",
     "Monitoring opens with controls collapsed; declining sends nothing and direct approved replay needs no planner",
     "History and browser traversal preserve the 5/4/2 document and 16/9/2 claim boundary; the August 2026 T2 case stays independent",
     "Withdrawing graph permission also pauses the saved automatic schedule and preserves the HKT reminder",
@@ -65,8 +74,11 @@
     "Extraction dialog shows page budget and estimate before starting; one page runs, records a full run snapshot and saves review-pending claims",
     "Each extracted claim shows its extraction run, batch, model and prompt version",
     "Identical page, model, prompt and rules replay from cache at zero cost without duplicating claims",
+    "Changing search during generation hides the original report until its selection matches again",
+    "Report save retry uses the original generated Markdown and a single model request after a blocked write",
     "Generated report prints its source and decision log and returns to the saved report",
     "Report is generated from selected claims, cites document and page, keeps unreviewed claims pending and exports with its prompt version",
+    "Saved report opens, downloads and prints its original content and time after reload and a cutoff change",
     "Report snapshot survives a reload and the report tab fits a 390px viewport",
     "Cancelling the first upload and reloading preserves the newly created bond with zero documents",
     "PDF.js extracts a real uploaded PDF and persists both page text and original PDF bytes across reload",
@@ -93,6 +105,10 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
+    {
+      "url": "https://grok.com/grok-app-builder/extensions.js",
+      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
+    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
