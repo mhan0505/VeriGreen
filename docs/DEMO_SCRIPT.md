@@ -56,7 +56,7 @@ Check **Exception summary** as you change the selection. The app builds this bri
 
 With a model configured, check **Selected source passages** against the cited pages. In `report-v6`, the model ranks numbered excerpts. The app validates the IDs, allows one budgeted retry for an invalid selection and adds the source wording and citations. Check the bond name and ISIN. In the **Source and decision log**, a pending finding shows only the machine proposal and review state. A recorded decision adds the effective alert. Choose **Print / Save PDF** to print locally.
 
-In **Evidence**, try the local T2 and emissions questions. Open the cited pages to check +HK$126 million (+2.08%) and the change in estimated avoided emissions of −400 tCO₂e/year (−2.29%). In a fresh workspace expand **AAHK 2026** to compare the completion estimates on either side of the 28 August release. Both tables retain the March 2025 allocation date. This curated comparison is separate from the graph.
+In **Evidence**, try the local T2 and emissions questions. Open the cited pages to check +HK$126 million (+2.08%) and the change in estimated avoided emissions of −400 tCO₂e/year (−2.29%). In a fresh workspace expand **AAHK 2026** to compare the completion estimates on either side of the 28 August release. Both tables retain the March 2025 allocation date. This deterministic comparison is separate from the graph.
 
 For a local Markdown export, use **Evidence → Export report**. **Export records** includes page text and review history; keep uploaded PDFs separately. The **Audit log** has its own JSON export.
 

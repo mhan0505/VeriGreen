@@ -1,7 +1,11 @@
 import type { Locale } from "./messages.ts";
+import { extractT2Page } from "../../lib/product/t2-extract.ts";
+import { T2_PAGE_TEXT_202425, T2_PAGE_TEXT_202526 } from "./t2-page-text.ts";
 
-// Selected T2 Concourse cells from the English SFT reports, p. 10. Availability
-// is based on the Sustainability Report package, not the standalone PDF upload.
+// Selected T2 Concourse cells from the English SFT reports, p. 10. The values
+// below are parsed deterministically from the included page-10 text; the
+// reports are not fetched or watched live. Availability is based on the
+// Sustainability Report package release, not the standalone PDF upload.
 const airport = "https://www.hongkongairport.com";
 const sustainability = `${airport}/iwov-resources/file/sustainability`;
 const report = `${sustainability}/environment/sustainable-finance/AAHK_Sustainable_Finance_Transactions_Annual_Report_`;
@@ -14,7 +18,7 @@ export const t2Sources = {
   financingExcerpt: "For details on new funding versus refinancing for Eligible Projects, see previous SFTs Annual Reports.",
 } as const;
 
-type T2Record = Readonly<{
+export type T2Record = Readonly<{
   edition: string;
   page: string;
   packageRelease: string;
@@ -22,27 +26,36 @@ type T2Record = Readonly<{
   status: string;
   allocationAsOf: string;
   bond2023HKDm: number;
+  bond2022HKDm: number | null;
+  provenance: Readonly<{ method: "deterministic-page-text"; page: number; digest: string }>;
 }>;
 
+function record(
+  edition: string,
+  source: string,
+  packageRelease: string,
+  pageText: string,
+): T2Record {
+  const result = extractT2Page(pageText);
+  if (!result.ok)
+    throw new Error(`T2 page-10 extraction failed for ${edition}: ${result.reason}`);
+  const fields = result.value;
+  return {
+    edition,
+    page: `${report}${source}#page=10`,
+    packageRelease,
+    completionYear: fields.completionYear,
+    status: fields.status,
+    allocationAsOf: fields.allocationAsOf,
+    bond2023HKDm: fields.bond2023HKDm,
+    bond2022HKDm: fields.bond2022HKDm,
+    provenance: { method: "deterministic-page-text", page: 10, digest: fields.digest },
+  };
+}
+
 export const t2Records: readonly [T2Record, T2Record] = [
-  {
-    edition: "2024/25",
-    page: `${report}202425_ENG.pdf#page=10`,
-    packageRelease: "2025-08-29",
-    completionYear: 2025,
-    status: "In progress – Foundation works were completed. The superstructure works continued in tandem with the fit-out and building services works",
-    allocationAsOf: "2025-03-31",
-    bond2023HKDm: 6177,
-  },
-  {
-    edition: "2025/26",
-    page: `${report}202526_ENG.pdf#page=10`,
-    packageRelease: "2026-08-28",
-    completionYear: 2027,
-    status: "In progress",
-    allocationAsOf: "2025-03-31",
-    bond2023HKDm: 6177,
-  },
+  record("2024/25", "202425_ENG.pdf", "2025-08-29", T2_PAGE_TEXT_202425),
+  record("2025/26", "202526_ENG.pdf", "2026-08-28", T2_PAGE_TEXT_202526),
 ];
 
 export function compareT2(previous: T2Record, current: T2Record) {

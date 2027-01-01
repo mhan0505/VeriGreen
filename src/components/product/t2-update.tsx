@@ -63,10 +63,10 @@ export function T2Update({ locale, initiallyOpen=false }: { locale: Locale; init
     </h3>
     <div id={id} hidden={!open}>
       {open && <div className="space-y-4 px-4 pb-5 text-sm leading-relaxed sm:px-6">
-        <p className="text-muted">{l(
-          "Curated case. No live monitoring or Agent run. Your workspace and the saved example counts (4/1/0) stay unchanged.",
-          "Tình huống chọn sẵn, không theo dõi trực tiếp hay chạy Agent. Hồ sơ và số phát hiện trong ví dụ đã lưu (4/1/0) vẫn giữ nguyên.",
-          "預選個案，不涉及即時監察或執行智能代理。工作區及已儲存示例的發現數目（4/1/0）維持不變。",
+        <p className="text-muted" data-t2-provenance data-t2-method="deterministic-page-text">{l(
+          "Values parsed deterministically from the page-10 text of the linked reports. Not live monitoring or an Agent run; the report package is not fetched here. Your workspace and the saved example counts (4/1/0) stay unchanged.",
+          "Giá trị được trích xuất xác định từ văn bản trang 10 của các báo cáo được dẫn. Không theo dõi trực tiếp hay chạy Agent; không tải gói báo cáo ở đây. Hồ sơ và số phát hiện trong ví dụ đã lưu (4/1/0) vẫn giữ nguyên.",
+          "數值由所連結報告第 10 頁文字按固定規則擷取。不涉及即時監察或執行智能代理；此處不會下載報告套件。工作區及已儲存示例的發現數目（4/1/0）維持不變。",
         )}</p>
         <div role="group" aria-label={l("As of", "Tính đến", "截至")} className="flex flex-wrap items-center gap-2">
           <span className="mr-1 w-full font-medium md:w-auto">{l("As of (Hong Kong)", "Tính đến (Hồng Kông)", "截至（香港時間）")}</span>

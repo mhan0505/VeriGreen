@@ -2,7 +2,7 @@
 
 On the empty review screen, expand **AAHK 2026** below **Open 3 PDFs** and **SLL & ESG**. The default view includes the 28 August release. Switch to 27 August to see what was available the day before. Return to release day to inspect both pages and copy the draft question with its two PDF links. If the browser denies clipboard access, select the complete text in the read-only field.
 
-This is a curated comparison of two manually transcribed records. `t2-update-case.ts` filters by the report package release day, then compares the completion years, allocation dates and amounts. The draft uses the resulting years. The card uses local React state only. It does not import documents, run the Agent, contact a provider, send a question, change a decision or write to workspace storage. Opening an external source requires internet access. No new PDF is bundled.
+The card parses two included page-10 English texts with a deterministic text extractor (`src/lib/product/t2-extract.ts`). The page texts are fixtures extracted from the linked PDFs; nothing is fetched at runtime. `t2-update-case.ts` filters by the report package release day, then compares the completion years, allocation dates and amounts. Each record carries its provenance (method, page, digest), and extraction fails explicitly if a required field is missing. The draft uses the resulting years. The card uses local React state only. It does not import documents, run the Agent, contact a provider, send a question, change a decision or write to workspace storage. Opening an external source requires internet access. No new PDF is bundled.
 
 ## Reading the evidence
 
@@ -39,7 +39,7 @@ The page links use PDF viewer fragments; viewers that ignore them require manual
 
 ## Focused checks
 
-`node --experimental-strip-types --test src/components/product/t2-update.test.ts` checks the date boundary, records, computed differences, draft languages and source URLs offline.
+`node --experimental-strip-types --test src/lib/product/t2-extract.test.ts src/components/product/t2-update.test.ts` checks page-10 extraction, whitespace handling, explicit failures, the date boundary, records, computed differences, draft languages and source URLs offline.
 
 - Scope checks to `[data-t2-update]`. `[data-t2-toggle]` starts with `aria-expanded="false"` and controls the disclosure.
 - `[data-t2-as-of="2026-08-27"]` selects one `[data-t2-report]`, one source link and no draft. `[data-t2-as-of="2026-08-28"]` restores two reports, five source links and the draft. The selected button has `aria-pressed="true"`.
