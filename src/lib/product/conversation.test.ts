@@ -21,9 +21,23 @@ const answer = (q: string, cutoff = "2025-12-31") =>
   answerEvidence(data, reportScope(data, data.claims, cutoff, null, null).selected, q);
 
 test("status questions use saved checks and preserve limits on verdicts and automatic runs", () => {
-  for (const q of ["Hôm nay có cảnh báo mới gì?", "Có gì mới?", "What changed overnight?", "Any new alerts?", "今日有甚麼新警示？", "今天有新警報嗎？"]) {
+  for (const q of [
+    "Hôm nay có cảnh báo mới gì?",
+    "Có gì mới?",
+    "What changed overnight?",
+    "Any new alerts?",
+    "今日有甚麼新警示？",
+    "今天有新警報嗎？",
+    "Which alerts are new?",
+    "Which alerts are new overnight?",
+    "What alerts are new today?",
+    "Are any alerts new?",
+    "Which alerts are new since yesterday?",
+    "Which alerts came in overnight?",
+    "Những cảnh báo nào là mới?",
+  ]) {
     assert.equal(routeQuestion(q, question).kind, "alerts", q);
-    assert.notEqual(routeQuestion(q, question, true).kind, "alerts");
+    assert.notEqual(routeQuestion(q, question, true).kind, "alerts", q);
   }
   for (const q of ["Any overdue KPIs?", "KPI nào quá hạn?", "有逾期的關鍵績效指標嗎？"]) assert.equal(routeQuestion(q).kind, "kpi", q);
   assert.equal(routeQuestion("Tôi cần xem gì trước?").kind, "queue");
@@ -36,11 +50,20 @@ test("service and coverage questions route to their own local replies", () => {
     "Is the background monitoring service running?",
     "Service status",
     "Any source failures?",
+    "What failed overnight?",
+    "What failed today?",
+    "Which checks failed overnight?",
+    "Did any source check fail overnight?",
+    "Were there any failures overnight?",
     "Dịch vụ giám sát nền có chạy không?",
     "Lỗi dịch vụ?",
     "背景服務狀態",
   ])
     assert.equal(routeQuestion(q, question).kind, "service", q);
+  assert.notEqual(routeQuestion("What should I review first?", question).kind, "service");
+  assert.equal(routeQuestion("What should I review first?").kind, "queue");
+  assert.equal(routeQuestion("What alerts are new for CLP?").kind, "outside");
+  assert.equal(routeQuestion("Which alerts are in breach?").kind, "limit");
   for (const q of [
     "Which assets are unchecked?",
     "Assets not yet checked",

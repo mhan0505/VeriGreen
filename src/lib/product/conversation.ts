@@ -83,13 +83,13 @@ export function routeQuestion(input: string, previous = "", evidenceOnly = false
     if (/\bkpis?\b|績效指標|關鍵表現指標/.test(q) &&
       /overdue|past due|missing|due today|qua han|den han|tre han|chua bao cao|逾期|到期|未報告|未披露/.test(q))
       return result("kpi");
-    if (/\b(?:monitoring|background) service\b|service (?:status|errors?|failures?)|failed source|source (?:check )?(?:failed|failures?)|nguon (?:bi )?(?:loi|that bai)|dich vu (?:nen|giam sat)|loi dich vu|背景服務|監察服務|服務(?:狀態|錯誤|失敗)/.test(q))
+    if (/\b(?:monitoring|background) service\b|service (?:status|errors?|failures?)|failed source|source (?:check )?(?:failed|failures?)|(?:what|which)(?: (?:source |background )?(?:checks?|sources?|watches?|service))? (?:failed|is failing|went wrong)(?: overnight| today| last night| since (?:yesterday|(?:my |the )?last (?:visit|check)))?|(?:did )?(?:any|anything)(?: (?:source |background )?(?:check|source|watch))? fail(?:ed)?(?: overnight| today| last night)?|(?:were there |any )(?:source |check )?failures?(?: overnight| today| last night)?|nguon (?:bi )?(?:loi|that bai)|dich vu (?:nen|giam sat)|loi dich vu|背景服務|監察服務|服務(?:狀態|錯誤|失敗)/.test(q))
       return result("service");
     if (/not (?:yet )?(?:been )?checked|unchecked|(?:assets?|bonds?) not checked|chua (?:duoc )?kiem tra|chua kiem tra|未(?:被)?檢查|未檢查|未覆核/.test(q))
       return result("coverage");
     // A generic status question is about saved checks. Never turn an issuer-
     // specific request into an unqualified count for the whole portfolio.
-    if (/^(?:(?:what(?:'s| is) new|what changed|anything new)(?: overnight| today| since yesterday| since (?:my |the )?last (?:visit|check))?|(?:(?:are there |do (?:we|i) have )?any |show (?:me )?(?:the )?)?(?:new |latest |pending )?(?:risk )?alerts?(?: today| overnight)?|(?:hom nay |dem qua |tu hom qua )?(?:co gi moi|(?:co )?canh bao(?: nao)?(?: moi)?(?: gi| nao| khong)?|co thay doi gi)(?: hom nay| dem qua| khong)?|(?:今天|今日|昨晚)?(?:有(?:甚麼|什麼|沒有|哪些|咩)?)?(?:新|最新)?(?:警示|警報|預警|變化|消息)(?:嗎|呢)?)$/.test(q))
+    if (/^(?:(?:what(?:'s| is) new|what changed|anything new)(?: overnight| today| since yesterday| since (?:my |the )?last (?:visit|check))?|(?:(?:are there |do (?:we|i) have )?any |show (?:me )?(?:the )?)?(?:new |latest |pending )?(?:risk )?alerts?(?: today| overnight)?|(?:which|what) (?:new )?(?:risk )?alerts? (?:are|is|were) (?:new|open|pending|unresolved)(?: overnight| today| since (?:yesterday|(?:my |the )?last (?:visit|check)))?|(?:which|what) (?:new )?(?:risk )?alerts? (?:came in|arrived|appeared)(?: overnight| today| since (?:yesterday|(?:my |the )?last (?:visit|check)))?|(?:are|were)(?: there)? any (?:new )?(?:risk )?alerts?(?: new| overnight| today)?|(?:nhung |cac )?(?:hom nay |dem qua |tu hom qua )?(?:co gi moi|co thay doi gi|(?:co )?canh bao(?: nao)?(?: (?:la )?moi)?(?: gi| nao| khong)?)(?: hom nay| dem qua| khong)?|(?:哪些|哪個)(?:警示|警報|預警)是新(?:的|增)?(?:嗎|呢)?|(?:今天|今日|昨晚)?(?:有(?:甚麼|什麼|沒有|哪些|咩)?)?(?:新|最新)?(?:警示|警報|預警|變化|消息)(?:嗎|呢)?)$/.test(q))
       return result("alerts");
   }
   if (

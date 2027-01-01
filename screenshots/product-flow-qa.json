@@ -55,6 +55,7 @@
     "A finding starts undecided and changing claims clears the previous choice and reason",
     "First result, unobstructed helper, EN/VI/ZH search fit and R2/R3/R4 localization at 1280x800",
     "Pinned DEV replay loads four approved findings; R4 is UNVERIFIED/NEEDS_REVIEW and no alert is YES",
+    "Alert centre starts without a baseline, saves one explicitly, tracks lifecycle/filters/history/export and answers service and coverage locally",
     "Issuer questions can be edited and exported with source references for open items only",
     "C002 highlights across line breaks, opens PDF table and returns to exact button and scroll offset",
     "An edited question survives opening the cited PDF and returning to the same comparison",

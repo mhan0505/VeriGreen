@@ -215,9 +215,9 @@ export function MonitoringCenter({
   const baselineText = (comparison: BaselineComparison) => {
     if (comparison.state === "comparable") {
       return l(
-        `Baseline saved ${comparisonTime(comparison.baseline.viewedAt)} (${comparison.baseline.viewedHktDay} HKT). Since then: ${comparison.newFindings.length} new · ${comparison.changedFindings.length} changed · ${comparison.resolvedFindings.length} resolved.`,
-        `Mốc lưu lúc ${comparisonTime(comparison.baseline.viewedAt)} (${comparison.baseline.viewedHktDay} giờ Hồng Kông). Từ đó: ${comparison.newFindings.length} mới · ${comparison.changedFindings.length} thay đổi · ${comparison.resolvedFindings.length} đã xử lý.`,
-        `基準儲存於 ${comparison.baseline.viewedHktDay}（香港時間）。其後：${comparison.newFindings.length} 項新增 · ${comparison.changedFindings.length} 項變動 · ${comparison.resolvedFindings.length} 項已處理。`,
+        `Baseline saved ${comparisonTime(comparison.baseline.viewedAt)} (${comparison.baseline.viewedHktDay} HKT). Since then: ${comparison.newFindings.length} new · ${comparison.changedFindings.length} changed · ${comparison.resolvedFindings.length} no longer in the current result.`,
+        `Mốc lưu lúc ${comparisonTime(comparison.baseline.viewedAt)} (${comparison.baseline.viewedHktDay} giờ Hồng Kông). Từ đó: ${comparison.newFindings.length} mới · ${comparison.changedFindings.length} thay đổi · ${comparison.resolvedFindings.length} không còn trong kết quả hiện tại.`,
+        `基準儲存於 ${comparison.baseline.viewedHktDay}（香港時間）。其後：${comparison.newFindings.length} 項新增 · ${comparison.changedFindings.length} 項變動 · ${comparison.resolvedFindings.length} 項不再出現於目前結果。`,
       );
     }
     if (comparison.state === "no_baseline")
@@ -336,6 +336,13 @@ export function MonitoringCenter({
           <Download size={14} aria-hidden /> {l("Export centre data", "Xuất dữ liệu trung tâm", "匯出中心資料")}
         </button>
       </div>
+      <p className="text-muted text-xs" data-center-storage-note>
+        {l(
+          "Baseline and handling history for the alert centre are stored separately in this browser; they are not included in the workspace backup.",
+          "Mốc xem và lịch sử xử lý của trung tâm cảnh báo được lưu riêng trong trình duyệt này; không nằm trong bản sao lưu workspace.",
+          "警示中心的基準與處理紀錄分開儲存在此瀏覽器；不包含在工作區備份內。",
+        )}
+      </p>
       {!shown.length ? (
         <p className="text-muted" data-center-empty>
           {l("No items match these filters.", "Không có mục nào khớp bộ lọc.", "沒有相符的項目。")}

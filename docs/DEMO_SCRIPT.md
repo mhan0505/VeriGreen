@@ -33,6 +33,8 @@ The planner can stop early. If **Current handoff** has a result, open it. Otherw
 
 **Review reminder** is local. Optional auto-run needs an open tab, a due cadence, graph consent and claims. Only a successful cycle with a graph comparison advances the reminder. An incomplete cycle pauses auto-run; review the stop reason before retrying. Model features share a default daily budget of 120 calls per warm server instance.
 
+**Alert centre.** On Home or Monitoring, scroll to **Alert centre**. With no saved baseline, existing findings are not counted as new; click **Save current view as baseline** to record one explicitly. Change the cutoff or rerun, return to the Alert centre and compare the **new · changed · no longer in the current result** counts. Background refresh does not move the baseline. In the Home chat, try “Which alerts are new?”, “What failed overnight?” and “Which assets are unchecked?”. The centre's baseline and handling history are stored separately from the workspace backup; use **Export centre data** to download them.
+
 ## 3. Prepare a question and record a review
 
 1. In **Findings → Issuer questions**, select the issuer. Edit the question, check the cited page and return to the draft. Clear any you want to omit, and **Export questions** before reloading. The text file includes source references. The app sends no correspondence.

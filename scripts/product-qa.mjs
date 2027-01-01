@@ -645,7 +645,7 @@ try {
     assert.equal(await firstFinding.getAttribute('data-new'), 'false');
     await center.locator('[data-center-baseline]').click();
     assert.equal(await baselineBox.getAttribute('data-center-baseline-state'), 'comparable');
-    assert.match(await baselineBox.innerText(), /0 new · 0 changed · 0 resolved/);
+    assert.match(await baselineBox.innerText(), /0 new · 0 changed · 0 no longer in the current result/);
     assert.match(await center.locator('[data-center-new-count]').innerText(), /0/);
     assert.equal(await firstFinding.getAttribute('data-lifecycle'), 'seen');
     await firstFinding.locator('[data-center-action="start"]').click();
@@ -672,6 +672,10 @@ try {
     assert.ok(centerExport.state.history.some((row) => row.action === 'baseline_saved'));
     assert.ok(centerExport.state.history.some((row) => row.action === 'resolved'));
     assert.equal(JSON.stringify(centerExport).includes('server-secret'), false);
+    assert.match(
+      await center.locator('[data-center-storage-note]').innerText(),
+      /stored separately in this browser; they are not included in the workspace backup/,
+    );
     await center.locator('[data-center-history] summary').click();
     assert.match(await center.locator('[data-center-history]').innerText(), /Baseline saved/);
     // The centre works on a narrow screen and reports local service mode honestly.
@@ -688,6 +692,12 @@ try {
       /Not configured|not valid|unreachable|Scheduler|scheduler/,
     );
     assert.match(await serviceReply.innerText(), /never sent without approval|no external availability|not zero|not as zero/i);
+    await page.locator('#home-objective').fill('What failed overnight?');
+    await page.locator('#home-objective').press('Enter');
+    const failedReply = page.locator('[data-local-reply="service"]');
+    await failedReply.waitFor();
+    await failedReply.locator('[data-service-summary]:not([data-service-mode="loading"])').waitFor();
+    assert.match(await failedReply.innerText(), /Background monitoring service/);
     await page.locator('#home-objective').fill('Which assets are unchecked?');
     await page.locator('#home-objective').press('Enter');
     const coverageReply = page.locator('[data-local-reply="coverage"]');
@@ -696,6 +706,11 @@ try {
       await coverageReply.innerText(),
       /Every selected asset has at least one cited claim|Coverage only/,
     );
+    await page.locator('#home-objective').fill('Which alerts are new?');
+    await page.locator('#home-objective').press('Enter');
+    const newAlertsReply = page.locator('[data-local-reply="alerts"]');
+    await newAlertsReply.waitFor();
+    assert.match(await newAlertsReply.innerText(), /new finding\(s\)|no longer in the current result|last-visit baseline/);
     checks.push(
       'Alert centre starts without a baseline, saves one explicitly, tracks lifecycle/filters/history/export and answers service and coverage locally',
     );

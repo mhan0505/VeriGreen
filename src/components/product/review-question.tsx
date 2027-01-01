@@ -161,7 +161,7 @@ export function ReviewQuestion(props: QuestionProps) {
       .then((next) => { if (!controller.signal.aborted) setServiceState(next); })
       .catch(() => {});
     return () => controller.abort();
-  }, [kind]);
+  }, [kind, turn]);
   function ask(value: string) {
     if (disabled) return;
     if (
@@ -377,7 +377,7 @@ export function ReviewQuestion(props: QuestionProps) {
                       )}
                 </p>
               ) : (
-                <p className="text-muted">{l("This view uses saved disclosures. There is no last-visit baseline to identify new alerts.","Chỉ xét công bố đã lưu. Chưa có mốc lần xem trước để xác định cảnh báo mới.","此處只核對已存披露，沒有上次查閱的基準可識別新增警示。")}</p>
+                <p className="text-muted">{l("This view uses saved disclosures. There is no last-visit baseline to identify new alerts. Open Alert centre to save the current view as a baseline.","Chỉ xét công bố đã lưu. Chưa có mốc lần xem trước để xác định cảnh báo mới. Mở Trung tâm cảnh báo để lưu mốc xem hiện tại.","此處只核對已存披露，沒有上次查閱的基準可識別新增警示。開啟警示中心以儲存目前檢視為基準。")}</p>
               ))}
               <div className="flex flex-wrap gap-x-4">
                 {props.pending > 0 && link(`${t("Review queue")}: ${props.pending}`, () => props.review())}
