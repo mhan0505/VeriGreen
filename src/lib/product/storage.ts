@@ -4,6 +4,9 @@ import { EXTRACTION_PROMPT_VERSION, EXTRACTION_RULES_VERSION } from "./extractio
 import { SCHEMA_VERSION } from "./contracts.ts";
 import { estimateCostUsd, type TokenUsage } from "./pipeline.ts";
 import { validateWorkspace, newId } from "./workspace.ts";
+import { readAuditLog } from "./audit.ts";
+import { monitorKey, restoreMonitor } from "./monitoring.ts";
+import { isScheduleCadence } from "./schedule.ts";
 
 const DB_NAME = "fingraph-product-v1";
 const WORKSPACE_STORE = "workspace";
@@ -54,19 +57,22 @@ export async function restoreWithin<T>(task: Promise<T>, ms = 10_000): Promise<T
   }
 }
 
-async function openDatabase(): Promise<IDBDatabase> {
+async function openDatabase(inspectOnly = false, timeoutMs = 10_000): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(activeTenant.databaseName, DB_VERSION);
+    // An inventory must neither upgrade an older database nor create an empty one.
+    const request = inspectOnly
+      ? indexedDB.open(activeTenant.databaseName)
+      : indexedDB.open(activeTenant.databaseName, DB_VERSION);
     let abandoned = false;
     function stop() {
       clearTimeout(timer);
       abandoned = true;
       reject(new StorageUnavailable("Local database blocked or unavailable"));
     }
-    const timer = setTimeout(stop, 10_000);
+    const timer = setTimeout(stop, timeoutMs);
     request.onblocked = stop;
     request.onupgradeneeded = () => {
-      if (abandoned) { request.transaction?.abort(); return; }
+      if (abandoned || inspectOnly) { request.transaction?.abort(); return; }
       // Preserve data saved under older schemas: only create stores that are
       // missing. v2 added runs; v3 adds the extraction cache and report snapshots.
       if (!request.result.objectStoreNames.contains(WORKSPACE_STORE))
@@ -194,11 +200,113 @@ export async function loadPdf(documentId: string): Promise<Blob | null> {
 export async function hasMatchingPdf(documentId: string, expectedSha256: string): Promise<boolean> {
   const blob = await loadPdf(documentId);
   if (!blob) return false;
+  return matchesDigest(blob, expectedSha256);
+}
+
+async function matchesDigest(blob: Blob, expectedSha256: string): Promise<boolean> {
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   const actual = [...new Uint8Array(digest)]
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
   return actual === expectedSha256;
+}
+
+export const storageAreas = [
+  WORKSPACE_STORE, "pdf", RUNS_STORE, CACHE_STORE, ANALYSES_STORE, AGENT_CYCLES_STORE, REPORTS_STORE,
+] as const;
+type StorageArea = (typeof storageAreas)[number];
+type PdfStatus = "linked" | "matched" | "mismatch" | "missing" | "unverified" | "unreadable";
+type PdfSource = Pick<Workspace["documents"][number], "id" | "sha256" | "pdfPath">;
+export type StorageInventory = {
+  counts: Record<StorageArea, number | null>;
+  pdfs: PdfStatus[];
+};
+
+// Isolate transaction failures. Count keys without materialising full history or PDF bytes.
+async function inspectRead<T>(db: IDBDatabase, store: string, read: (store: IDBObjectStore) => IDBRequest<T>) {
+  const transaction = db.transaction(store, "readonly");
+  const request = read(transaction.objectStore(store));
+  const [result] = await Promise.all([requestResult(request), transactionDone(transaction)]);
+  return result;
+}
+
+/** A count is a physical inventory, not a claim that all records can be restored. */
+export async function inspectIndexedStorage(
+  documents: readonly PdfSource[], signal?: AbortSignal, timeoutMs = 10_000,
+): Promise<StorageInventory> {
+  const counts: StorageInventory["counts"] = {
+    workspace: null, pdf: null, runs: null, extraction_cache: null, analyses: null, agent_cycles: null, reports: null,
+  };
+  const pdfs: PdfStatus[] = documents.map(doc => doc.pdfPath ? "linked" : "unreadable");
+  if (isAnonymousTenant() || signal?.aborted) return { counts, pdfs };
+  const started = performance.now();
+  const db = await openDatabase(true, timeoutMs).catch(() => null);
+  if (!db) return { counts, pdfs };
+  let closed = false;
+  try {
+    if (signal?.aborted) return { counts, pdfs };
+    const remaining = Math.max(0, timeoutMs - (performance.now() - started));
+    const count = async (area: StorageArea) => {
+      const store = area === "pdf" ? WORKSPACE_STORE : area;
+      // The workspace store contains both `current` and `pdf:<id>` keys.
+      counts[area] = await restoreWithin(inspectRead(db, store, table => {
+        if (area === WORKSPACE_STORE) return table.count("current");
+        if (area === "pdf") return table.count(IDBKeyRange.bound("pdf:", "pdf;", false, true));
+        return table.count();
+      }), remaining).catch(() => null);
+    };
+    const checkFiles = async () => {
+      // One arrayBuffer at a time, with one deadline for the whole file check.
+      for (const [index, doc] of documents.entries()) {
+        if (closed || signal?.aborted) break;
+        if (doc.pdfPath) continue; // Do not fetch paths supplied by a record pack.
+        try {
+          const file: unknown = await inspectRead(db, WORKSPACE_STORE, table => table.get(`pdf:${doc.id}`));
+          if (closed || signal?.aborted) break;
+          if (file === undefined) pdfs[index] = "missing";
+          else if (file instanceof Blob && file.size > 0) {
+            pdfs[index] = "unverified";
+            const matches = await matchesDigest(file, doc.sha256);
+            if (!closed) pdfs[index] = matches ? "matched" : "mismatch";
+          }
+        } catch {
+          // A failed read is different from an absent file or an unavailable digest.
+        }
+      }
+    };
+    await Promise.all([...storageAreas.map(count), restoreWithin(checkFiles(), remaining).catch(() => {})]);
+    return { counts, pdfs };
+  } finally {
+    closed = true;
+    db.close();
+  }
+}
+
+/** The usual preference loaders supply defaults on error. Never count a fallback as stored data. */
+export function inspectBrowserSettings(prefix: string) {
+  function read<T>(key: string, parse: (value: string | null) => T) {
+    if (isAnonymousTenant()) return null;
+    try {
+      return parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
+  }
+  const monitor = read(monitorKey(prefix), value => {
+    if (value === null) return { entries: 0, reviews: 0 };
+    const state = restoreMonitor(value);
+    return { entries: state.entries.length, reviews: state.reviews.length };
+  });
+  const audit = isAnonymousTenant() ? null : readAuditLog(prefix);
+  return {
+    monitoring: monitor?.entries ?? null,
+    notes: monitor?.reviews ?? null,
+    audit: !audit || audit.problem ? null : audit.entries.length,
+    schedule: read(prefix + "verigreen.monitoring-schedule.v1", value => {
+      if (value === null) return 0;
+      return isScheduleCadence(JSON.parse(value)?.cadence) ? 1 : null;
+    }),
+  };
 }
 
 export type ExtractionRunStatus = "COMPLETED" | "EMPTY" | "CACHED" | "FAILED" | "STOPPED";
@@ -400,6 +508,7 @@ export async function putCachedExtraction(record: CachedExtraction): Promise<voi
 
 /** Report snapshots retain input IDs/hash, model, prompt version and output time. */
 export type ReportRecord = {
+  locale?: 'en' | 'vi' | 'zh';
   reportId: string;
   at: string;
   title: string;
@@ -435,7 +544,7 @@ export async function listReports(limit = 10): Promise<ReportRecord[]> {
       db.transaction(REPORTS_STORE, "readonly").objectStore(REPORTS_STORE).getAll(),
     );
     return ((rows ?? []) as ReportRecord[])
-      .sort((a, b) => (a.at < b.at ? 1 : -1))
+      .sort((a, b) => (typeof b?.at === 'string' ? b.at : '').localeCompare(typeof a?.at === 'string' ? a.at : ''))
       .slice(0, limit);
   } finally {
     db.close();

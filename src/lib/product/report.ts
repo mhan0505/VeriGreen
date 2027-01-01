@@ -191,8 +191,9 @@ export const reportRequestSchema = z.object({
     if (row.effectiveStatus !== (row.reviewDecision ?? row.status)) return false;
     const alert = !row.reviewDecision ? row.alertDecision : row.reviewDecision === "CONTRADICTED"
       ? "YES" : row.reviewDecision === "UNVERIFIED" ? "NEEDS_REVIEW" : "NO";
-    return row.effectiveAlertDecision === alert && (!hasIds || row.evidenceIds.every((id) =>
-      row.claimIds.some((ref) => claims.get(ref)?.evidence.some((item) => item.evidenceId === id))));
+    return row.effectiveAlertDecision === alert && (!hasIds || (
+      row.claimIds.every(ref => claims.get(ref)?.evidence.some(item => item.evidenceId && row.evidenceIds.includes(item.evidenceId))) &&
+      row.evidenceIds.every((id) => row.claimIds.some((ref) => claims.get(ref)?.evidence.some((item) => item.evidenceId === id)))));
   });
 }, "Report sources or analysis do not match the selected claims and cutoff.");
 

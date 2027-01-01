@@ -1,5 +1,6 @@
 import type { AnalysisProvider } from "./contracts.ts";
 import { validateAnalysisResult } from "./analysis.ts";
+import { serviceFetch } from "./service-status.ts";
 
 export function fileProvider(url: string): AnalysisProvider {
   return {
@@ -16,7 +17,7 @@ export function httpProvider(base: string): AnalysisProvider {
   return {
     name: "http",
     async analyze(request, signal) {
-      const response = await fetch(`${base.replace(/\/$/, "")}/analyze`, {
+      const response = await serviceFetch(`${base.replace(/\/$/, "")}/analyze`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(request),

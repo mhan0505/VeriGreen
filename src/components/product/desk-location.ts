@@ -3,12 +3,27 @@ import { useRouter } from "@tanstack/react-router";
 import type { emptyFilters } from "@/lib/product/library-filter";
 
 // Only publish destinations which already have a working view.
-const sections = {
+export const sections = {
   overview: "overview", bonds: "bonds", documents: "documents", claims: "claims",
   reviews: "reviews", agent: "monitoring", findings: "findings", history: "history", monitor: "sll-esg",
-  report: "reports", data: "data",
+  report: "reports", audit: "audit", export: "export", storage: "storage", data: "data", system: "system",
 } as const;
 export type View = keyof typeof sections;
+export const destinations = {
+  overview: 'Overview', bonds: 'Bonds & Watchlist', documents: 'Source documents', claims: 'Evidence & claims', reviews: 'Review queue',
+  agent: 'Monitoring overview', findings: 'Findings & alerts', history: 'Historical comparison', monitor: 'SLL & ESG',
+  report: 'Reports', audit: 'Audit trail', export: 'Evidence export', storage: 'Storage & backup', data: 'Data import / export', system: 'System status',
+} satisfies Record<View, string>;
+
+export const groups: [string, View[]][] = [
+  ['Workspace', ['overview','bonds']], ['Evidence', ['documents','claims','reviews']],
+  ['Monitoring', ['agent','findings','history','monitor']], ['Reporting', ['report','audit','export']],
+  ['Settings', ['storage','data','system']],
+];
+
+export function groupName(view: View) {
+  return groups.find(([,items]) => items.includes(view))![0];
+}
 type Reader = {
   docId: string;
   pageNumber: number;
@@ -22,6 +37,9 @@ type Scope = {
   claimFilter: string;
   claimId: string;
   sourceId: string;
+  reportAsOf: string;
+  reportSelection: string[] | null;
+  reportTitle: string;
 };
 
 /** Router history stores only section keys. Reader state lives in this tab, never in URLs. */

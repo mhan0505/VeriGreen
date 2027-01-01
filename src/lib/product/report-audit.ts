@@ -93,7 +93,7 @@ function reportFrame(request: ReportRequest) {
     `# ${record(request.title)}`,
     ...instrumentLines(request),
     asOfDate ? labels.export(asOfDate) : labels.allDates,
-    `${labels.claims}: ${claims.length} · ${labels.findings}: ${analysis?.findings.length ?? 0}`,
+    `${labels.claims}: ${claims.length} · ${labels.findings}: ${analysis?.findings.length ?? '—'}`,
     reportBriefMarkdown(request),
     `## ${labels.highlights}`,
   ].join("\n\n") + "\n\n";

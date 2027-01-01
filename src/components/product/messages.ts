@@ -11,6 +11,33 @@ Home|Trang chủ|首頁
 Overview|Tổng quan|概覽
 Bonds & Watchlist|Trái phiếu và danh sách theo dõi|債券及監察清單
 Settings|Cài đặt|設定
+Workspace|Không gian làm việc|工作區
+Source documents|Tài liệu nguồn|來源文件
+Evidence & claims|Bằng chứng và phát biểu|證據及陳述
+Reporting|Lập báo cáo|報告管理
+Reports|Báo cáo|報告
+Evidence export|Xuất bằng chứng|匯出證據
+Storage & backup|Lưu trữ và sao lưu|儲存及備份
+System status|Trạng thái hệ thống|系統狀態
+Preview export|Xem trước bản xuất|預覽匯出內容
+Change selection|Đổi lựa chọn|更改選擇
+Report scope|Phạm vi báo cáo|報告範圍
+No search filter|Không lọc từ khóa|沒有搜尋條件
+Outside the selection|Ngoài lựa chọn|選擇範圍外
+No eligible claims. Check the date, search and selection in Reports.|Không có phát biểu đủ điều kiện. Kiểm tra ngày, từ khóa và lựa chọn trong Báo cáo.|沒有合資格的陳述。請在報告中檢查日期、搜尋條件及選擇。
+Local export includes original quotes and reviewer notes. Check the text before sharing. Printing opens the browser dialog.|Bản xuất cục bộ gồm trích dẫn gốc và ghi chú của người duyệt. Kiểm tra nội dung trước khi chia sẻ. Lệnh in mở hộp thoại của trình duyệt.|本機匯出內容包括原文引述及覆核備註。分享前請核對文字。列印會開啟瀏覽器對話框。
+Other files|Các tệp khác|其他檔案
+Download open questions from Findings. Review the separate cutoff for SLL & ESG before exporting.|Tải câu hỏi còn mở từ Phát hiện. Kiểm tra ngày chốt riêng của SLL & ESG trước khi xuất.|可在發現頁下載待答問題。匯出前請檢查 SLL 及 ESG 的獨立截止日期。
+SLL & ESG imports add records and skip duplicates. Check conflicts and the separate publication cutoff there.|Nhập SLL & ESG bổ sung bản ghi và bỏ qua mục trùng. Kiểm tra xung đột và ngày chốt công bố riêng tại đó.|匯入 SLL 及 ESG 會新增紀錄並略過重複項目。請在該頁檢查衝突及獨立的發布截止日期。
+The activity log may be incomplete. Open Audit trail to retry.|Nhật ký thao tác có thể chưa đầy đủ. Mở Dấu vết kiểm toán để thử lại.|操作紀錄可能不完整。請開啟審計軌跡重試。
+Browser activity across workspaces. Up to 500 events, with IDs and counts only.|Thao tác trong trình duyệt qua các hồ sơ. Tối đa 500 mục, chỉ gồm mã và số lượng.|本瀏覽器內各工作區的操作。最多 500 項，僅含識別碼及數量。
+Open saved report|Mở báo cáo đã lưu|開啟已儲存報告
+Saved copy from this browser. It may belong to an earlier workspace. Current filters do not change it.|Bản lưu trong trình duyệt này có thể thuộc hồ sơ trước. Bộ lọc hiện tại không thay đổi bản lưu.|本瀏覽器的已儲存副本可能屬於較早的工作區。現有篩選條件不會改變副本。
+Some saved reports could not be read. The original records are unchanged.|Không đọc được một số báo cáo đã lưu. Bản gốc vẫn được giữ nguyên.|未能讀取部分已儲存報告。原有紀錄保持不變。
+Retry loading reports|Thử tải lại báo cáo|重試載入報告
+Report ready but not saved. Retry saving or export it before reloading.|Báo cáo đã tạo nhưng chưa lưu. Thử lưu lại hoặc xuất trước khi tải lại trang.|報告已產生但未儲存。重新載入前請重試儲存或匯出。
+Retry saving report|Thử lưu lại báo cáo|重試儲存報告
+The server receives the selected claims, quotes, decisions and eligible findings. The model helps select excerpts.|Máy chủ nhận phát biểu, trích dẫn, quyết định đã chọn và phát hiện phù hợp. Mô hình hỗ trợ chọn trích đoạn.|伺服器會接收所選陳述、引述、決定及合資格的發現。模型協助選取摘錄。
 Monitoring|Giám sát|監察
 Monitoring overview|Tổng quan giám sát|監察概覽
 Historical comparison|So sánh lịch sử|歷史比較
@@ -76,6 +103,9 @@ This figure is not scoped to the bond. Check the stated scope before comparing a
 Insufficient evidence|Chưa đủ bằng chứng|證據不足
 Open alerts|Cảnh báo chưa xử lý|待處理警示
 Citations:|Trích dẫn:|引文：
+Report saved without an attached analysis.|Đã lưu báo cáo, không kèm kết quả phân tích.|已儲存報告，未附分析結果。
+Discard unsaved report|Bỏ báo cáo chưa lưu|捨棄未儲存報告
+Discard this unsaved report? You cannot restore it.|Bỏ báo cáo chưa lưu này? Bạn sẽ không thể khôi phục báo cáo.|捨棄此未儲存的報告？捨棄後無法復原。
 No claims match these filters.|Không có phát biểu phù hợp với bộ lọc.|沒有符合篩選條件的陳述。
 Review this claim|Rà soát phát biểu này|覆核此項陳述
 Needs review:|Cần rà soát:|須覆核：

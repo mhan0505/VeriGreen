@@ -8,6 +8,7 @@ import {
 } from "./agent-tools.ts";
 import type { AnalysisProvider, AnalysisRequest, AnalysisResult, Workspace } from "./contracts.ts";
 import type { AnalysisRecord } from "./storage.ts";
+import { serviceFetch } from "./service-status.ts";
 
 export type AgentStop = PlannerStop | "limit" | "exhausted" | "noClaims" | "invalid" | "timeout" | "quota" | "offline" | "graph" | "tool" | "noChecks";
 export type AgentStep = Partial<AgentReason> & {
@@ -67,7 +68,7 @@ function graphAnalyzer(step: AgentStep, onAttempt: () => void): AgentAnalyze {
 }
 
 async function requestDecision(input: AgentRequest, timeoutMs: number) {
-  const response = await fetch("/api/agent-plan", {
+  const response = await serviceFetch("/api/agent-plan", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify(input), signal: AbortSignal.timeout(timeoutMs),
   });

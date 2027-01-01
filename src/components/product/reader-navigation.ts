@@ -9,7 +9,7 @@ export function useReviewSession(tenant: string) {
   return { claimId, setClaimId, sourceId, setSourceId, drafts };
 }
 
-const panelSelector = '[role="tabpanel"][data-state="active"]';
+const panelSelector = '[role="tabpanel"][data-state="active"], [data-audit-panel]';
 const cardSelector = "[data-finding-id], [data-reader-claim]";
 
 function captureOrigin(button: HTMLElement | null) {

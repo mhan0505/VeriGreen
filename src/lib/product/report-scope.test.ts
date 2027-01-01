@@ -6,7 +6,7 @@ import { createAnalysisRequest, validateWorkspace } from "./workspace.ts";
 import { reportText } from "./report-locales.ts";
 import { reportBrief, reportBriefMarkdown } from "./report-brief.ts";
 import { workspaceReconciliation } from "./reconcile.ts";
-import { exportEvidenceReport, reportScope, scopedReportRequest } from "./report-scope.ts";
+import { decisionAppendix, exportEvidenceReport, reportScope, scopedReportRequest } from "./report-scope.ts";
 import { assembleReport, reportPassages, validateGeneratedReport, validateReportDraft } from "./report-audit.ts";
 import { selectedDraft, selectionMessages } from "./report-selection.ts";
 import { buildReportMessages, reportRequestSchema, validateReportOutput } from "./report.ts";
@@ -23,6 +23,38 @@ const requestFor = (scope: ReturnType<typeof reportScope>) => scopedReportReques
 const page6 = "[Doc: Sustainable Finance Transactions Annual Report 2024/25, p.6]";
 const page10 = page6.replace("p.6", "p.10");
 const draft = `- Reported fact: “Total 7,850 million” ${page6}.`;
+
+test('report and API require a citation from each compared claim', () => {
+  const graph = replay();
+  const request = requestFor(reportScope(dev,dev.claims,latest,null,graph));
+  const id = 'F-R2-B001';
+  graph.result.findings.find(f=>f.id===id)!.evidenceIds = ['EV005'];
+  request.analysis!.findings.find(f=>f.findingId===id)!.evidenceIds = ['EV005'];
+  assert.equal(reportRequestSchema.safeParse(request).success,false);
+  const scope = reportScope(dev,dev.claims,latest,null,graph);
+  assert.equal(scope.state,'partial');
+  assert.ok(!scope.findings.some(f=>f.id===id));
+});
+
+test('decision history stays local and follows the selected evidence and reason, even after a later decision', () => {
+  const w=structuredClone(dev);
+  const graph=replay();
+  const row=graph.result.findings.find(f=>f.id==='F-R2-B001')!;
+  const base={id:'old',claimId:'C005',reviewedAt:'2026-01-01T12:00:00Z',decision:'SUPPORTED' as const,reason:'prior local note'};
+  w.reviews.push(base,{...base,id:'new',reviewedAt:'2026-02-01T00:00:00Z',decision:'OUTDATED',reason:'legacy change'},
+    {...base,id:'other',claimId:'C001',reason:'excluded note'},
+    {...base,id:'wrong',findingId:row.id,findingReason:'old basis',reason:'other basis'},
+    {...base,id:'direct',findingId:row.id,findingReason:row.reason,reason:'direct note'});
+  const scope=reportScope(w,w.claims,latest,['C005','C006'],graph);
+  for(const locale of ['en','vi','zh'] as const){
+    const history=decisionAppendix(w,scope,locale);
+    assert.match(history,/prior local note[\s\S]*OUTDATED[\s\S]*direct note/);
+    assert.doesNotMatch(history,/excluded note|other basis/);
+    assert.ok(exportEvidenceReport(w,new Map(),scope,locale).endsWith(history));
+    assert.doesNotMatch(JSON.stringify(scopedReportRequest(w,new Map(),scope,'Report',locale)),/prior local note|excluded note|other basis/);
+    assert.doesNotMatch(decisionAppendix(w,reportScope(w,w.claims,latest,['C005'],graph),locale),/direct note/);
+  }
+});
 
 test("v6 includes the selected instrument, all statements and verbatim evidence independently of passage ranking", () => {
   const scope = reportScope(dev, dev.claims, latest, null, replay());

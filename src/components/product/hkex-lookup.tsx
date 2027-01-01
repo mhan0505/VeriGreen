@@ -8,6 +8,7 @@ import {
   type MonitorLocale,
 } from "../../lib/product/monitor-copy";
 import { hkexText } from "../../lib/product/hkex-copy";
+import { serviceFetch } from "../../lib/product/service-status";
 import {
   hkexEvent,
   hkexIndex,
@@ -63,9 +64,9 @@ export function HkexLookup({
     setBusy(true);
     const controller = new AbortController();
     active.current = controller;
-    const timer = window.setTimeout(() => controller.abort(), 18_000);
+    const timer = window.setTimeout(() => controller.abort(new DOMException("", "TimeoutError")), 18_000);
     try {
-      const response = await fetch(`/api/hkex?code=${code}&cutoff=${cutoff}`, {
+      const response = await serviceFetch(`/api/hkex?code=${code}&cutoff=${cutoff}`, {
         cache: "no-store",
         signal: controller.signal,
       });

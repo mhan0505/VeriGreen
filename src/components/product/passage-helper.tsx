@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BookOpen, MessageCircle, ShieldCheck, Sparkles, X } from "lucide-react";
 import { Badge, Button, inputClass } from "@/components/ui/product";
 import { GLOSSARY, glossaryAnswer } from "@/lib/product/glossary";
+import { serviceFetch } from "@/lib/product/service-status";
 import {
   EXPLAIN_MAX_QUESTION,
   EXPLAIN_MAX_SELECTION,
@@ -49,10 +50,6 @@ type HelperAnswer = {
 type Turn = { question: string; answer: string };
 
 const SELECTION_KINDS: SelectionKind[] = ["passage", "quote", "claim", "finding"];
-
-function textOf(node: Node): string {
-  return node.textContent ?? "";
-}
 
 function explainableBlock(node: Node | null): HTMLElement | null {
   if (!node) return null;
@@ -127,8 +124,8 @@ export function PassageHelper({
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 5_000);
-    fetch("/api/explain", { signal: controller.signal })
+    const timer = window.setTimeout(() => controller.abort(new DOMException("", "TimeoutError")), 5_000);
+    serviceFetch("/api/explain", { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((info: Partial<ServerInfo> | null) => {
         if (!active) return;
@@ -299,7 +296,7 @@ export function PassageHelper({
     setPending(true);
     setAnswer(null);
     try {
-      const response = await fetch("/api/explain", {
+      const response = await serviceFetch("/api/explain", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

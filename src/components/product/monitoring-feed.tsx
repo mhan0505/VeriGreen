@@ -8,6 +8,7 @@ import {
   type MonitorText,
 } from "../../lib/product/monitor-copy";
 import { parseHkmaFeed } from "../../lib/product/signals";
+import { serviceFetch } from "../../lib/product/service-status";
 import { newsKey, type Feed, type NewsItem, type MonitorRow } from "../../lib/product/monitoring";
 
 type Batch = Feed & { fresh: Set<string> };
@@ -39,9 +40,9 @@ export function MonitoringFeed({
     active.current = request;
     setBusy(true);
     setError(undefined);
-    const timeout = window.setTimeout(() => request.abort(), 20_000);
+    const timeout = window.setTimeout(() => request.abort(new DOMException("", "TimeoutError")), 20_000);
     try {
-      const response = await fetch("/api/signals", { cache: "no-store", signal: request.signal });
+      const response = await serviceFetch("/api/signals", { cache: "no-store", signal: request.signal });
       if (!response.ok) throw new Error("feed");
       const feed = parseHkmaFeed(await response.json());
       request.signal.throwIfAborted();

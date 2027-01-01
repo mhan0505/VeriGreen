@@ -339,7 +339,7 @@ export function QuickGuide({
           <X size={16} />
         </button>
       </div>
-      <div className="relative mt-4 flex justify-end gap-2">
+      <div className="relative mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>{copy.skip}</Button>
         <Button disabled={step === 0} onClick={() => move(step - 1)}>
           <ArrowLeft size={15} />{copy.back}

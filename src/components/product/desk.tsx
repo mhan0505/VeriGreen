@@ -13,7 +13,13 @@ import { repeatedSignal } from "@/lib/product/follow-up";
 import { ReaderPage } from "./reader";
 import { useReaderNavigation, useReviewSession } from "./reader-navigation";
 import { ReviewQueue } from "./reader-review";
-import { useDeskLocation, type View } from "./desk-location";
+import { useDeskLocation, destinations, groupName, type View } from "./desk-location";
+import { DeskNav } from './desk-nav';
+import { SavedReports, ReportScopePanel } from './report-tools';
+import { AuditTrail } from './audit-trail';
+import { StorageBackup } from './storage-backup';
+import { SystemStatus } from './system-status';
+import { serviceFetch } from '@/lib/product/service-status';
 import { WorkspaceOverview, BondWatchlist } from "./workspace-overview";
 import { ComparisonOverview, HistoricalScope, SavedResults, AttemptStatus, type Attempt } from './comparison-views';
 import { comparisonScope, comparisonTime, previousComparison, savedDate, type Comparison } from '@/lib/product/comparisons';
@@ -46,7 +52,7 @@ import {
 import {
   appendAuditEntry,
   auditExport,
-  loadAuditLog,
+  readAuditLog,
   saveAuditLog,
   type AuditAction,
   type AuditEntry,
@@ -123,7 +129,6 @@ import {
   getCachedExtraction,
   putCachedExtraction,
   appendReport,
-  listReports,
   appendAnalysis,
   listAnalyses,
   appendAgentCycle,
@@ -167,7 +172,7 @@ import {
   reportInputHash,
 } from "@/lib/product/report";
 import { reportText } from "@/lib/product/report-locales";
-import { exportEvidenceReport, reportScope, scopedReportRequest } from "@/lib/product/report-scope";
+import { exportEvidenceReport, reportScope, scopedReportRequest, decisionAppendix } from "@/lib/product/report-scope";
 import { EvidenceQA } from "@/components/product/evidence-qa";
 import { printReport } from "./print-report";
 import { relatedComparison, comparisonReference } from "@/lib/product/related-comparison";
@@ -753,6 +758,8 @@ export function ProductDesk() {
   const [reportAsOf, setReportAsOf] = useState("");
   const [reportSelection, setReportSelection] = useState<string[] | null>(null);
   const [reportOutput, setReportOutput] = useState<{
+    scopeKey: string;
+    locale: Locale;
     markdown: string;
     model: string;
     promptVersion: string;
@@ -762,7 +769,9 @@ export function ProductDesk() {
     tokens: TokenUsage;
     estimatedCostUsd: number;
   } | null>(null);
-  const [reportHistory, setReportHistory] = useState<ReportRecord[]>([]);
+  const [reportRevision, setReportRevision] = useState(0);
+  const [pendingReport, setPendingReport] = useState<ReportRecord | null>(null);
+  const reportTenant = useRef(tenant.tenantKey);
   type ActiveResult = Omit<Comparison, 'stale'> & {
     inputHash?: string;
     pendingSave?: () => Promise<AnalysisRecord>;
@@ -776,14 +785,14 @@ export function ProductDesk() {
   const [analysisStale, setAnalysisStale] = useState(false);
   const unsavedAnalysis = Boolean(analysis?.pendingSave);
   useEffect(() => {
-    if (!unsavedAnalysis) return;
+    if (!unsavedAnalysis && !pendingReport) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = true;
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [unsavedAnalysis]);
+  }, [unsavedAnalysis, pendingReport]);
   const [graphConsent, setGraphConsent] = useState<boolean | null>(null);
   const graphConsentKey = tenant.storagePrefix + "verigreen.graph-consent.v1";
   const [consentDialog, setConsentDialog] = useState<"agent" | "analysis" | null>(null);
@@ -822,6 +831,24 @@ export function ProductDesk() {
   // Load the audit log and schedule after mount: reading localStorage during
   // render would differ between the server HTML and the first client render.
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
+  const [auditProblem, setAuditProblem] = useState(false);
+  const pendingAudit = useRef<AuditEntry[]>([]);
+  const [auditSession] = useState(() => new Map<string,string>());
+  const auditPrefix = useRef(tenant.storagePrefix);
+  const [lastExport, setLastExport] = useState<string | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (view !== 'storage' || !storageReady) return;
+    let active = true;
+    setLastExport(null);
+    if (auditLog.some(entry => entry.action === 'workspace.export')) {
+      void sha256Hex(stableJson(workspace)).then(hash => {
+        const match = [...auditLog].reverse().find(entry => entry.action === 'workspace.export' && entry.detail.endsWith(` sha256=${hash}`));
+        if (active) setLastExport(match?.at ?? null);
+      }).catch(() => { /* An unmatched export date must remain unknown. */ });
+    }
+    return () => { active = false; };
+  }, [view,storageReady,workspace,auditLog]);
   const [graphEngine, setGraphEngine] = useState<"unknown" | "connected" | "unavailable">("unknown");
 
   useEffect(() => {
@@ -839,7 +866,11 @@ export function ProductDesk() {
     const savedSchedule = loadSchedule(tenant.storagePrefix);
     setSchedule(savedSchedule);
     setAgentLastRun(savedSchedule.lastRunAt ?? "");
-    setAuditLog(loadAuditLog(tenant.storagePrefix));
+    auditPrefix.current = tenant.storagePrefix;
+    pendingAudit.current = [];
+    const log = readAuditLog(tenant.storagePrefix);
+    setAuditLog(log.entries);
+    setAuditProblem(log.problem);
   }, [graphConsentKey, tenant.storagePrefix]);
 
   useEffect(() => {
@@ -852,7 +883,7 @@ export function ProductDesk() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/agent-plan")
+    serviceFetch("/api/agent-plan")
       .then((response) => response.json())
       .then((result: { configured?: boolean }) => {
         if (active) setAgentPlannerReady(result.configured === true);
@@ -996,6 +1027,7 @@ export function ProductDesk() {
     const generation = historyGeneration;
     generation.current++;
     configureStorageTenant(tenant);
+    reportTenant.current = tenant.tenantKey;
     setReady(false);
     setRestoreProblem(null);
     setHistoryProblem(false);
@@ -1008,7 +1040,11 @@ export function ProductDesk() {
     setFilters(emptyFilters);
     setClaimFilter("all");
     setQuery("");
-    setReportHistory([]);
+    setPendingReport(null);
+    auditSession.clear();
+    setReportAsOf('');
+    setReportTitle('');
+    setReportSelection(null);
     setReportOutput(null);
     setHome(true);
     setStorageReady(false);
@@ -1090,7 +1126,7 @@ export function ProductDesk() {
   useEffect(() => {
     if (dialog !== "extract") return;
     let active = true;
-    fetch("/api/extract")
+    serviceFetch("/api/extract")
       .then(async (response) => {
         if (!response.ok) throw new Error("The extraction service is not available right now.");
         const info = (await response.json()) as ServerInfo;
@@ -1252,6 +1288,7 @@ export function ProductDesk() {
     }
     historyGeneration.current++;
     setWorkspace(checked);
+    setReportOutput(null);
     // Keep the previous result visible but mark it stale: the workspace no
     // longer matches the snapshot the analysis ran against. The user can
     // re-run or clear it; nothing is silently presented as current.
@@ -1259,13 +1296,32 @@ export function ProductDesk() {
     setLatest(current => current && { ...current, stale: true });
   }
 
-  /** Append an audit entry (ids and counts only, never page text). */
+  // Never overwrite an unreadable log. Re-read before retrying so that events
+  // saved in another tab while storage was blocked are also retained.
+  function flushAudit() {
+    if (auditPrefix.current !== tenant.storagePrefix) return;
+    const saved = readAuditLog(tenant.storagePrefix);
+    const next = [...saved.entries, ...pendingAudit.current].slice(-500);
+    const failed = saved.problem || (pendingAudit.current.length > 0 && !saveAuditLog(next, tenant.storagePrefix));
+    if (!failed) pendingAudit.current = [];
+    const ids = new Set(next.map(row=>row.id));
+    setAuditLog(current => saved.problem && !saved.entries.length
+      ? [...current.filter(row => !ids.has(row.id)), ...next].slice(-500) : next);
+    setAuditProblem(failed);
+  }
   function recordAudit(action: AuditAction, detail: string) {
-    setAuditLog((current) => {
-      const next = appendAuditEntry(current, { action, detail });
-      saveAuditLog(next, tenant.storagePrefix);
-      return next;
-    });
+    if (auditPrefix.current !== tenant.storagePrefix) return;
+    pendingAudit.current = appendAuditEntry(pendingAudit.current, { action, detail });
+    flushAudit();
+  }
+  function downloadAudit() {
+    download('verigreen-audit-log.json', auditExport(auditLog), 'application/json');
+  }
+  async function exportRecords() {
+    const digest = await sha256Hex(stableJson(workspace)).catch(() => null);
+    download('sentinel-evidence-pack.json', JSON.stringify(workspace, null, 2), 'application/json');
+    recordAudit('workspace.export', `documents=${workspace.documents.length} claims=${workspace.claims.length} reviews=${workspace.reviews.length}${digest ? ` sha256=${digest}` : ''}`);
+    setNotice('Download requested. Keep your original PDFs separately.');
   }
 
   async function perform<T>(label: string, action: () => Promise<T>): Promise<T | undefined> {
@@ -1458,6 +1514,7 @@ export function ProductDesk() {
     setSaveState("saved");
     resetPages();
     reviewSession.drafts.clear();
+    auditSession.clear();
     reviewSession.setClaimId("");
     reviewSession.setSourceId("");
     setSelection("");
@@ -1479,6 +1536,7 @@ export function ProductDesk() {
   }
 
   async function confirmReplacement(imported: Workspace, retainedPdfIds: ReadonlySet<string>, missingPdfs: number) {
+    if (pendingReport) throw new Error(t('Report ready but not saved. Retry saving or export it before reloading.'));
     if (unsavedAnalysis) throw new Error(t("Save or discard the unsaved analysis before replacing records."));
     if (!hasPortfolio) return true;
     const removed = await Promise.all(workspace.documents.filter(doc => !doc.pdfPath && !retainedPdfIds.has(doc.id)).map(async doc => Boolean(await loadPdf(doc.id))));
@@ -1638,7 +1696,7 @@ export function ProductDesk() {
   async function checkGraphConnection() {
     const base = import.meta.env.VITE_ANALYSIS_URL ?? "http://127.0.0.1:8787";
     try {
-      const response = await fetch(`${base.replace(/\/$/, "")}/health`, {
+      const response = await serviceFetch(`${base.replace(/\/$/, "")}/health`, {
         signal: AbortSignal.timeout(3000),
       });
       setGraphEngine(response.ok ? "connected" : "unavailable");
@@ -1948,6 +2006,7 @@ export function ProductDesk() {
             evidence: [...nextWorkspace.evidence, ...evidenceRows],
           };
           await commit(nextWorkspace);
+          recordAudit('claim.extract', `doc=${doc.id} page=${number} claims=${claimRows.length} run=${runId} cached=true`);
         }
         const run = recordExtractionRun({
           runId,
@@ -1999,7 +2058,7 @@ export function ProductDesk() {
       const startedAt = Date.now();
       let response: Response;
       try {
-        response = await fetch("/api/extract", {
+        response = await serviceFetch("/api/extract", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -2179,6 +2238,7 @@ export function ProductDesk() {
           evidence: [...nextWorkspace.evidence, ...evidenceRows],
         };
         await commit(nextWorkspace);
+        recordAudit('claim.extract', `doc=${doc.id} page=${number} claims=${claimRows.length} run=${runId}`);
       }
       const run = recordExtractionRun({
         runId,
@@ -2272,9 +2332,10 @@ export function ProductDesk() {
   const reportLabels = reportText[locale];
   const snapshot = analysis && storedAnalyses.find((row) => row.resultId === analysis.recordId);
   const analysisCutoff = analysis ? analysis.date ?? null : asOfDate || null;
+  const reporting = view === 'report' || view === 'export';
   const scope = reportScope(
-    workspace, view === "claims" ? shownClaims : claims, view === "report" ? reportAsOf || null : analysis ? asOfDate || null : null,
-    view === "report" ? reportSelection : null,
+    workspace, view === "claims" ? shownClaims : claims, reporting ? reportAsOf || null : analysis ? asOfDate || null : null,
+    reporting ? reportSelection : null,
     analysis && {
       ...analysis,
       cutoff: analysisCutoff,
@@ -2282,6 +2343,12 @@ export function ProductDesk() {
     },
   );
   const { eligible: reportClaims, selected, findings: reportFindings } = scope;
+  // A request may finish after navigation or a filter change. Keep its original
+  // snapshot, but only offer it as the current result under the same selection.
+  const reportScopeKey = reporting ? JSON.stringify([
+    bondId, query, scope.cutoff, reportTitle, locale, scope.state, scope.graph.analysis?.requestId,
+    selected.map(row => row.id), reportFindings.map(row => row.id),
+  ]) : '';
   const reportProblem = !selected.length ? reportLabels.select
     : selected.length > REPORT_MAX_CLAIMS ? reportLabels.max(REPORT_MAX_CLAIMS)
     : reportFindings.length > REPORT_MAX_GRAPH_FINDINGS ? reportLabels.limit(REPORT_MAX_GRAPH_FINDINGS)
@@ -2292,7 +2359,7 @@ export function ProductDesk() {
       throw new Error(t("Local storage is unavailable. Reload before generating a report."));
     if (reportProblem) throw new Error(reportProblem);
     const request = scopedReportRequest(workspace, reconciliation, scope, reportTitle, locale);
-    const response = await fetch("/api/report", {
+    const response = await serviceFetch("/api/report", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(request),
@@ -2307,8 +2374,8 @@ export function ProductDesk() {
       schemaVersion?: string;
     };
     if (!response.ok) throw new Error(result.error || t("The report could not be generated."));
-    const markdown = String(result.markdown ?? "");
-    const check = validateGeneratedReport(markdown, request);
+    const generated = String(result.markdown ?? "");
+    const check = validateGeneratedReport(generated, request);
     if (!check.ok) throw new Error(reportLabels.rejected);
     const model = result.model ?? "unknown";
     const promptVersion = result.promptVersion ?? REPORT_GENERATION_VERSION;
@@ -2317,8 +2384,11 @@ export function ProductDesk() {
       prompt: result.usage?.prompt ?? result.usage?.prompt_tokens ?? 0,
       completion: result.usage?.completion ?? result.usage?.completion_tokens ?? 0,
     };
-    const inputHash = await sha256Hex(reportInputHash({ request, model, promptVersion }));
+    const history = decisionAppendix(workspace,scope,locale);
+    const markdown = generated + history;
+    const inputHash = await sha256Hex(reportInputHash({ request, model, promptVersion }) + history);
     const record: ReportRecord = {
+      locale,
       reportId: newId("report"),
       at: new Date().toISOString(),
       title: request.title,
@@ -2334,20 +2404,24 @@ export function ProductDesk() {
       analysisRequestId: request.analysis?.requestId ?? null,
       engineVersion: request.analysis?.engine?.version ?? null,
     };
-    await appendReport(record);
-    recordAudit("report.generate", `claims=${selected.length} findings=${reportFindings.length} asOf=${scope.cutoff ?? "all"} analysis=${scope.state} model=${model}`);
-    setReportOutput({
-      markdown,
-      model,
-      promptVersion,
-      schemaVersion,
-      at: record.at,
-      inputHash,
-      tokens,
-      estimatedCostUsd: record.estimatedCostUsd,
-    });
-    await listReports(15).then(setReportHistory).catch(() => setError(t("Could not load saved reports. Reopen Reports to retry.")));
-    setNotice(reportLabels.generated(selected.length, reportFindings.length));
+    if (reportTenant.current !== tenant.tenantKey) return;
+    setReportOutput({ ...record, model, locale, scopeKey: reportScopeKey });
+    await storeReport(record);
+  }
+
+  async function storeReport(record: ReportRecord) {
+    if (reportTenant.current !== tenant.tenantKey) return;
+    try { await appendReport(record); }
+    catch {
+      if (reportTenant.current === tenant.tenantKey) setPendingReport(record);
+      return;
+    }
+    if (reportTenant.current !== tenant.tenantKey) return;
+    setPendingReport(null);
+    setReportRevision(n => n + 1);
+    const count = record.findingIds?.length ?? 0;
+    recordAudit('report.generate', `id=${record.reportId} claims=${record.claimIds.length} findings=${count} model=${record.model}`);
+    setNotice(record.analysisRequestId ? reportLabels.generated(record.claimIds.length, count) : 'Report saved without an attached analysis.');
   }
 
   function switchView(value: View) {
@@ -2357,19 +2431,16 @@ export function ProductDesk() {
     setCitation(null);
     setShowLibrary(false);
     if (value !== "documents") setReturnView(null);
-    if (value === "report") {
+    if ((value === 'report' || value === 'export') && !reporting) {
       setReportAsOf(asOfDate);
       setReportSelection(null);
       setReportOutput(null);
-      listReports(15)
-        .then(setReportHistory)
-        .catch(() => setError(t("Could not load saved reports. Reopen Reports to retry.")));
     }
   }
 
   const resetPages = useDeskLocation(tenant.tenantKey, storageReady, home, view,
     view === "documents" && docId ? { docId, pageNumber, citation, returnView } : null,
-    { bondId, query, filters, claimFilter, claimId: reviewSession.claimId, sourceId: reviewSession.sourceId },
+    { bondId, query, filters, claimFilter, claimId: reviewSession.claimId, sourceId: reviewSession.sourceId, reportSelection, reportAsOf, reportTitle },
     (target, page, invalid, savedScope) => {
       if (!target) {
         if (!home) goHome();
@@ -2386,6 +2457,12 @@ export function ProductDesk() {
         reviewSession.setSourceId(savedScope.sourceId);
       }
       switchView(target);
+      if (savedScope && (target === 'report' || target === 'export')) {
+        setReportSelection(savedScope.reportSelection);
+        setReportAsOf(savedScope.reportAsOf);
+        setReportTitle(savedScope.reportTitle);
+        setReportOutput(null);
+      }
       setHome(false);
       if (page && workspace.documents.some(doc => doc.id === page.docId)) {
         readerNavigation.remember();
@@ -2544,6 +2621,7 @@ export function ProductDesk() {
               : doc,
           ),
         });
+        recordAudit('document.update', `doc=${currentDoc.id}`);
         setNotice("Document metadata saved.");
       } else if (dialog === "link" && currentDoc) {
         const link: Workspace["documentBondLinks"][number] = {
@@ -2559,6 +2637,7 @@ export function ProductDesk() {
           quote: field(data, "quote"),
         };
         await commit({ ...workspace, documentBondLinks: [...workspace.documentBondLinks, link] });
+        recordAudit('document.link', `doc=${currentDoc.id} bond=${link.bondId} page=${pageNumber} link=${link.id}`);
         setNotice("Document–bond link proposed with source evidence. Confirmation pending.");
       } else if (dialog === "export") {
         const asOfDate = field(data, "asOfDate") || null;
@@ -2654,7 +2733,27 @@ export function ProductDesk() {
     </div>}
   </>;
   const hasPortfolio = workspace.bonds.length > 0 || workspace.documents.length > 0;
+  function openSection(target: View) {
+    switchView(target);
+    setHome(false);
+    requestAnimationFrame(() => {
+      document.getElementById('desk-heading')?.focus({preventScroll:true});
+      window.scrollTo({top:0,behavior:'instant'});
+    });
+  }
+  const reportScopePanel = reporting && !home && <ReportScopePanel locale={locale} scope={scope} query={query}
+    bond={activeBond && [activeBond.name, activeBond.isin].filter(Boolean).join(' · ')} disabled={disabled} open={openSection} download={download}
+    markdown={view==='export' ? exportEvidenceReport(workspace,reconciliation,scope,locale) : undefined} />;
   const canResume = home && storageReady && (hasPortfolio || hasMonitorRecords);
+  // During the guide, keep its first target above the expanding bond and section lists.
+  const sourceChoice = <div data-tour="source-choice" className="flex flex-col gap-1">
+    <Button variant="ghost" className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
+      <FilePlus2 size={14} />{t("Add my bond and source")}
+    </Button>
+    <Button className="justify-start" variant="ghost" disabled={disabled} data-tour="load-dev" onClick={importDevPack}>
+      <BookOpen size={15} />{t("Explore AAHK example")}
+    </Button>
+  </div>;
   const themeLabel = locale === "vi" ? "Chế độ tối" : locale === "zh" ? "深色模式" : "Dark mode";
   return (
     <LocaleContext.Provider value={locale}>
@@ -2725,7 +2824,11 @@ export function ProductDesk() {
         />
       )}
       <div className={home ? "home-layout" : "product-layout mx-auto max-w-screen-2xl"}>
-        {!home && <aside className="product-sidebar flex min-w-0 flex-wrap items-center justify-between bg-bg lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:self-start">
+        {!home && <aside onKeyDown={event => {
+          if (showLibrary && event.key==='Escape' && !event.defaultPrevented) {
+            setShowLibrary(false); menuButton.current?.focus();
+          }
+        }} className="product-sidebar flex min-w-0 flex-wrap items-center justify-between bg-bg lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:flex-nowrap lg:items-stretch lg:self-start">
       {guide !== "steps" && (
         <div className="order-2 px-4 py-1 lg:order-last lg:py-3">
         <PassageHelper
@@ -2745,18 +2848,21 @@ export function ProductDesk() {
         </div>
       )}
         <div className="flex flex-wrap gap-2 px-4 py-1 lg:hidden">
-          <Button variant="ghost" className="px-0" aria-expanded={showLibrary || guide === "steps"} aria-controls="portfolio-nav" onClick={() => setShowLibrary(!showLibrary)}><FolderOpen size={16}/>{t("Watchlist")} · {workspace.bonds.length}</Button>
+          <Button ref={menuButton} data-section-menu variant="ghost" className="px-0 text-left" aria-expanded={showLibrary} aria-controls="portfolio-nav" onClick={() => setShowLibrary(!showLibrary)}><FolderOpen size={16}/>{t(groupName(view))} · {t(destinations[view])}</Button>
           {currentDoc && <Button onClick={() => { setDocId(null); switchView("monitor"); setShowLibrary(false); }}>SLL & ESG</Button>}
         </div>
-        <div id="portfolio-nav" className={`${showLibrary || guide === "steps" ? "block" : "hidden"} order-3 min-h-0 w-full p-4 lg:block lg:flex-1 lg:overflow-y-auto lg:p-5`}>
-          <Button className="w-full justify-start" variant="ghost" aria-current={view === "overview" ? "page" : undefined} onClick={() => { switchView("overview"); navigateHome(false); }}>{t("Overview")}</Button>
-          <Button className="mb-2 w-full justify-start" variant="ghost" aria-current={view === "bonds" ? "page" : undefined} onClick={() => { switchView("bonds"); navigateHome(false); }}>{t("Bonds & Watchlist")}</Button>
+        {guide === 'steps' && <div className="w-full shrink-0 px-4 py-3">{sourceChoice}</div>}
+        <div id="portfolio-nav" className={`${showLibrary ? "block" : "hidden"} order-3 min-h-0 w-full p-4 lg:block lg:flex-1 lg:overflow-y-auto lg:p-5`}>
+          <p className="mb-1 px-2 text-sm font-semibold">{t('Workspace')}</p>
+          <Button data-destination="overview" className="w-full justify-start" variant="ghost" aria-current={view === "overview" ? "page" : undefined} onClick={() => openSection('overview')}>{t("Overview")}</Button>
+          <Button data-destination="bonds" className="mb-2 w-full justify-start text-left" variant="ghost" aria-current={view === "bonds" ? "page" : undefined} onClick={() => openSection('bonds')}>{t("Bonds & Watchlist")}</Button>
           <Button
             variant="ghost"
             aria-pressed={bondId === "all"}
             className="mb-1 w-full justify-between"
             onClick={() => {
               setBondId("all");
+              setReportOutput(null);
               setDocId(null);
               if (!hasPortfolio) goHome();
               if (view === "monitor") switchView("documents");
@@ -2776,6 +2882,7 @@ export function ProductDesk() {
                 variant="ghost"
                 onClick={() => {
                   setBondId(bond.id);
+                  setReportOutput(null);
                   setDocId(null);
                   if (view === "monitor") switchView("documents");
                   setShowLibrary(false);
@@ -2795,42 +2902,23 @@ export function ProductDesk() {
           <Button variant="ghost" className="mt-2 hidden w-full justify-start lg:inline-flex" data-monitor-open onClick={() => { setDocId(null); switchView("monitor"); }}>
             <Leaf size={16} className="text-accent" />{locale === "vi" ? "Cam kết SLL và ESG" : locale === "zh" ? "SLL 與 ESG 承諾" : "SLL & ESG commitments"}
           </Button>
+          <DeskNav view={view} locale={locale} open={openSection} />
           <div className="mt-7">
             <p className="hidden px-2.5 text-sm font-semibold text-muted lg:block">{t("Your browser workspace")}</p>
-            <div className="flex flex-wrap gap-1 lg:mt-2 lg:flex-col">
-              <div data-tour="source-choice" className="flex flex-col gap-1">
-                <Button variant="ghost" className="justify-start" disabled={disabled} onClick={startOwnDocuments}>
-                  <FilePlus2 size={14} />
-                  {t("Add my bond and source")}
-                </Button>
-                <Button
-                  className="justify-start"
-                  variant="ghost"
-                  disabled={disabled}
-                  data-tour="load-dev"
-                  onClick={importDevPack}
-                >
-                  <BookOpen size={15} />
-                  {t("Explore AAHK example")}
-                </Button>
-              </div>
-              <Button className="justify-start" variant="ghost" data-settings-data aria-current={view === "data" ? "page" : undefined}
-                onClick={() => { switchView("data"); navigateHome(false); }}>
-                <ArrowDownToLine size={15} />{t("Data import / export")}
-              </Button>
-            </div>
+            {guide !== 'steps' && <div className="flex flex-wrap gap-1 lg:mt-2 lg:flex-col">{sourceChoice}</div>}
             <p className="mt-3 px-2.5 text-xs leading-relaxed text-muted">{t("This browser only. Clearing site data can erase your records. Keep original PDFs separately.")}</p>
             {auditLog.length > 0 && (
               <details className="mt-4 px-2.5 text-xs" data-audit-log>
                 <summary className="cursor-pointer text-muted">
                   {t("Audit log")} · {auditLog.length}
                 </summary>
+                <p className="mt-2">{t('Browser activity across workspaces. Up to 500 events, with IDs and counts only.')}</p>
                 <ul className="mt-2 flex max-h-60 flex-col gap-2 overflow-y-auto">
                   {auditLog.slice(-25).reverse().map((entry) => (
                     <li key={entry.id} className="flex flex-col gap-0.5">
                       <span className="font-mono text-[11px] text-fg">{entry.action}</span>
                       <span className="break-words text-muted">{entry.detail}</span>
-                      <span className="text-[11px] text-muted">{new Date(entry.at).toLocaleString()}</span>
+                      <span className="text-[11px] text-muted">{comparisonTime(entry.at)}</span>
                     </li>
                   ))}
                 </ul>
@@ -2838,7 +2926,7 @@ export function ProductDesk() {
                   <Button
                     variant="ghost"
                     className="min-h-9 border border-line px-2 text-xs"
-                    onClick={() => download("verigreen-audit-log.json", auditExport(auditLog, "json"), "application/json")}
+                    onClick={downloadAudit}
                   >
                     {t("Export audit log")}
                   </Button>
@@ -2852,8 +2940,8 @@ export function ProductDesk() {
         <main id="review-workspace" tabIndex={-1} className={`min-w-0 p-4 ${home ? "lg:px-6" : "lg:px-8"}`}>
           {!home && <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="break-words text-xl font-semibold leading-tight tracking-tight lg:text-2xl">
-                {view === "data" ? t("Settings") : view === "bonds" ? t("Bonds & Watchlist") : view === "overview" ? t("Overview") : view === "monitor" ? (locale === "vi" ? "Theo dõi cam kết" : locale === "zh" ? "承諾監察" : "Commitment monitoring") : view === "agent" ? t("Monitoring overview") : view === 'history' ? t('Historical comparison') : view === 'findings' ? t('Findings & alerts') : activeBond ? activeBond.name : workspace.documents.length ? t("Disclosure monitoring") : t("Evidence starts here.")}
+              <h2 id="desk-heading" tabIndex={-1} className="break-words text-xl font-semibold leading-tight tracking-tight lg:text-2xl">
+                {view === 'data' ? t('Settings') : ['documents','reviews','claims'].includes(view) ? activeBond?.name || t(workspace.documents.length ? 'Disclosure monitoring' : 'Evidence starts here.') : t(destinations[view])}
               </h2>
             </div>
             {workspace.documents.length > 0 && !currentDoc && ["documents", "claims", "reviews", "report"].includes(view) && (
@@ -2903,6 +2991,17 @@ export function ProductDesk() {
           {restoreProblem && <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm">
             <p>{t(restoreProblem === "blocked" ? "Could not open records. Close other VeriGreen tabs and retry." : "Could not restore the records in this browser.")} {t("Existing data has not been overwritten.")}</p>
             <Button data-retry-workspace onClick={() => setRestoreAttempt(n => n + 1)}>{t("Retry opening workspace")}</Button>
+            <details><summary className="cursor-pointer py-2">{t('System status')}</summary>
+              <SystemStatus locale={locale} storageReady={false} historyProblem={historyProblem} auditProblem={auditProblem}
+                onRetry={()=>setRestoreAttempt(n=>n+1)} onStorage={()=>document.querySelector<HTMLButtonElement>('[data-retry-workspace]')?.focus()} />
+            </details>
+          </div>}
+          {!home && auditProblem && view!=='audit' && <p role="alert" data-audit-warning className="mb-3 text-sm">{t('The activity log may be incomplete. Open Audit trail to retry.')} <Button onClick={()=>openSection('audit')}>{t('Audit trail')}</Button></p>}
+          {pendingReport && <div data-unsaved-report role="alert" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+            {t('Report ready but not saved. Retry saving or export it before reloading.')}
+            <Button disabled={disabled} onClick={()=>void perform(t('Retry saving report'),()=>storeReport(pendingReport))}>{t('Retry saving report')}</Button>
+            <Button onClick={()=>download('sentinel-unsaved-report.md',pendingReport.markdown,'text/markdown')}>{t('Export Markdown')}</Button>
+            <Button variant="ghost" onClick={()=>{if (window.confirm(t('Discard this unsaved report? You cannot restore it.'))) {setPendingReport(null); setReportOutput(null);}}}>{t('Discard unsaved report')}</Button>
           </div>}
           {analysis?.pendingSave ? <div role="alert" className="flex flex-wrap items-center gap-3 py-2 text-sm">
             {t("Analysis not saved. Retry before reloading or changing the result.")}
@@ -3198,23 +3297,30 @@ export function ProductDesk() {
                 }} />}
               {view === "bonds" && <BondWatchlist workspace={workspace} bondId={bondId} locale={locale} disabled={disabled}
                 onChoose={id => { setBondId(id); switchView("overview"); navigateHome(false); }} onAdd={startOwnDocuments} />}
+              {view === 'export' && reportScopePanel}
+              {view === 'audit' && <div data-audit-panel><AuditTrail session={auditSession} workspace={workspace} locale={locale} log={auditLog} problem={auditProblem}
+                onRetry={flushAudit} onExport={downloadAudit} onOpen={openDocument} /></div>}
+              {view === 'storage' && <StorageBackup workspace={workspace} locale={locale} prefix={tenant.storagePrefix} auditProblem={auditProblem}
+                historyProblem={historyProblem} unsavedAnalysis={unsavedAnalysis} lastExport={lastExport} onData={()=>openSection('data')}
+                onAudit={()=>openSection('audit')} onMonitor={()=>openSection('monitor')} onSystem={()=>openSection('system')} />}
+              {view === 'system' && <SystemStatus locale={locale} storageReady={storageReady} historyProblem={historyProblem} auditProblem={auditProblem}
+                onStorage={()=>openSection('storage')} onRetry={()=>{flushAudit(); if (historyProblem && !disabled && !unsavedAnalysis) void perform(t('Retry history'),()=>restoreHistory(workspace));}} />}
               {view === "data" && <section className="max-w-2xl space-y-4 py-3">
                 <h3 className="font-display text-2xl font-semibold">{t("Data import / export")}</h3>
                 <p className="text-muted">{t("This browser only. Clearing site data can erase your records. Keep original PDFs separately.")}</p>
                 <p>{workspace.documents.length} {t("documents")} · {workspace.claims.length} {t("claims")} · {workspace.reviews.length} {t("review decisions.")}</p>
                 <p className="text-sm text-muted">{t("JSON includes page text and decisions for all bonds. PDFs, analysis runs, audit logs, reports and SLL records are separate.")}</p>
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" disabled={disabled || !hasPortfolio} onClick={() => {
-                    download("sentinel-evidence-pack.json", JSON.stringify(workspace, null, 2), "application/json");
-                    recordAudit("workspace.export", `documents=${workspace.documents.length} claims=${workspace.claims.length} reviews=${workspace.reviews.length}`);
-                    setNotice("Download requested. Keep your original PDFs separately.");
-                  }}><ArrowDownToLine size={15} />{t("Export records")}</Button>
-                  <RestoreRecords locale={locale} disabled={disabled || unsavedAnalysis} restore={importRecords} />
+                  <Button variant="primary" disabled={disabled || !hasPortfolio} onClick={() => void perform(t('Export records'),exportRecords)}><ArrowDownToLine size={15} />{t("Export records")}</Button>
+                  <RestoreRecords locale={locale} disabled={disabled || unsavedAnalysis || !!pendingReport} restore={importRecords} />
+                  <Button variant="ghost" onClick={()=>openSection('storage')}>{t('Storage & backup')}</Button>
                 </div>
                 <p className="pt-4 text-sm text-muted">{t("Analysis input contains cited pages only. It excludes reviewer decisions and cannot restore your workspace.")}</p>
                 <Button disabled={disabled || !workspace.documents.length} onClick={() => setDialog("export")}>
                   <Link2 size={14} />{t("Export analysis input")}
                 </Button>
+                <p className="pt-4 text-sm text-muted">{t('SLL & ESG imports add records and skip duplicates. Check conflicts and the separate publication cutoff there.')}</p>
+                <Button onClick={()=>openSection('monitor')}>SLL & ESG</Button>
               </section>}
               <Tabs.Content value="monitor">
                 <Suspense fallback={<Panel role="status">{t("Restoring your workspace…")}</Panel>}>
@@ -3730,6 +3836,7 @@ export function ProductDesk() {
               </Tabs.Content>
               <Tabs.Content value="report">
                 <div className="flex flex-col gap-4">
+                  {reportScopePanel}
                   <ReportBrief request={scopedReportRequest(workspace, reconciliation, scope, reportTitle, locale)} />
                   <Panel>
                     <h3 className="text-lg">{t("Generate report from selected claims and analysis findings")}</h3>
@@ -3844,24 +3951,25 @@ export function ProductDesk() {
                     <div className="mt-4 flex flex-wrap items-center gap-3">
                       <Button
                         variant="primary"
-                        disabled={disabled || Boolean(reportProblem)}
+                        disabled={disabled || Boolean(reportProblem) || !!pendingReport}
                         onClick={() => perform(t("Generating report…"), generateReport)}
                       >
                         <Sparkles size={14} />
                         {t("Generate report")}
                       </Button>
-                      <span className="text-xs text-muted">
+                      <span className="max-w-xl text-xs text-muted">
+                        {t('The server receives the selected claims, quotes, decisions and eligible findings. The model helps select excerpts.')}<br />
                         {t("Report prompt")} {" "}{REPORT_GENERATION_VERSION} {" "}{t("· server model · snapshot saved with input hash and output time")}
                       </span>
                     </div>
                   </Panel>
-                  {reportOutput && (
+                  {reportOutput?.scopeKey === reportScopeKey && (
                     <Panel>
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <h3 className="text-lg">{t("Generated report")}</h3>
                           <p className="mt-1 text-xs text-muted">
-                            {reportOutput.at.slice(0, 19).replace("T", " ")} · {reportOutput.model}{" "}
+                            {comparisonTime(reportOutput.at)} · {reportOutput.model}{" "}
                             · {reportOutput.promptVersion} · {reportOutput.schemaVersion} ·{" "}
                             {reportOutput.tokens.prompt + reportOutput.tokens.completion} {" "}{t("tokens · est. US$")}{reportOutput.estimatedCostUsd.toFixed(5)} {" "}{t("(not settled billing)")}
                           </p>
@@ -3869,7 +3977,7 @@ export function ProductDesk() {
                             {t("Input hash")} {" "}{reportOutput.inputHash.slice(0, 16)}…
                           </p>
                         </div>
-                        <Button data-print-generated onClick={() => printReport(reportOutput.markdown, locale, reportOutput.at)}>
+                        <Button data-print-generated onClick={() => printReport(reportOutput.markdown, reportOutput.locale, reportOutput.at)}>
                           {t("Print / Save PDF")}
                         </Button>
                         <Button
@@ -3890,53 +3998,17 @@ export function ProductDesk() {
                       </pre>
                     </Panel>
                   )}
-                  {reportHistory.length > 0 && (
-                    <Panel>
-                      <h3 className="text-lg">{t("Saved report snapshots")}</h3>
-                      <ul className="mt-3 space-y-2 text-xs text-muted">
-                        {reportHistory.map((record) => (
-                          <li
-                            key={record.reportId}
-                            className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2"
-                          >
-                            <span className="min-w-0">
-                              <span className="block text-fg">{record.title}</span>
-                              <span className="block break-all">
-                                {record.at.slice(0, 19).replace("T", " ")} ·{" "}
-                                {record.model ?? t("unknown model")} · {record.promptVersion} ·{" "}
-                                {record.claimIds.length} {countLabel(record.claimIds.length, "claim", "claims")} ·{" "}
-                                {(record.findingIds?.length ?? 0)} {countLabel(record.findingIds?.length ?? 0, "finding", "findings")}
-                                {record.engineVersion ? ` · ${record.engineVersion}` : ""} ·{" "}
-                                {t("hash")} {" "}{record.inputHash.slice(0, 12)}…
-                              </span>
-                            </span>
-                            <Button
-                              variant="ghost"
-                              onClick={() =>
-                                download(
-                                  `sentinel-report-${record.reportId}.md`,
-                                  record.markdown,
-                                  "text/markdown",
-                                )
-                              }
-                            >
-                              <ArrowDownToLine size={14} />
-                              {t("Export")}
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    </Panel>
-                  )}
+                  <SavedReports key={tenant.tenantKey} locale={locale} revision={reportRevision} download={download} />
                 </div>
               </Tabs.Content>
             </Tabs.Root>
           )}
-          {!home && <footer className="mt-8 flex items-start gap-2 pt-4 text-xs text-muted">
+          {!home && <footer className="mt-8 flex flex-wrap items-center gap-2 pt-4 text-xs text-muted">
             <ShieldCheck size={15} className="shrink-0" />
-            <p>
+            <p className="min-w-0 flex-1">
               {locale === "vi" ? "Thông tin chờ người rà soát. Kết quả đến từ dịch vụ đồ thị hoặc tệp mẫu đã duyệt. Phân tích lịch sử yêu cầu ngày công bố." : locale === "zh" ? "陳述須經人工覆核。分析結果來自圖譜服務或已核准的重播檔案。歷史分析須有發布日期。" : "Claims await human review. Findings come from the graph service or an approved replay file. Historical analysis requires a publication date."}
             </p>
+            <div className="w-full">{t('This browser only. Clearing site data can erase your records. Keep original PDFs separately.')} <Button variant="ghost" className="text-accent" onClick={()=>openSection('storage')}>{t('Storage & backup')}</Button></div>
           </footer>}
         </main>
       </div>

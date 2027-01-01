@@ -6,6 +6,7 @@ import { checkedUrl } from "./browser-guard.mjs";
 import { projectRoot } from "./with-app-env.mjs";
 import { checkCoreWorkflow } from "./core-workflow-qa.mjs";
 import { checkComparisons } from './comparison-qa.mjs';
+import { checkReporting } from './reporting-qa.mjs';
 
 // Isolated browser contexts exercise source reading and storage without changing user data.
 const baseUrl = checkedUrl(process.argv[2] || "http://127.0.0.1:8080/");
@@ -111,6 +112,13 @@ async function replaceFromHome(page, accept) {
 try {
   const scheduleKey = "verigreen.monitoring-schedule.v1";
   if (!process.argv.includes('--guide-only')) {
+  await checkReporting({browser,baseUrl,checks,observe,output,prefix,noOverflow,exported});
+  if (process.argv.includes('--reporting-only')) {
+    assert.deepEqual(applicationErrors, []);
+    console.log(checks);
+    await browser.close();
+    process.exit(0);
+  }
   await checkComparisons({browser,baseUrl,checks,observe,output,prefix,noOverflow,exported});
   await checkCoreWorkflow({browser, baseUrl, checks, observe, output, prefix, noOverflow});
   const context = await browser.newContext({
@@ -1134,10 +1142,44 @@ try {
     const selectedLabel = await extract.locator("[data-report-selection-count]").innerText();
     assert.match(selectedLabel, /Claims · [1-9]\d* of \d+ selected/);
     const response = extract.waitForResponse(r=>r.url().endsWith('/api/report') && r.request().method()==='POST',{timeout:135000});
+    let submissions=0;
+    extract.on('request',r=>{if (r.url().endsWith('/api/report') && r.method()==='POST') submissions++;});
+    await extract.evaluate(()=>{
+      const put=IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put=function(...args){
+        if (this.name==='reports') {
+          IDBObjectStore.prototype.put=put;
+          window.originalReport=structuredClone(args[0]);
+          throw new DOMException('QA: one blocked write','QuotaExceededError');
+        }
+        return put.apply(this,args);
+      };
+    });
+    // Hold the real POST until the search has changed; never substitute a model response.
+    await extract.route('**/api/report', async route => {
+      await extract.locator('[data-report-claim]').first().waitFor({ state: 'detached' });
+      await route.continue();
+    }, { times: 1 });
     await extract.getByRole("button", { name: "Generate report", exact: true }).click();
+    const reportSearch = extract.getByRole('searchbox', { name: 'Search workspace' });
+    await reportSearch.fill('QA-no-such-claim-123456');
+    assert.equal(await extract.locator('[data-report-claim]').count(), 0);
     const reportResponse = await response;
     assert.ok(reportResponse.ok(),`Report HTTP ${reportResponse.status()}: ${!reportResponse.ok() ? await reportResponse.text() : ''}`);
+    const pending=extract.locator('[data-unsaved-report]');
+    await pending.waitFor();
+    assert.equal(await extract.locator('[data-print-generated]').count(), 0);
+    await reportSearch.fill('');
     await extract.getByRole("heading", { name: "Generated report" }).waitFor({ timeout: 180000 });
+    checks.push('Changing search during generation hides the original report until its selection matches again');
+    const original=await extract.evaluate(()=>window.originalReport);
+    assert.equal(await exported(extract,pending.getByText('Export Markdown')),original.markdown);
+    assert.ok(await extract.getByRole('button',{name:'Generate report',exact:true}).isDisabled());
+    await pending.getByText('Retry saving report').click();
+    await pending.waitFor({state:'detached'});
+    await extract.locator('[data-saved-reports] summary').first().waitFor();
+    assert.equal(submissions,1);
+    checks.push('Report save retry uses the original generated Markdown and a single model request after a blocked write');
     const reportPanel = await extract.locator("pre").innerText();
     assert.match(reportPanel, /\[Doc: [^\]]+, p\.6\]/);
     assert.match(reportPanel, /not verified|PENDING/i);
@@ -1169,6 +1211,23 @@ try {
     await extract.getByRole("tab", { name: /^Report/ }).click();
     await extract.getByRole("heading", { name: "Saved report snapshots" }).waitFor();
     assert.match(await extract.locator("body").innerText(), /Green bond disclosure review/);
+    await extract.locator('[data-report-as-of]').fill('2000-01-01');
+    const saved=extract.locator('[data-saved-reports] details').first();
+    await saved.locator('summary').click();
+    assert.equal(await saved.locator('[data-snapshot-body]').textContent(),original.markdown);
+    assert.equal(await exported(extract,saved.getByRole('button',{name:'Export',exact:true})),original.markdown);
+    await extract.evaluate(()=>{window.print=()=>{};});
+    await saved.locator('[data-print-snapshot]').click();
+    assert.ok((await generatedPaper.textContent()).includes(original.at));
+    await extract.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    assert.equal(await generatedPaper.count(),0);
+    await saved.locator('summary').click();
+    await extract.locator('[data-report-as-of]').fill('');
+    await extract.locator('[data-destination=system]').click();
+    await extract.locator('[data-service=report] [data-service-state=unchecked]').waitFor();
+    await extract.locator('[data-destination=reports]').click();
+    await extract.locator('[data-saved-reports] summary').first().waitFor();
+    checks.push('Saved report opens, downloads and prints its original content and time after reload and a cutoff change');
     await extract.setViewportSize({ width: 390, height: 844 });
     await noOverflow(extract);
     await extract.screenshot({ path: join(output, `${prefix}-report-mobile.png`), fullPage: true });

@@ -8,7 +8,7 @@ Chuyên viên Financial/ESG cần đưa ra quyết định có thể truy ngư�
 
 ## 1. Điểm đến và chức năng phải giữ
 
-Trang chủ T2 `/` nằm ngoài 5 nhóm. Khi lập bản đồ ở Phase 1, [ProductDesk](../../src/components/product/desk.tsx) có 7 giá trị `View`. Phase 2 đã mở các đích có trong [danh sách điều hướng](../../src/components/product/desk-location.ts) qua `/?section=<khóa>` trên [route `/`](../../src/routes/index.tsx). Các khóa còn lại là đề xuất. Cột QA đánh số từ 1 theo [62 ca gốc](https://github.com/mhan0505/VeriGreen/blob/f7c1938a4cec10f841d95ee919063c8e13758e3d/screenshots/product-production-qa.json) để tìm hành vi cần bảo toàn khi đổi vị trí. Một ca có thể đi qua nhiều màn hình.
+Trang chủ T2 `/` nằm ngoài 5 nhóm. Khi lập bản đồ ở Phase 1, [ProductDesk](../../src/components/product/desk.tsx) có 7 giá trị `View`. Đến Phase 4, cả 15 đích trong [danh sách điều hướng](../../src/components/product/desk-location.ts) đều dùng `/?section=<khóa>` trên [route `/`](../../src/routes/index.tsx). Cột QA đánh số từ 1 theo [62 ca gốc](https://github.com/mhan0505/VeriGreen/blob/f7c1938a4cec10f841d95ee919063c8e13758e3d/screenshots/product-production-qa.json) để tìm hành vi cần bảo toàn khi đổi vị trí. Một ca có thể đi qua nhiều màn hình.
 
 | Nhóm · điểm đến | Khóa | Hiện có | Hành động và thay đổi cần triển khai | QA gốc |
 |---|---|---|---|---|

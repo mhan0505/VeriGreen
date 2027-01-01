@@ -26,7 +26,7 @@ export function reportScope(
   const claims = new Map(selected.map((claim) => [claim.id, claim]));
   const omission = !analysis ? "no-analysis" : analysis.cutoff !== cutoff ? "date-mismatch" : analysis.stale ? "stale" : undefined;
   const findings = !analysis || omission ? [] : analysis.result.findings.filter((row) =>
-    row.claimIds.length > 0 && row.claimIds.every((id) => claims.has(id)) &&
+    row.claimIds.length > 0 && row.claimIds.every((id) => claims.get(id)?.evidenceIds.some(ref=>row.evidenceIds.includes(ref))) &&
     row.evidenceIds.every((id) => row.claimIds.some((ref) => claims.get(ref)?.evidenceIds.includes(id))));
   const graph: Pick<ReportRequest, "analysis" | "analysisOmission"> = !analysis || omission
     ? { analysisOmission: omission }
@@ -109,6 +109,21 @@ export function scopedReportRequest(
   };
 }
 
+/** Historical reasons stay on device; append them only to the final local copy.
+ * Never disclose a finding review outside its claim, reason and comparison. */
+export function decisionAppendix(workspace:Workspace,scope:ReturnType<typeof reportScope>,locale:ReportLocale) {
+  const selected = new Set(scope.selected.map(item=>item.id));
+  const rows = workspace.reviews.filter(review=>selected.has(review.claimId) && (!review.findingId ||
+    scope.findings.some(row=>row.id===review.findingId && row.claimIds.includes(review.claimId) &&
+      (!review.findingReason || row.reason===review.findingReason))));
+  if (!rows.length) return '';
+  const title = locale==='vi' ? 'Lịch sử quyết định tại thời điểm lập báo cáo' : locale==='zh' ? '編製報告時的決定紀錄' : 'Decision history at report preparation';
+  const unknown = locale==='vi' ? 'Không ghi tên người duyệt' : locale==='zh' ? '未記錄覆核人姓名' : 'Reviewer name not recorded';
+  return `\n\n## ${title}\n\n${unknown}\n\n` + rows.map(row=>
+    `- ${[row.reviewedAt,row.claimId,row.findingId,row.decision].filter(Boolean).join(' · ')}\n${row.reason.split('\n').map(line=>`> ${line}`).join('\n')}`
+  ).join('\n\n');
+}
+
 /** Keep the local export's original page quotes, provenance and hashes. */
 export function exportEvidenceReport(
   workspace: Workspace,
@@ -132,9 +147,9 @@ export function exportEvidenceReport(
   return markdown.replace(/^Document review; publication dates may be unknown\.(?:\nNo automated graph analysis has been run\.)?/m, () => [
     scope.cutoff ? labels.export(scope.cutoff) : labels.allDates,
     ...instrumentLines(request),
-    `${labels.claims}: ${scope.selected.length} · ${labels.findings}: ${scope.findings.length}`,
+    `${labels.claims}: ${scope.selected.length} · ${labels.findings}: ${analysis ? scope.findings.length : '—'}`,
     "",
     reportBriefMarkdown(request),
     "",
-  ].join("\n"));
+  ].join("\n")) + decisionAppendix(workspace,scope,locale);
 }
