@@ -64,7 +64,7 @@ Khi chọn **Tạo báo cáo** (`report-v6`), máy chủ ứng dụng nhận th�
 - **Bằng chứng → Xuất báo cáo** tạo tệp Markdown cục bộ.
 - [Hỏi theo bằng chứng](EVIDENCE_QA.md) tìm trong các thông tin đã chọn. Kiểm tra tỷ lệ 51% / 49% của năm 2023 trước khi hỏi về kỳ tháng 3/2025. Mở trích dẫn để xem đúng trang nguồn.
 - **In / Lưu PDF** mở hộp thoại in của trình duyệt. Kiểm tra tên tổ chức, trái phiếu và ISIN. Khi chưa có quyết định kèm lý do, báo cáo giữ trạng thái chờ duyệt.
-- **Xuất hồ sơ** lưu JSON gồm văn bản trang, bằng chứng và lịch sử rà soát. Lưu riêng tệp PDF gốc. **Nhập gói hồ sơ (.json)** thay thế hồ sơ trái phiếu hiện tại.
+- **Xuất hồ sơ** lưu JSON gồm văn bản trang, bằng chứng và lịch sử rà soát. Lưu riêng tệp PDF gốc. Khi đã có hồ sơ trái phiếu, **Nhập gói hồ sơ (.json)** sẽ yêu cầu xác nhận trước khi thay thế. Chọn **Hủy** để giữ nguyên dữ liệu. Nếu xác nhận, các PDF đã tải lên không khớp với hồ sơ mới sẽ bị xóa khỏi trình duyệt.
 - **Nhật ký kiểm toán** có tệp xuất riêng cho các thao tác đã ghi nhận.
 
 ## 6. Đối chiếu mục tiêu khoản vay và công bố ESG

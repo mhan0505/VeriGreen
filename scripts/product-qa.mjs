@@ -87,6 +87,18 @@ async function resumeSaved(page) {
   await page.getByRole('button', { name: 'Resume workspace', exact: true }).click();
 }
 
+async function replaceFromHome(page, accept) {
+  await page.locator('[data-resume-workspace]').waitFor();
+  const confirmation = page.waitForEvent('dialog', {timeout: 5000}).then(async dialog => {
+    const message = dialog.message();
+    if (accept) await dialog.accept();
+    else await dialog.dismiss();
+    assert.equal(dialog.type(), 'confirm');
+    assert.match(message, /Replace the current bond records.*PDFs/);
+  });
+  await Promise.all([confirmation, page.locator('main input[accept=".json,application/json"]').setInputFiles(join(root, 'public/pilot/workspace.dev.json'))]);
+}
+
 try {
   const scheduleKey = "verigreen.monitoring-schedule.v1";
   if (!process.argv.includes('--guide-only')) {
@@ -994,6 +1006,8 @@ try {
   assert.equal(await uploadedPages.count(), 15);
   assert.ok((await upload.locator(".document-page").innerText()).length > 50);
   await upload.reload();
+  await replaceFromHome(upload, false);
+  await upload.reload();
   await resumeSaved(upload);
   await upload.getByRole("button", { name: "Read document", exact: true }).click();
   await upload.getByRole("link", { name: "Open PDF", exact: true }).waitFor();
@@ -1076,6 +1090,10 @@ try {
   await upload.locator('[data-ocr-source]').waitFor();
   assert.match(await upload.locator('.document-page').innerText(),/Green bonds 2026/i);
   checks.push('Image-only PDF offers three OCR models, shows real word scores, discards a preview and restores confirmed English OCR after reload');
+  await upload.locator('[data-brand-home]').click();
+  await replaceFromHome(upload, true);
+  await upload.getByRole('tab', {name:'Evidence 16',exact:true}).waitFor();
+  checks.push('Home asks before replacing an existing portfolio; cancelling retains the uploaded PDF across reload and confirming opens the imported records');
   await uploadContext.close();
   }
 

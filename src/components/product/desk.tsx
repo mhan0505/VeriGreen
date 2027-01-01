@@ -1336,6 +1336,7 @@ export function ProductDesk() {
       }
       if (!storageReady)
         throw new Error(t("Local storage is unavailable. Reload before restoring records."));
+      if (hasPortfolio && !window.confirm(t("Replace the current bond records and review decisions? Uploaded PDFs that do not match the imported records will be removed. Cancel to keep your workspace."))) return;
       await replaceWorkspace(imported, retainedPdfIds);
       setWorkspace(imported);
       enterLibrary();

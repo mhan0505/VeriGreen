@@ -17,6 +17,7 @@ Your browser workspace|Không gian làm việc trên trình duyệt|瀏覽器工
 PDFs and review notes are saved on this device. Export an evidence pack to keep a portable copy of the records.|PDF và ghi chú rà soát được lưu trên thiết bị này. Hãy xuất gói bằng chứng để giữ bản sao hồ sơ.|PDF 和覆核備註儲存在此裝置。你可匯出證據包以備存紀錄。
 Export records|Xuất hồ sơ|匯出紀錄
 Import records (.json)|Nhập gói hồ sơ (.json)|匯入紀錄（.json）
+Replace the current bond records and review decisions? Uploaded PDFs that do not match the imported records will be removed. Cancel to keep your workspace.|Thay thế hồ sơ trái phiếu và các quyết định rà soát hiện tại? Các tệp PDF đã tải lên không khớp với hồ sơ mới sẽ bị xóa. Chọn Hủy để giữ nguyên hồ sơ.|要取代現有的債券紀錄及覆核決定嗎？與匯入紀錄不符的已上載 PDF 將會刪除。選擇「取消」可保留現有工作區。
 Explore AAHK example|Mở ví dụ AAHK|查看機管局示例
 Open 3 PDFs|Mở 3 tệp PDF|開啟 3 份 PDF
 Export analysis input|Xuất dữ liệu đầu vào phân tích|匯出分析輸入資料
