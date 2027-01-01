@@ -4,6 +4,7 @@
   "checks": [
     "Home rejects zero codes in all three languages and focuses the padded HKEX code without searching",
     "Home validates the objective, opens monitoring and retains the private draft after adding sample sources without running AI",
+    "Greetings on Home and in monitoring offer editable tasks without submitting a plan, searching or creating a cycle",
     "Home asks before pausing automatic reviews, preserves the draft on cancel and disables the timer on confirmation",
     "Home carries a PDF through bond creation, opens the saved document and allows changing the file for an existing issuer",
     "All 15 workspace destinations accept Enter, identify the active section, focus the heading and support Back/Forward",
@@ -110,22 +111,6 @@
   "applicationErrors": [],
   "expectedProviderErrors": [],
   "platformErrors": [
-    {
-      "url": "https://grok.com/grok-app-builder/extensions.js",
-      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
-    },
-    {
-      "url": "https://grok.com/grok-app-builder/extensions.js",
-      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
-    },
-    {
-      "url": "https://grok.com/grok-app-builder/extensions.js",
-      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
-    },
-    {
-      "url": "https://grok.com/grok-app-builder/extensions.js",
-      "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
-    },
     {
       "url": "https://grok.com/grok-app-builder/extensions.js",
       "error": "Failed to load resource: net::ERR_BLOCKED_BY_RESPONSE.NotSameOrigin"
