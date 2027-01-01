@@ -21,6 +21,11 @@ const platformErrors = [];
 const expectedProviderErrors = [];
 const checks = [];
 function observe(page) {
+  if (prefix === 'product-flow') page.on('websocket', socket => {
+    socket.on('framereceived', ({ payload }) => {
+      if (typeof payload === 'string' && payload.includes('"full-reload"')) console.warn('Vite reload:', payload.slice(0, 250));
+    });
+  });
   page.on("pageerror", (error) => applicationErrors.push(error.message));
   page.on("console", (message) => {
     if (message.type() !== "error") return;
@@ -953,7 +958,9 @@ try {
   await upload.locator("input[name=pdf]").setInputFiles(sourceFile);
   await upload.getByRole("button", { name: "Read and save PDF", exact: true }).click();
   await upload.getByRole("dialog").waitFor({ state: "hidden", timeout: 45000 });
-  assert.equal(await upload.getByLabel("PDF page", { exact: true }).locator("option").count(), 15);
+  const uploadedPages = upload.getByLabel("PDF page", { exact: true }).locator("option");
+  await uploadedPages.nth(14).waitFor({ state: "attached" });
+  assert.equal(await uploadedPages.count(), 15);
   assert.ok((await upload.locator(".document-page").innerText()).length > 50);
   await upload.reload();
   await upload.getByRole("button", { name: "Read document", exact: true }).click();
@@ -1378,7 +1385,9 @@ try {
   await guide.getByRole("button", { name: "Close passage helper", exact: true }).click();
   checks.push("Helper also explains a selected evidence quote with its document and page context");
   await guide.locator('[data-tour="agent-tab"]').click();
-  await guide.locator('[data-agent-activity]').evaluate(el => el.scrollIntoView({block:'center',behavior:'instant'}));
+  const activityTitle = guide.getByRole('heading', {name:'Agent activity',exact:true});
+  await activityTitle.evaluate(el => window.scrollBy({top:el.getBoundingClientRect().top-16,behavior:'instant'}));
+  assert.ok((await activityTitle.boundingBox()).y >= 0);
   await guide.screenshot({path:join(output,`${prefix}-agent-cycle.png`)});
 
   await guide.getByRole("button", { name: "Quick guide", exact: true }).click();
