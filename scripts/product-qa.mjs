@@ -1414,8 +1414,9 @@ try {
         `step ${step}: quote box must sit above its control`,
       );
     assert.equal(boxesOverlap(dialogBox, targetBox), false, `step ${step}: quote box must not cover its control`);
-    assert.ok(dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 1280 + 1, `step ${step}: quote box stays on screen`);
-    assert.ok(dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= 800 + 1, `step ${step}: quote box stays in view`);
+    const view = guide.viewportSize();
+    assert.ok(dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= view.width + 1, `step ${step}: quote box stays on screen`);
+    assert.ok(dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= view.height + 1, `step ${step}: quote box stays in view`);
     return { dialogBox, targetBox };
   };
 
@@ -1441,6 +1442,17 @@ try {
 
   await assertAnchored(3, "bottom");
   assert.equal(await nextButton().isEnabled(), true, "The valid default monitoring objective can be kept");
+  // A shorter laptop window leaves too little room above the objective for the
+  // card. The guide must scroll by the shortfall and stay clear of the control
+  // instead of clamping itself over the highlighted field.
+  await guide.setViewportSize({ width: 1280, height: 681 });
+  await guide.waitForTimeout(800);
+  const shortStep = await assertAnchored(3, "bottom");
+  assert.ok(shortStep.dialogBox.y >= 0, "step 3: quote box must stay in view in a 681 px window");
+  await guide.setViewportSize({ width: 1280, height: 800 });
+  await guide.waitForTimeout(600);
+  await assertAnchored(3, "bottom");
+  checks.push("In a 681 px-high window the guide scrolls the shortfall and never covers the objective field");
   await guide.locator('[data-tour="agent-objective"]').fill("");
   await guide.locator('[data-tour="agent-objective"]').press("Tab");
   assert.equal(await nextButton().isEnabled(), false, "An empty objective must keep Next locked");

@@ -146,6 +146,7 @@ export function QuickGuide({
     let cleanupAction = () => {};
     let previousOutline = "";
     let previousOffset = "";
+    let scrollAttempts = 0;
     const candidateNames = [current.target, ...(current.fallbackTargets ?? [])];
 
     const update = () => {
@@ -157,11 +158,32 @@ export function QuickGuide({
       const maxLeft = Math.max(margin, window.innerWidth - tooltip.width - margin);
       const desiredLeft = rect.left + rect.width / 2 - tooltip.width / 2;
       const left = Math.max(margin, Math.min(maxLeft, desiredLeft));
-      const below = rect.bottom + 16;
-      const placement = below + tooltip.height <= window.innerHeight - margin ? "bottom" : "top";
+      const gap = 16;
+      // The card used to be pinned to the top margin whenever the space above
+      // was too small. That covered the highlighted control and the page
+      // header behind it. Keep the top boundary below the page header while it
+      // is on screen, prefer the side below the control (so the card does not
+      // sit over the section heading), and scroll by the exact shortfall when
+      // the chosen side lacks room.
+      const header = document.querySelector("header");
+      const headerRect = header?.getBoundingClientRect();
+      const topLimit = Math.max(margin, headerRect && headerRect.bottom > 0 ? Math.ceil(headerRect.bottom) + margin : margin);
+      const spaceBelow = Math.floor(window.innerHeight - margin - (rect.bottom + gap));
+      const spaceAbove = Math.floor(rect.top - gap - topLimit);
+      const placement =
+        spaceBelow >= tooltip.height || spaceAbove < tooltip.height ? "bottom" : "top";
+      const available = placement === "bottom" ? spaceBelow : spaceAbove;
+      if (available < tooltip.height && scrollAttempts < 4) {
+        const shortfall = Math.ceil(tooltip.height - available) + 1;
+        const before = window.scrollY;
+        window.scrollBy({ top: placement === "bottom" ? shortfall : -shortfall, behavior: "instant" });
+        scrollAttempts += 1;
+        // The scroll listener re-measures against the new position.
+        if (window.scrollY !== before) return;
+      }
       const top = placement === "bottom"
-        ? below
-        : Math.max(margin, rect.top - tooltip.height - 16);
+        ? Math.min(window.innerHeight - tooltip.height - margin, rect.bottom + gap)
+        : Math.max(topLimit, rect.top - tooltip.height - gap);
       setPosition((previous) => {
         const next = {
           top,
@@ -206,6 +228,7 @@ export function QuickGuide({
       releaseTarget();
       target = found.element;
       anchorName = found.name;
+      scrollAttempts = 0;
       setAnchorTarget(anchorName);
       target.scrollIntoView({ block: "center", inline: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
       previousOutline = target.style.outline;
