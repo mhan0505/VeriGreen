@@ -4,6 +4,8 @@ import { QuickGuide } from "./quick-guide";
 import { PassageHelper } from "./passage-helper";
 import { IssuerQuestions } from "./issuer-questions";
 import { RestoreRecords, StartReview } from "./start-review";
+import { ObjectiveHelp } from './objective-help';
+import { isGreeting, validObjective } from '@/lib/product/objective';
 import { findingTopic } from "./finding-topic";
 import { ReportBrief } from "./report-brief";
 import type { AgentAnalyze } from "@/lib/product/agent-cycle";
@@ -816,6 +818,8 @@ export function ProductDesk() {
   const agentText = agentUI?.agentCopy(locale);
   const [customGoal, setAgentGoal] = useState<string | null>(null);
   const agentGoal = customGoal ?? agentText?.goal ?? "";
+  const greeting = isGreeting(agentGoal);
+  const objectiveReady = validObjective(agentGoal);
   const [agentSteps, setAgentSteps] = useState<import("./agent-activity").AgentProgress | []>([]);
   const agentRun = Array.isArray(agentSteps) ? null : agentSteps;
   const agentGraph = agentRun?.steps.find((step) => step.graph)?.graph;
@@ -1743,6 +1747,7 @@ export function ProductDesk() {
 
   async function runAgentCycle(consentOverride = false, automatic = false) {
     if (cycleActive.current || busy || !storageReady || unsavedAnalysis) return;
+    if (customGoal !== null && !objectiveReady) return;
     if (!workspace.documents.length) {
       setAgentSteps([]);
       setError(t("The agent needs at least one source document. DEV sample is optional."));
@@ -1830,6 +1835,8 @@ export function ProductDesk() {
 
   useEffect(() => {
     if (!ready || !storageReady || !schedule.autoRun || analysis?.pendingSave || busy || runningCycle || consentDialog || dialog) return;
+    // The default objective loads lazily, but an incomplete user draft must never run.
+    if (customGoal !== null && !objectiveReady) return;
     const tick = () => {
       const due = shouldAutoRun(schedule, {
         active: cycleActive.current,
@@ -1846,7 +1853,7 @@ export function ProductDesk() {
     // runAgentCycle closes over current workspace/goal; re-arm when those or
     // the schedule change. The timer only exists while this tab is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, storageReady, schedule, graphConsent, workspace, agentGoal, asOfDate, busy, runningCycle, consentDialog, dialog, analysis?.pendingSave]);
+  }, [ready, storageReady, schedule, graphConsent, workspace, agentGoal, customGoal, objectiveReady, asOfDate, busy, runningCycle, consentDialog, dialog, analysis?.pendingSave]);
 
   function openExtraction() {
     if (!currentDoc || !currentPage) return;
@@ -2855,6 +2862,7 @@ export function ProductDesk() {
       {guide && storageReady && (
         <QuickGuide
           locale={locale}
+          objectiveReady={objectiveReady}
           asking={guide === "ask"}
           onStart={startGuide}
           onClose={closeGuide}
@@ -3404,14 +3412,15 @@ export function ProductDesk() {
                   </div>
                   <div className={`mt-5 grid gap-4 ${workspace.documents.length ? 'lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end' : ''}`}>
                     <Field label={t("Monitoring objective")} hint={agentText?.privacy}>
-                      <Textarea data-tour="agent-objective" disabled={runningCycle || !agentUI} value={agentGoal} minLength={8} maxLength={500} aria-invalid={!!agentUI && agentGoal.trim().length < 8} onChange={(event) => setAgentGoal(event.target.value)} />
+                      <Textarea data-tour="agent-objective" disabled={runningCycle || !agentUI} value={agentGoal} minLength={8} maxLength={500} aria-invalid={!!agentUI && !objectiveReady} aria-describedby={greeting ? 'objective-reply' : undefined} onChange={(event) => setAgentGoal(event.target.value)} />
                     </Field>
                     <div className="flex flex-wrap gap-2">
                        {workspace.documents.length === 0 && <Button variant="primary" data-tour="source-start" disabled={disabled} onClick={startOwnDocuments}><FilePlus2 size={15} />{t("Add my bond and source")}</Button>}
                        {workspace.documents.length === 0 && <Button disabled={disabled} onClick={importDevPack}><Plus size={15} />{t("Explore AAHK example")}</Button>}
-                      <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || unsavedAnalysis || !agentUI || !workspace.documents.length || agentGoal.trim().length < 8} onClick={() => void runAgentCycle()}>{runningCycle ? <LoaderCircle size={15} className="motion-safe:animate-spin" /> : <Sparkles size={15} />}{t("Run monitoring cycle")}</Button>
+                      <Button variant="primary" data-tour="run-agent-cycle" disabled={disabled || unsavedAnalysis || !agentUI || !workspace.documents.length || !objectiveReady} onClick={() => void runAgentCycle()}>{runningCycle ? <LoaderCircle size={15} className="motion-safe:animate-spin" /> : <Sparkles size={15} />}{t("Run monitoring cycle")}</Button>
                     </div>
                   </div>
+                  {greeting && <ObjectiveHelp locale={locale} disabled={disabled} choose={setupMonitoring} />}
                   <p role="status" className="mt-3 text-xs text-muted">{agentPlannerReady === null ? t("Checking agent model availability…") : agentPlannerReady ? agentText?.limits : t("Agent planner is not configured on this server. Add a server-side SCNet key to run the agent.")} · {asOfDate || t("Document review")}</p>
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                     {t(graphConsent ? 'Graph access allowed' : 'Graph access requires permission')}

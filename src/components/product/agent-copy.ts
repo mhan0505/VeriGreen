@@ -19,7 +19,7 @@ export function agentCopy(locale: Locale) {
     complete: l("The planner finished the requested checks.", "Mô hình đã kết thúc các bước kiểm tra theo yêu cầu.", "規劃模型已完成所要求的檢查。"),
     review: l("The planner requested human review.", "Mô hình đề nghị người rà soát kiểm tra.", "規劃模型要求人工覆核。"),
     insufficient: l("The planner needs more source information.", "Mô hình cần thêm thông tin từ nguồn.", "規劃模型需要更多來源資料。"),
-    unsupported: l("The available tools cannot address this objective.", "Các công cụ hiện có không đáp ứng mục tiêu này.", "現有工具無法處理此目標。"),
+    unsupported: l("I can’t run this request. Try “Compare allocations across periods” or “Check report quotations”.", "Tôi chưa thể thực hiện yêu cầu này. Bạn có thể thử “So sánh phân bổ vốn giữa các kỳ” hoặc “Kiểm tra trích dẫn trong báo cáo”.", "我未能執行這項要求。請試試「比較各期的資金分配」或「核對報告中的原文引述」。"),
     limit: l("Step limit reached. Step 6 is reserved for handoff.", "Đã đạt giới hạn. Bước 6 dành cho việc bàn giao.", "已達步數上限。第六步保留作交接。"),
     exhausted: l("No further eligible tool remains.", "Không còn công cụ phù hợp để chạy.", "沒有其他可用工具。"),
     noClaims: l("No eligible claims. Check the cutoff or capture a claim first.", "Không có thông tin công bố đủ điều kiện. Kiểm tra ngày chốt hoặc ghi nhận thông tin trước.", "沒有合資格的陳述。請檢查截止日期或先擷取陳述。"),

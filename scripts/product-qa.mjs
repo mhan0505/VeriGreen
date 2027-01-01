@@ -120,6 +120,7 @@ try {
   });
   await entry.goto(baseUrl);
   const draft = entry.locator('#home-objective:enabled');
+  const help = entry.locator('[data-objective-help]');
   await draft.waitFor();
   await entry.getByRole('button',{name:'Dark mode',exact:true}).click();
   await entry.locator('html[data-theme=dark]').waitFor();
@@ -127,6 +128,21 @@ try {
     await entry.locator('header select').selectOption(language);
     await entry.locator(`html[lang="${language==='zh'?'zh-HK':language}"]`).waitFor();
     await entry.setViewportSize({width:320,height:681});
+    const greeting = {vi:'helooo',zh:'你好！',en:'Hellooooooo!'}[language];
+    await draft.fill(greeting);
+    if (language === 'vi') await entry.locator('[data-home-continue]').click();
+    else await draft.press('Enter');
+    await help.waitFor();
+    assert.ok((await help.innerText()).includes({vi:'Xin chào!',zh:'你好！',en:'Hello!'}[language]));
+    const tasks = help.getByRole('button');
+    assert.equal(await tasks.count(),3);
+    assert.ok((await tasks.allInnerTexts()).every(s => s.trim().length >= 8));
+    await noOverflow(entry);
+    const suggestion = await tasks.first().innerText();
+    await tasks.first().click();
+    assert.equal(await draft.inputValue(),suggestion);
+    assert.equal(await help.count(),0);
+    assert.equal(entry.url(),baseUrl);
     await draft.fill('00000');
     await draft.press('Enter');
     await entry.locator('#home-error').waitFor();
@@ -166,6 +182,16 @@ try {
   assert.deepEqual(requests, []);
   await noOverflow(entry);
   checks.push('Home validates the objective, opens monitoring and retains the private draft after adding sample sources without running AI');
+  await objective.fill('heloooooooo');
+  await help.waitFor();
+  assert.equal(await entry.locator('[data-tour=run-agent-cycle]').isDisabled(),true);
+  await noOverflow(entry);
+  await help.getByRole('button',{name:'Check report quotations'}).click();
+  assert.equal(await objective.inputValue(),'Check report quotations');
+  assert.equal(await entry.locator('[data-tour=run-agent-cycle]').isEnabled(),true);
+  assert.equal(await entry.locator('[data-agent-activity]').count(),0);
+  assert.deepEqual(requests, []);
+  checks.push('Greetings on Home and in monitoring offer editable tasks without submitting a plan, searching or creating a cycle');
   await entry.locator('[data-brand-home]').click();
   await draft.waitFor();
   await entry.evaluate(key => {
@@ -1561,6 +1587,8 @@ try {
   await guide.locator('[data-tour="agent-objective"]').fill("");
   await guide.locator('[data-tour="agent-objective"]').press("Tab");
   assert.equal(await nextButton().isEnabled(), false, "An empty objective must keep Next locked");
+  await guide.locator('[data-tour="agent-objective"]').fill('heloooooooo');
+  assert.equal(await nextButton().isEnabled(), false, 'A greeting is not a monitoring objective');
   await guide.locator('[data-tour="agent-objective"]').fill("Check the evidence, compare allocations over time and draft a question for the issuer if a finding needs review.");
   await guide.locator('[data-tour="agent-objective"]').press("Tab");
   assert.equal(await nextButton().isEnabled(), true);

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ArrowRight, ArrowUpRight, Files, Leaf, Paperclip, Plus, ShieldCheck, Upload } from "lucide-react";
 import { stockCode } from "@/lib/product/hkex";
+import { isGreeting, validObjective } from "@/lib/product/objective";
+import { ObjectiveHelp } from './objective-help';
 import { Button } from "@/components/ui/product";
 import { translate, type Locale } from "./messages";
 import { T2Update } from "./t2-update";
@@ -35,9 +37,11 @@ export function StartReview({ locale, disabled, add, sample, pilot, monitor, res
   const t = (s: string) => translate(locale, s);
   const l = (en: string, vi: string, zh: string) => locale === "vi" ? vi : locale === "zh" ? zh : en;
   const [draft, setDraft] = useState("");
-  const [invalid, setInvalid] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const objective = draft.trim();
   const numeric = /^\d+$/.test(objective);
+  const greeting = isGreeting(objective);
+  const invalid = submitted && !greeting;
   return <div className="space-y-6 lg:space-y-8 lg:pt-3">
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -62,8 +66,8 @@ export function StartReview({ locale, disabled, add, sample, pilot, monitor, res
         if (disabled) return;
         const code = stockCode(objective);
         if (code) lookup(code);
-        else if (numeric || objective.length < 8) {
-          setInvalid(true);
+        else if (numeric || !validObjective(objective)) {
+          setSubmitted(true);
           event.currentTarget.querySelector('input')?.focus();
         } else setup(objective);
       }}>
@@ -71,11 +75,16 @@ export function StartReview({ locale, disabled, add, sample, pilot, monitor, res
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-control p-1 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent">
           <input id="home-objective" className="min-h-11 min-w-0 flex-1 basis-60 bg-transparent px-3 text-base outline-none placeholder:text-muted" value={draft} maxLength={500} autoComplete="off" disabled={disabled}
             placeholder={l("Compare the last two reports", "So sánh hai báo cáo gần nhất", "比較最近兩份報告")}
-            onChange={event => { setDraft(event.target.value); setInvalid(false); }} aria-invalid={invalid} aria-describedby={invalid ? 'home-error' : undefined} />
+            onChange={event => { setDraft(event.target.value); setSubmitted(false); }} aria-invalid={invalid} aria-describedby={invalid ? 'home-error' : submitted ? 'objective-reply' : undefined} />
           <Button type="submit" disabled={disabled} className="max-sm:w-full" data-home-continue>
-            {numeric ? l('Open HKEX lookup','Mở tra cứu HKEX','前往港交所查詢') : l('Set up monitoring','Thiết lập giám sát','設定監察')} <ArrowRight size={17} aria-hidden />
+            {numeric ? l('Open HKEX lookup','Mở tra cứu HKEX','前往港交所查詢') : greeting ? l('Show suggestions','Xem gợi ý','查看建議') : l('Set up monitoring','Thiết lập giám sát','設定監察')} <ArrowRight size={17} aria-hidden />
           </Button>
         </div>
+        {submitted && greeting && <ObjectiveHelp locale={locale} disabled={disabled} choose={task => {
+          setDraft(task);
+          setSubmitted(false);
+          document.getElementById('home-objective')?.focus();
+        }} />}
         {invalid && <p role="alert" id="home-error" className="text-sm text-rose-300">{numeric
           ? l('Enter a stock code from 1 to 99999, for example 01747.', 'Nhập mã cổ phiếu từ 1 đến 99999, ví dụ 01747.', '請輸入 1 至 99999 的股份代號，例如 01747。')
           : l('Describe the check in at least 8 characters, or enter a stock code.', 'Nhập yêu cầu từ 8 ký tự trở lên hoặc nhập mã cổ phiếu.', '請用最少 8 個字元描述核對事項，或輸入股份代號。')}</p>}

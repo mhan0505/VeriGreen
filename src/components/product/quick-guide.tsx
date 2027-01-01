@@ -102,12 +102,14 @@ type Position = {
 
 export function QuickGuide({
   locale,
+  objectiveReady,
   asking,
   onStart,
   onClose,
   onStepChange,
 }: {
   locale: Locale;
+  objectiveReady: boolean;
   asking: boolean;
   onStart: () => void;
   onClose: () => void;
@@ -238,24 +240,12 @@ export function QuickGuide({
       setTargetReady(true);
       if (
         (anchorName === "asof-date" && target instanceof HTMLInputElement && target.value) ||
-        (anchorName === "agent-objective" &&
-          (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
-          target.value.trim()) ||
         (anchorName === "findings-tab" && target.getAttribute("aria-selected") === "true")
       ) {
         setActed(true);
       }
       const eventName = current.action === "change" ? "change" : "click";
       const markActed = () => {
-        if (
-          anchorName === "agent-objective" &&
-          (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
-        ) {
-          // A cleared objective is not a completed step, even though the
-          // field already held the default text when this step opened.
-          setActed(Boolean(target.value.trim()));
-          return;
-        }
         setActed(true);
       };
       target.addEventListener(eventName, markActed);
@@ -367,7 +357,7 @@ export function QuickGuide({
         <Button disabled={step === 0} onClick={() => move(step - 1)}>
           <ArrowLeft size={15} />{copy.back}
         </Button>
-        <Button disabled={!acted} variant="primary" onClick={last ? onClose : () => move(step + 1)}>
+        <Button disabled={current.target === 'agent-objective' ? !targetReady || !objectiveReady : !acted} variant="primary" onClick={last ? onClose : () => move(step + 1)}>
           {last ? copy.done : copy.next}{!last && <ArrowRight size={15} />}
         </Button>
       </div>
