@@ -22,7 +22,7 @@ Choose English, Tiếng Việt or 繁體中文（香港）. **Quick guide** reop
 | **Open 3 PDFs** | Practise extracting claims from the separate PDF set. Its publication dates are unknown. Clear the replay date for document review. |
 | **Add bond** | Enter the issuer and bond, import a PDF and capture a passage. Keep identity and proposed document links under review until the sources establish them. |
 | **SLL & ESG** | Try the fictional case without a bond or model, or enter dated records for a legal entity. |
-| **AAHK 2026** | Switch between 27 and 28 August. The [curated follow-up](docs/T2_UPDATE.md) compares completion years 2025 and 2027. Both figures of HK$6,177 million refer to 31 March 2025. The case leaves the three replays unchanged. |
+| **AAHK 2026** | Switch between 27 and 28 August. The [deterministic follow-up](docs/T2_UPDATE.md) parses both page-10 report texts and compares completion years 2025 and 2027. Both figures of HK$6,177 million refer to 31 March 2025. The case leaves the three replays unchanged. |
 
 ### From PDF to finding
 
@@ -67,6 +67,7 @@ The single-user workspace uses browser IndexedDB for records, uploaded PDFs, ext
 | **Explain selection** (`/api/explain`) | The glossary works locally. An optional model question uses the selection, document/page context, question and limited recent conversation. Scope checks apply; answers do not alter records. |
 | Report generation (`/api/report`) | The app server receives selected claims, quotes, source metadata, reconciliation, relevant review notes and eligible comparisons. It sends the model only [numbered excerpts and their basis](src/lib/product/report-selection.ts). Saved reports retain the input hash, model, prompt/schema versions, time, usage and available analysis references. |
 | News (`GET /api/signals`) | Fixed public [HKMA request](https://api.hkma.gov.hk/public/press-releases?lang=en&pagesize=100) without workspace data or search terms. Responses may be cached. |
+| Background monitoring (`GET /api/monitor`) | Server-to-server only when configured: the app server fetches the monitoring service's health and recent events. The browser sends no workspace data or PDF. Without server configuration the route reports local mode and makes no request. |
 
 **Recovery.** A blocked or timed-out read offers a retry after at most ten seconds for the workspace. Writes stay disabled until the workspace opens successfully. If analysis history is unavailable, the records remain readable and the history can be retried separately. Stored findings can only be attached to matching analysis inputs. A review-only change marks the result stale.
 
@@ -104,6 +105,7 @@ npm run start:local
 
 - **Graph:** set `VITE_ANALYSIS_URL` before starting or building. The default is `http://127.0.0.1:8787`. For a local service, install `fastapi`, `uvicorn` and `httpx` in a Python 3.13 environment. From `engine/07_Analysis_Service/` run `python -m uvicorn analysis_api:app --host 127.0.0.1 --port 8787`. Check `GET /health` for the active version and rules.
 - **Model:** set `SCNET_API_KEY` server-side only. Keep it out of client variables and public files. Optional overrides: `SCNET_BASE_URL`, `SCNET_EXTRACT_MODEL` and `SCNET_DAILY_CALL_BUDGET` (defaults to 120 calls per 24 hours per warm instance, including when missing or invalid). Instances can restart or scale out. Use a shared counter and provider spending limits before production use with private data. See [configuration](src/lib/product/scnet.server.ts) and [request limits](src/lib/product/server-guard.ts). `node scripts/scnet-ping.mjs` makes a real model request.
+- **Monitoring service:** optional local-first process in `../monitoring-service/` (outside this repository; see its README). The app server reads `VERIGREEN_MONITOR_URL` (https, or http only on loopback) and `VERIGREEN_MONITOR_TOKEN`; nothing is accepted from the browser. Without them the app stays in local-only mode and checks run only while the tab stays open. Notifications stay off by default and are local-only unless explicitly approved. The scheduler runs only while its process is alive; no 24/7 availability is claimed.
 
 ### Checks
 

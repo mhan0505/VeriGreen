@@ -5,6 +5,18 @@ import type { Claim, Evidence, Workspace } from "@/lib/product/contracts";
 import type { HkexResults } from "@/lib/product/hkex";
 import { comparisonTime } from "@/lib/product/comparisons";
 import type { kpiSummary, monitoringSummary } from "@/lib/product/monitoring-summary";
+import { hongKongDay, monitorKey, restoreMonitor } from "@/lib/product/monitoring";
+import {
+  buildCenterItems,
+  buildCenterViews,
+  compareWithBaseline,
+  loadCenterState,
+  type BaselineComparison,
+  type CenterInput,
+  type CenterItem,
+} from "@/lib/product/monitoring-center";
+import { fetchMonitorService, type MonitorServiceState } from "@/lib/product/monitoring-service";
+import { getServiceStatus } from "@/lib/product/service-status";
 import { findingTopic } from "./finding-topic";
 import { answerKinds, routeQuestion } from "@/lib/product/conversation";
 import { answerEvidence } from "@/lib/product/evidence-qa";
@@ -46,6 +58,8 @@ export type QuestionProps = {
   summary: ReturnType<typeof monitoringSummary>;
   openFinding: (id?: string) => void;
   savedKpis: () => ReturnType<typeof kpiSummary> | null;
+  storagePrefix: string;
+  system: () => void;
 };
 
 export function ReviewQuestion(props: QuestionProps) {
@@ -59,6 +73,10 @@ export function ReviewQuestion(props: QuestionProps) {
   const { draft, setDraft } = props;
   const [turn, setTurn] = useState<ReturnType<typeof routeQuestion>>();
   const [kpis, setKpis] = useState<ReturnType<typeof kpiSummary> | null>(null);
+  const [baseline, setBaseline] = useState<BaselineComparison | null>(null);
+  const [coverage, setCoverage] = useState<CenterItem[]>([]);
+  const [serviceState, setServiceState] = useState<MonitorServiceState | null>(null);
+  const [failures, setFailures] = useState<{ name: string; outcome: string; at: string }[]>([]);
   const {current, flags, reviews, updates, active} = props.summary;
   const [instrument, setInstrument] = useState(prior?.instrument ?? bondId);
   const [example, setExample] = useState<Workspace>();
@@ -117,6 +135,33 @@ export function ReviewQuestion(props: QuestionProps) {
     setTurn(undefined);
     document.getElementById("home-objective")?.focus();
   };
+  const observedFailures = () =>
+    Object.entries(getServiceStatus())
+      .filter(([, event]) => ["noResponse", "httpError", "timeout"].includes(event.outcome))
+      .map(([name, event]) => ({ name, outcome: event.outcome, at: event.at }));
+  function centerInput(): CenterInput {
+    let entries: ReturnType<typeof restoreMonitor>["entries"] = [];
+    try {
+      const raw = typeof window === "undefined"
+        ? null
+        : window.localStorage.getItem(monitorKey(props.storagePrefix));
+      entries = raw ? restoreMonitor(raw).entries : [];
+    } catch {
+      entries = [];
+    }
+    return {
+      workspace, summary: props.summary, claims, pending: [], entries,
+      day: hongKongDay(), bondId, cutoff, serviceFailures: observedFailures(),
+    };
+  }
+  useEffect(() => {
+    if (kind !== "service") return;
+    const controller = new AbortController();
+    fetchMonitorService(controller.signal)
+      .then((next) => { if (!controller.signal.aborted) setServiceState(next); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [kind]);
   function ask(value: string) {
     if (disabled) return;
     if (
@@ -133,7 +178,20 @@ export function ReviewQuestion(props: QuestionProps) {
     if (next.kind === "lookup") return props.lookup(next.text);
     if (next.kind === "setup") return props.setup(next.text);
     if (next.kind === "kpi") setKpis(props.savedKpis());
-    if (["queue", "alerts", "kpi"].includes(next.kind)) remember(undefined);
+    if (next.kind === "alerts") {
+      setBaseline(compareWithBaseline(loadCenterState(props.storagePrefix), centerInput()));
+    }
+    if (next.kind === "coverage") {
+      const input = centerInput();
+      const state = loadCenterState(props.storagePrefix);
+      const views = buildCenterViews(buildCenterItems(input), state, compareWithBaseline(state, input));
+      setCoverage(views.filter((item) => item.kind === "coverage"));
+    }
+    if (next.kind === "service") {
+      setFailures(observedFailures());
+      setServiceState(null);
+    }
+    if (["queue", "alerts", "kpi", "service", "coverage"].includes(next.kind)) remember(undefined);
     setTurn(next);
     if (answerKinds.includes(next.kind) && next.text)
       remember({ workspace, key, question: next.text, instrument });
@@ -291,7 +349,36 @@ export function ReviewQuestion(props: QuestionProps) {
                 <p>{l("YES alerts", "Cảnh báo YES", "YES 警示")}: {flags.length} · {t("Needs human review")}: {reviews.length} · {l("Reported changes", "Thay đổi trong báo cáo", "披露變動")}: {updates.length}</p>
                 {active.length > 0 && link(`${l("Review first", "Ưu tiên xem", "優先覆核")}: ${findingTopic(active[0].id,locale)}`,()=>props.openFinding(active[0].id))}
               </> : <p>{l("No current comparison. Alert counts are unknown.", "Chưa có so sánh phù hợp nên chưa biết số cảnh báo.", "暫無相符比對，警示數目未明。")}</p>}
-              {kind === "alerts" && <p className="text-muted">{l("This view uses saved disclosures. There is no last-visit baseline to identify new alerts.","Chỉ xét công bố đã lưu. Chưa có mốc lần xem trước để xác định cảnh báo mới.","此處只核對已存披露，沒有上次查閱的基準可識別新增警示。")}</p>}
+              {kind === "alerts" && (baseline?.state === "comparable" ? (
+                <div className="space-y-1" data-baseline-summary>
+                  <p>{l(
+                    `Since the saved viewing baseline (${baseline.baseline.viewedHktDay} HKT): ${baseline.newFindings.length} new finding(s), ${baseline.changedFindings.length} changed, ${baseline.resolvedFindings.length} no longer in the current result, ${baseline.newUpdates.length} new reported change(s).`,
+                    `Từ mốc lần xem đã lưu (${baseline.baseline.viewedHktDay} giờ Hồng Kông): ${baseline.newFindings.length} phát hiện mới, ${baseline.changedFindings.length} thay đổi, ${baseline.resolvedFindings.length} không còn trong kết quả hiện tại, ${baseline.newUpdates.length} thay đổi báo cáo mới.`,
+                    `自上次已存查閱基準（${baseline.baseline.viewedHktDay} 香港時間）起：新增發現 ${baseline.newFindings.length} 項、變動 ${baseline.changedFindings.length} 項、不再出現於目前結果 ${baseline.resolvedFindings.length} 項、新增披露變動 ${baseline.newUpdates.length} 項。`,
+                  )}</p>
+                  <p className="text-muted">{l(
+                    "Only findings that appeared after the explicit baseline are counted as new. Background refresh does not move the baseline.",
+                    "Chỉ các phát hiện xuất hiện sau mốc được lưu rõ ràng mới được tính là mới. Tự động làm mới không đổi mốc.",
+                    "只有明確儲存基準後出現的發現才計為新增。自動更新不會移動基準。",
+                  )}</p>
+                </div>
+              ) : baseline?.state === "incomparable" ? (
+                <p className="text-muted" data-baseline-summary>
+                  {baseline.reason === "scope_changed"
+                    ? l(
+                        "Not comparable with the saved baseline: the bond, cutoff or tenant scope changed. No finding is counted as new here.",
+                        "Không so được với mốc đã lưu: trái phiếu, ngày chốt hoặc phạm vi tổ chức đã đổi. Không phát hiện nào được tính là mới ở đây.",
+                        "無法與已存基準比較：債券、截止日或所屬範圍已更改。此處不會把任何發現計為新增。",
+                      )
+                    : l(
+                        "Not comparable with the saved baseline: there is no current, non-stale result for this cutoff. No finding is counted as new here.",
+                        "Không so được với mốc đã lưu: chưa có kết quả hiện hành cho ngày chốt này. Không phát hiện nào được tính là mới ở đây.",
+                        "無法與已存基準比較：此截止日暫無現行有效結果。此處不會把任何發現計為新增。",
+                      )}
+                </p>
+              ) : (
+                <p className="text-muted">{l("This view uses saved disclosures. There is no last-visit baseline to identify new alerts.","Chỉ xét công bố đã lưu. Chưa có mốc lần xem trước để xác định cảnh báo mới.","此處只核對已存披露，沒有上次查閱的基準可識別新增警示。")}</p>
+              ))}
               <div className="flex flex-wrap gap-x-4">
                 {props.pending > 0 && link(`${t("Review queue")}: ${props.pending}`, () => props.review())}
                 {fresh ? link(t("Explore AAHK example"),props.sample) : link(t(current ? "Open findings" : "Findings"),()=>props.openFinding())}
@@ -306,6 +393,63 @@ export function ReviewQuestion(props: QuestionProps) {
             <p>{l("Check the reporting deadline in the loan terms. The observation date alone cannot establish an overdue report.","Kiểm tra hạn báo cáo trong điều khoản vay. Riêng ngày đo chưa đủ để kết luận quá hạn.","請核對貸款條款的報告期限。單憑觀察日無法判定報告逾期。")}</p>
             {link("SLL & ESG",props.monitor)}
           </div>}
+          {kind === "service" && (
+            <div className="space-y-2" data-service-summary data-service-mode={serviceState?.mode ?? "loading"}>
+              <strong>{l("Background monitoring service", "Dịch vụ giám sát nền", "背景監察服務")}</strong>
+              {!serviceState ? (
+                <p className="text-muted">{l("Checking service configuration…", "Đang kiểm tra cấu hình dịch vụ…", "正在檢查服務設定…")}</p>
+              ) : serviceState.mode === "local" ? (
+                <p>
+                  {serviceState.misconfigured
+                    ? l("The service address is not valid. Local mode only: checks run while this tab stays open; nothing is sent to a background service.", "Địa chỉ dịch vụ không hợp lệ. Chỉ chế độ cục bộ: kiểm tra khi tab mở; không gửi gì tới dịch vụ nền.", "服務地址無效。僅限本機模式：只在分頁開啟時核對，不會傳送資料至背景服務。")
+                    : l("Not configured. Local mode only: checks run while this tab stays open; nothing is sent to a background service.", "Chưa cấu hình. Chỉ chế độ cục bộ: kiểm tra khi tab mở; không gửi gì tới dịch vụ nền.", "未設定。僅限本機模式：只在分頁開啟時核對，不會傳送資料至背景服務。")}
+                </p>
+              ) : !serviceState.reachable ? (
+                <p role="status">
+                  {l("Configured service is unreachable. Source checks have not run, so the number of new alerts is unknown — not zero.", "Đã cấu hình nhưng không kết nối được dịch vụ. Chưa có lượt kiểm tra nguồn; chưa rõ số cảnh báo mới, không phải bằng không.", "已設定但無法連接服務。來源核對尚未執行；新增警示數目未明，並非零。")}
+                </p>
+              ) : (
+                <p>
+                  {serviceState.health?.scheduler.enabled
+                    ? l("Scheduler enabled in the service process.", "Bộ lập lịch đang bật trong tiến trình dịch vụ.", "服務程序內的排程器已啟用。")
+                    : l("Service reachable, scheduler disabled in the service process.", "Kết nối được dịch vụ, bộ lập lịch đang tắt.", "可連接服務，但服務程序內的排程器未啟用。")}{" "}
+                  {serviceState.health?.scheduler.lastSuccessfulTickAt
+                    ? `${l("Last completed tick", "Lượt hoàn tất gần nhất", "上次完成週期")}: ${comparisonTime(serviceState.health.scheduler.lastSuccessfulTickAt)}`
+                    : l("No completed tick recorded.", "Chưa ghi nhận lượt nào hoàn tất.", "未記錄任何完成的週期。")}{" "}
+                  {serviceState.health?.availability}
+                </p>
+              )}
+              {failures.length > 0 && (
+                <p className="text-muted">
+                  {l("Page checks that did not complete", "Lượt kiểm tra nguồn chưa hoàn tất", "未完成的來源核對")}: {failures.map((failure) => `${failure.name} (${failure.outcome})`).join(", ")}
+                </p>
+              )}
+              <p className="text-muted">
+                {l("A failed or missing source check is shown as failed, never as zero alerts. Notifications are never sent without approval.", "Lượt kiểm tra nguồn lỗi hoặc thiếu được hiển thị là lỗi, không bao giờ là không có cảnh báo. Không tự gửi thông báo khi chưa được duyệt.", "來源核對失敗或缺失會顯示為失敗，而非零警示。未經批准不會發送通知。")}
+              </p>
+              {link(l("Open service status", "Mở trạng thái dịch vụ", "開啟服務狀態"), props.system)}
+            </div>
+          )}
+          {kind === "coverage" && (
+            <div className="space-y-2" data-coverage-summary>
+              <strong>{l("Assets without checked claims", "Tài sản chưa có thông tin được kiểm tra", "未有已核對陳述的資產")}</strong>
+              {!coverage.length ? (
+                <p>{l("Every selected asset has at least one cited claim in the current result.", "Mọi tài sản trong phạm vi đều có ít nhất một thông tin có trích dẫn trong kết quả hiện tại.", "所選範圍內每項資產在目前結果中都至少有一項附引文陳述。")}</p>
+              ) : (
+                <>
+                  <ul className="space-y-1">
+                    {coverage.slice(0, 8).map((item) => (
+                      <li key={item.id} className="min-w-0 break-words">
+                        {item.bondName || item.title}{item.entity ? ` · ${item.entity}` : ""}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-muted">{l("Coverage only: this is not a finding about the asset. Without a current result no asset counts as checked.", "Chỉ là độ bao phủ: không phải kết luận về tài sản. Chưa có kết quả hiện hành thì không tài sản nào được tính là đã kiểm tra.", "僅屬覆蓋範圍：並非對資產的結論。沒有現行結果時，任何資產都不計為已檢查。")}</p>
+                </>
+              )}
+              {link("SLL & ESG", props.monitor)}
+            </div>
+          )}
           {kind === "limit" && !text && (
             <p>
               {l(

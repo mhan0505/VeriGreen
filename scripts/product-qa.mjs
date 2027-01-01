@@ -43,7 +43,7 @@ function observe(page) {
     }
     if (
       url === "https://grok.com/grok-app-builder/extensions.js" &&
-      text.includes("ERR_BLOCKED_BY_RESPONSE.NotSameOrigin")
+      /ERR_BLOCKED_BY_RESPONSE\.NotSameOrigin|ERR_CONNECTION_(CLOSED|RESET|REFUSED)/.test(text)
     ) {
       platformErrors.push({ url, error: text });
     } else applicationErrors.push(`${url}: ${text}`);
@@ -630,6 +630,79 @@ try {
   checks.push(
     "Pinned DEV replay loads four approved findings; R4 is UNVERIFIED/NEEDS_REVIEW and no alert is YES",
   );
+
+  await page.locator('[data-brand-home]').click();
+  if (await page.locator('[data-monitoring-center]').count()) {
+    const center = page.locator('[data-monitoring-center][data-center-ready="true"]');
+    await center.waitFor({ timeout: 10000 });
+    const baselineBox = center.locator('[data-center-baseline-state]');
+    assert.equal(await baselineBox.getAttribute('data-center-baseline-state'), 'no_baseline');
+    assert.match(await baselineBox.innerText(), /No last-visit baseline saved yet/);
+    assert.equal(await center.locator('[data-center-new-count]').count(), 0);
+    const firstFinding = center.locator('[data-center-item="finding"]').first();
+    await firstFinding.waitFor();
+    assert.equal(await firstFinding.getAttribute('data-lifecycle'), 'unclassified');
+    assert.equal(await firstFinding.getAttribute('data-new'), 'false');
+    await center.locator('[data-center-baseline]').click();
+    assert.equal(await baselineBox.getAttribute('data-center-baseline-state'), 'comparable');
+    assert.match(await baselineBox.innerText(), /0 new · 0 changed · 0 resolved/);
+    assert.match(await center.locator('[data-center-new-count]').innerText(), /0/);
+    assert.equal(await firstFinding.getAttribute('data-lifecycle'), 'seen');
+    await firstFinding.locator('[data-center-action="start"]').click();
+    assert.equal(await firstFinding.getAttribute('data-lifecycle'), 'in_progress');
+    await firstFinding.locator('[data-center-action="resolve"]').click();
+    await center.locator('[data-center-filter="state"]').selectOption('resolved');
+    const resolvedItem = center.locator('[data-center-list] [data-center-item="finding"]').first();
+    await resolvedItem.waitFor();
+    assert.equal(await resolvedItem.getAttribute('data-lifecycle'), 'resolved');
+    assert.equal(await resolvedItem.locator('[data-center-action="reopen"]').count(), 1);
+    assert.equal(await center.locator('[data-center-list] [data-center-item]').count(), 1);
+    await center.locator('[data-center-filter="state"]').selectOption('all');
+    await center.locator('[data-center-filter="priority"]').selectOption('low');
+    assert.ok((await center.locator('[data-center-list] [data-center-item]').count()) >= 1);
+    assert.ok((await center.locator('[data-center-list] [data-center-item]').evaluateAll(
+      (nodes) => nodes.every((node) => node.getAttribute('data-priority') === 'low'),
+    )));
+    await center.locator('[data-center-filter="priority"]').selectOption('all');
+    await center.locator('[data-center-list] [data-center-item="finding"][data-lifecycle="resolved"] [data-center-action="reopen"]').click();
+    assert.equal(await firstFinding.getAttribute('data-lifecycle'), 'reopened');
+    const centerExport = JSON.parse(await exported(page, center.locator('[data-center-export]')));
+    assert.equal(centerExport.schema, 'verigreen-monitoring-center-v1');
+    assert.equal(centerExport.state.version, 1);
+    assert.ok(centerExport.state.history.some((row) => row.action === 'baseline_saved'));
+    assert.ok(centerExport.state.history.some((row) => row.action === 'resolved'));
+    assert.equal(JSON.stringify(centerExport).includes('server-secret'), false);
+    await center.locator('[data-center-history] summary').click();
+    assert.match(await center.locator('[data-center-history]').innerText(), /Baseline saved/);
+    // The centre works on a narrow screen and reports local service mode honestly.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('#home-objective').fill('Service status');
+    await page.locator('#home-objective').press('Enter');
+    const serviceReply = page.locator('[data-local-reply="service"]');
+    await serviceReply.waitFor();
+    await serviceReply.locator('[data-service-summary]:not([data-service-mode="loading"])').waitFor();
+    assert.match(
+      await serviceReply.innerText(),
+      /Not configured|not valid|unreachable|Scheduler|scheduler/,
+    );
+    assert.match(await serviceReply.innerText(), /never sent without approval|no external availability|not zero|not as zero/i);
+    await page.locator('#home-objective').fill('Which assets are unchecked?');
+    await page.locator('#home-objective').press('Enter');
+    const coverageReply = page.locator('[data-local-reply="coverage"]');
+    await coverageReply.waitFor();
+    assert.match(
+      await coverageReply.innerText(),
+      /Every selected asset has at least one cited claim|Coverage only/,
+    );
+    checks.push(
+      'Alert centre starts without a baseline, saves one explicitly, tracks lifecycle/filters/history/export and answers service and coverage locally',
+    );
+  }
+  await resumeSaved(page);
+  await page.getByRole('tab', { name: /^Findings/ }).click();
+  await page.locator('[data-finding-id="F-R4-B001"]').waitFor({ timeout: 12000 });
 
   await page.locator('[data-issuer-questions] summary').click();
   assert.match(await page.locator('[data-issuer-questions] textarea').inputValue(), /51%.*49%.*2025-03-31/);

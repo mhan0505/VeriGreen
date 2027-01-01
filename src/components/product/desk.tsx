@@ -2842,13 +2842,14 @@ export function ProductDesk() {
     } catch { return null; }
   }
   const monitorOverview = storageReady && (hasPortfolio || hasMonitorRecords || recentLookup) ? <MonitoringOverview
-    {...{locale,workspace,bondId,latest,attempt,schedule,hasMonitorRecords,disabled}} claims={scopedClaims} pending={datedPending}
+    {...{locale,workspace,bondId,latest,attempt,schedule,hasMonitorRecords,disabled}} storagePrefix={tenant.storagePrefix} claims={scopedClaims} pending={datedPending}
     summary={summary} openFinding={openFinding} cutoff={reviewDay} lookup={recentLookup} consent={graphConsent===true}
     running={runningCycle} objectiveReady={customGoal===null || objectiveReady} open={openSection} scheduleOpen={openSchedule} review={()=>{setQuery('');openQueue(datedPending[0]);}} reopen={openLookup}/> : null;
   const question = <ReviewQuestion key={JSON.stringify([tenant.tenantKey,bondId,reviewDay,workspace.reviews.length,workspace.claims.length,query,claimFilter])}
     {...{locale,workspace,disabled,bondId,recentLookup}} claims={reviewClaims} cutoff={reviewDay} memory={questionMemory} remember={setQuestionMemory}
     draft={localDraft} setDraft={setLocalDraft}
     pending={datedPending.length} summary={summary} openFinding={openFinding} savedKpis={savedKpis}
+    storagePrefix={tenant.storagePrefix} system={()=>openSection('system')}
     setup={setupMonitoring} lookup={openLookup} monitor={()=>openSection('monitor')} schedules={openSchedule} review={claim=>openQueue(claim??datedPending[0])}
     open={(claim,source)=>{openDocument(claim.documentId,source.page,source.quote);navigateHome(false);}}
     sample={importDevPack} documents={()=>openSection('documents')}/>;

@@ -10,6 +10,7 @@ import { AttemptStatus, type Attempt } from "./comparison-views";
 import type { View } from "./desk-location";
 import { findingTopic } from "./finding-topic";
 import { translate, type Locale } from "./messages";
+import { MonitoringCenter } from "./monitoring-center";
 
 type Props = {
   locale: Locale;
@@ -28,6 +29,7 @@ type Props = {
   objectiveReady: boolean;
   lookup?: HkexResults;
   hasMonitorRecords: boolean;
+  storagePrefix: string;
   disabled: boolean;
   open: (view: View) => void;
   scheduleOpen: () => void;
@@ -52,6 +54,7 @@ export function MonitoringOverview({
   objectiveReady,
   lookup,
   hasMonitorRecords,
+  storagePrefix,
   disabled,
   open,
   scheduleOpen,
@@ -203,6 +206,10 @@ export function MonitoringOverview({
             </button>
           )}
         </div>
+        <MonitoringCenter
+          {...{ locale, workspace, bondId, cutoff, claims, pending, summary, storagePrefix, disabled, openFinding, open }}
+          review={() => review()}
+        />
         <div className="flex flex-wrap gap-x-5 text-sm">
           {(["documents", "claims", "history", "report", "audit"] as const).map((dest, i) => (
             <button

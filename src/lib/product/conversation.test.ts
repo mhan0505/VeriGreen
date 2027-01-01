@@ -31,6 +31,29 @@ test("status questions use saved checks and preserve limits on verdicts and auto
   assert.equal(routeQuestion("Any overdue KPIs in breach?").kind, "limit");
 });
 
+test("service and coverage questions route to their own local replies", () => {
+  for (const q of [
+    "Is the background monitoring service running?",
+    "Service status",
+    "Any source failures?",
+    "Dịch vụ giám sát nền có chạy không?",
+    "Lỗi dịch vụ?",
+    "背景服務狀態",
+  ])
+    assert.equal(routeQuestion(q, question).kind, "service", q);
+  for (const q of [
+    "Which assets are unchecked?",
+    "Assets not yet checked",
+    "Chưa kiểm tra tài sản nào?",
+    "哪些資產未檢查？",
+  ])
+    assert.equal(routeQuestion(q).kind, "coverage", q);
+  assert.equal(routeQuestion("background monitoring").kind, "schedule");
+  assert.equal(routeQuestion("背景監察").kind, "schedule");
+  assert.notEqual(routeQuestion("service status", question, true).kind, "service");
+  assert.notEqual(routeQuestion("service status", question, true).kind, "coverage");
+});
+
 test("effective YES alerts precede review items and stale or incompatible comparisons give no counts", () => {
   const run:Comparison = {at:"2027-01-01T00:00:00Z",date:"2025-12-31",source:"file",documents:5,claims:16,stale:false,
     result:JSON.parse(readFileSync(new URL("../../../public/pilot/analysis_result_dev.json",import.meta.url),"utf8"))};
