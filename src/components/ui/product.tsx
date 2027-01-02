@@ -1,5 +1,9 @@
 import {
   forwardRef,
+  useEffect,
+  useId,
+  useRef,
+  useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type InputHTMLAttributes,
@@ -8,7 +12,7 @@ import {
 } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { cva } from "class-variance-authority";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 
 const buttonVariants = cva(
@@ -73,6 +77,93 @@ export function Badge({
       className={`inline-flex px-2 py-1 text-xs font-medium ${toneClass}`}
     >
       {children}
+    </span>
+  );
+}
+
+/**
+ * Secondary explanation that stays out of the way until someone hovers or
+ * focuses the info icon. The tooltip stays in the DOM (opacity only) so
+ * screen readers and text checks keep the full wording; Escape/blur closes it.
+ */
+export function InfoTip({
+  label,
+  children,
+  align = "start",
+  className,
+  ...props
+}: {
+  label: string;
+  children: ReactNode;
+  align?: "start" | "end";
+  className?: string;
+} & Omit<HTMLAttributes<HTMLSpanElement>, "children" | "className">) {
+  const id = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+  }>({ left: 0, width: 256 });
+  function position() {
+    const trigger = triggerRef.current;
+    if (!trigger || typeof window === "undefined") return;
+    const rect = trigger.getBoundingClientRect();
+    const width = Math.min(256, window.innerWidth - 16);
+    const desired = align === "end" ? rect.right - width : rect.left;
+    const left = Math.max(8, Math.min(desired, window.innerWidth - width - 8));
+    // Open below the trigger when there is not enough room above it.
+    if (rect.top < 132) setPlace({ left, width, top: rect.bottom + 8 });
+    else setPlace({ left, width, bottom: window.innerHeight - rect.top + 8 });
+  }
+  function show() {
+    position();
+    setOpen(true);
+  }
+  useEffect(() => {
+    if (!open) return;
+    const update = () => position();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open]);
+  return (
+    <span
+      {...props}
+      className={twMerge("inline-flex shrink-0 align-middle", className)}
+      onMouseEnter={show}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        aria-expanded={open}
+        onFocus={show}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}
+        onClick={(event) => { event.preventDefault(); event.stopPropagation(); }}
+        className="inline-flex size-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <Info aria-hidden size={13} />
+      </button>
+      <span
+        id={id}
+        role="tooltip"
+        style={place}
+        className={twMerge(
+          "pointer-events-none fixed z-50 rounded-lg border border-line bg-surface p-3 text-left text-xs font-normal leading-relaxed text-fg shadow-lg transition-opacity",
+          open ? "opacity-100" : "opacity-0",
+        )}
+      >
+        {children}
+      </span>
     </span>
   );
 }

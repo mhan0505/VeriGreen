@@ -182,7 +182,9 @@ Search workspace|Tìm trong không gian làm việc|搜尋工作區
 Search documents or claims|Tìm tài liệu hoặc thông tin công bố|搜尋文件或陳述
 Search|Tìm kiếm|搜尋
 Replay as-of date (optional)|Ngày chốt dữ liệu lịch sử (không bắt buộc)|歷史資料截止日期（選填）
+Replay date help|Trợ giúp ngày chốt dữ liệu|重播日期說明
 Unknown publication dates are excluded from historical replay.|Dữ liệu lịch sử không gồm tài liệu chưa rõ ngày công bố.|未有公布日期的文件不納入歷史重播。
+Saved analysis history help|Trợ giúp lịch sử phân tích đã lưu|已儲存分析歷史說明
 Run analysis|Chạy phân tích|執行分析
 No analysis results yet. Findings appear only when the graph returns results.|Chưa có kết quả phân tích. Phát hiện chỉ hiển thị khi đồ thị trả kết quả.|尚無分析結果。只有圖譜傳回結果後才會顯示發現。
 No findings in this analysis result.|Lần phân tích này không có phát hiện nào.|此分析結果沒有發現。
@@ -350,6 +352,7 @@ No alert|Không cảnh báo|不發出警報
 Needs human review|Cần người rà soát|待人工覆核
 Machine signal|Tín hiệu tự động|自動訊號
 Machine proposal|Đề xuất của máy|機器建議
+the rule engine's status; not a human decision|trạng thái do bộ luật đưa ra, chưa phải quyết định của người rà soát|規則引擎的狀態，並非人工決定
 Machine proposal - the rule engine's status; not a human decision|Đề xuất của máy - trạng thái do bộ luật đưa ra, chưa phải quyết định của người rà soát|機器建議 - 由規則引擎產生的狀態，並非人工決定
 Machine proposals are ordered for triage: contradictions first, then items that need human review, then supported or no-alert findings. A human decision never changes this order.|Các đề xuất của máy được xếp theo thứ tự ưu tiên rà soát: mâu thuẫn trước, sau đó đến các mục cần người rà soát, rồi đến phát hiện được hỗ trợ hoặc không cảnh báo. Quyết định của người rà soát không làm thay đổi thứ tự này.|機器建議按覆核優先次序排列：先顯示矛盾，再顯示需要人工覆核的項目，然後是獲支持或無警報的發現。人工決定不會改變此順序。
 Human decision|Quyết định của người rà soát|覆核人員決定
@@ -648,6 +651,7 @@ Quote SHA-256|SHA-256 của trích dẫn|引文的 SHA-256
 Timeline|Dòng thời gian|時間線
 Claims in this finding|Thông tin công bố liên quan đến phát hiện này|此發現中的陳述
 Findings source:|Nguồn phát hiện:|發現來源：
+Finding source details|Chi tiết nguồn phát hiện|發現來源詳情
 live graph service|dịch vụ đồ thị trực tiếp|即時圖譜服務
 model not recorded|chưa ghi nhận mô hình|未記錄模型
 Explain selection|Giải thích đoạn đã chọn|解釋已選取段落

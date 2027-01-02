@@ -1,4 +1,4 @@
-import { Button, Badge } from '../ui/product';
+import { Button, Badge, InfoTip } from '../ui/product';
 import type { Workspace } from '@/lib/product/contracts';
 import type { AnalysisRecord } from '@/lib/product/storage';
 import { comparisonScope, comparisonTime, exampleDates, previousComparison, savedDate, signalChanges, type Comparison } from '@/lib/product/comparisons';
@@ -129,8 +129,12 @@ export function SavedResults({ records, locale, selected, disabled, locked, load
   const t = (key: string) => translate(locale, key);
   if (!records.length) return null;
   return <details className="mb-2 text-sm">
-    <summary className="min-h-11 cursor-pointer py-3 text-muted">{t('Saved analysis history')} · {records.length}</summary>
-    <p className="my-2 text-muted">{t('Only matching source data can be loaded. The five most recent saved runs are shown.')}</p>
+    <summary className="flex min-h-11 cursor-pointer items-center gap-1 py-3 text-muted">
+      {t('Saved analysis history')} · {records.length}
+      <InfoTip label={t('Saved analysis history help')} className="-my-2">
+        {t('Only matching source data can be loaded. The five most recent saved runs are shown.')}
+      </InfoTip>
+    </summary>
     <ul className="divide-y divide-line">{records.map(record => <li key={record.resultId} className="flex flex-wrap items-center gap-2 py-2">
       <p className="mr-auto basis-80 grow tabular-nums"><strong>{cutoffLabel(savedDate(record), t)}</strong> · {t(record.source === 'http' ? 'live graph service' : 'approved replay file')} {record.result.engine?.version} · {record.result.findings.length} {t(record.result.findings.length === 1 ? 'finding' : 'findings')}
         <span className="block text-muted">{t('Run time')}: {comparisonTime(record.at)} {selected === record.resultId && ` · ${t('Selected result')}`}</span></p>

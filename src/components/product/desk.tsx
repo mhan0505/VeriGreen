@@ -92,6 +92,7 @@ import {
   Badge,
   Button,
   Field,
+  InfoTip,
   Input,
   Modal,
   Panel,
@@ -406,8 +407,10 @@ function EngineStatusPanel({
   return (
     <details className="text-sm" data-engine-status>
       <summary className="cursor-pointer py-3 text-muted">
-        {t("Engine status")} · {t("Evidence integrity")}: <span className="text-fg">{integrity}</span>
-        {engine && <> · {engine.name} {engine.version}</>}
+        {t("Engine status")} · {t("Evidence integrity")}:{" "}
+        <span className="text-fg">
+          {total === 0 ? t("no evidence yet") : `${t(verified === total ? "passed" : "incomplete")} · ${verified}/${total}`}
+        </span>
       </summary>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-sm font-medium">{t("Engine status")}</h3>
@@ -552,34 +555,21 @@ function FindingDetails({
               </div>
             </dl>
           ) : (
-            <div className="mt-3 text-sm">
-              <p className="text-xs text-muted">{t("Claims in this finding")}</p>
-              <ul className="mt-1 flex flex-col gap-1">
+            <div className="mt-3 flex flex-col gap-2 text-sm">
+              <ul className="flex flex-col gap-1.5">
                 {ordered.map((claim) => (
-                  <li key={claim.id} className="break-words">
-                    {period(claim)} · {formatValue(claim)} ·{" "}
-                    {localizedMetric(locale, claim.metricName || shortId(claim.id))}
+                  <li key={claim.id} className="flex flex-wrap items-baseline gap-x-2 break-words">
+                    <span className="tabular-nums text-muted">{period(claim)}</span>
+                    <span className="font-medium">{formatValue(claim)}</span>
+                    <span className="text-muted">{localizedMetric(locale, claim.metricName || shortId(claim.id))}</span>
                   </li>
                 ))}
               </ul>
-              <p className="mt-2">
-                <span className="text-xs text-muted">{t("Conclusion")}: </span>
+              <p>
+                <span className="text-muted">{t("Conclusion")}: </span>
                 {conclusion}
               </p>
             </div>
-          )}
-          {ordered.length > 0 && (
-            <ol className="mt-4 flex flex-wrap items-center gap-2 text-xs" aria-label={t("Timeline")}>
-              {ordered.map((claim, index) => (
-                <li key={claim.id} className="flex items-center gap-2">
-                  {index > 0 && <span aria-hidden className="h-px w-6 bg-line" />}
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg px-2.5 py-1">
-                    <span aria-hidden className="size-2 rounded-full bg-accent" />
-                    {period(claim)} · {shortId(claim.id)}
-                  </span>
-                </li>
-              ))}
-            </ol>
           )}
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             {lastClaim && lastEvidence && (
@@ -588,8 +578,8 @@ function FindingDetails({
                 {t("Open cited page")}
               </Button>
             )}
-            <p className="text-muted">
-              {`${t("Status")}: `}
+            <p>
+              <span className="text-muted">{`${t("Status")}: `}</span>
               {latest
                 ? `${evidenceText[locale][latest.decision]} · ${localDate(locale, latest.reviewedAt.slice(0, 10))} · ${latest.reason}`
                 : t("Pending human review")}
@@ -2782,7 +2772,9 @@ export function ProductDesk() {
       </Field>
       <Button variant="primary" disabled={disabled || unsavedAnalysis || !comparisonScope(workspace, asOfDate).included.size}
         data-tour="run-analysis" onClick={() => void runAnalysis()}><Search size={15} />{t('Run analysis')}</Button>
-      <p className="max-w-xs self-center text-xs leading-relaxed text-muted sm:self-end sm:pb-1">{t('Unknown publication dates are excluded from historical replay.')}</p>
+      <InfoTip label={t('Replay date help')} className="-my-1 self-center sm:self-end sm:mb-1.5">
+        {t('Unknown publication dates are excluded from historical replay.')}
+      </InfoTip>
     </div>
     <AttemptStatus attempt={attempt} locale={locale} />
     {analysis && !dateChanged && view === 'findings' && <p className="text-sm text-muted tabular-nums" data-selected-comparison>
@@ -3675,11 +3667,15 @@ export function ProductDesk() {
                             {previousRun && !analysisStale && repeatedSignal(finding, previousRun.result.findings) && (
                               <Badge data-repeat-signal>{locale === "vi" ? "Không đổi so với lần trước" : locale === "zh" ? "與上次相同" : "Unchanged since prior run"}</Badge>
                             )}
-                            <span className="text-xs text-muted"
-                              title={t("Machine proposal - the rule engine's status; not a human decision")}
-                            >
-                              {t("Machine proposal")}
-                            </span>
+                            <InfoTip label={t("Finding source details")} align="end" className="-my-1">
+                              <span>
+                                {t("Findings source:")} {analysis.source === "http" ? t("live graph service") : t("approved replay file")} · {shortId(finding.id)}
+                              </span>
+                            </InfoTip>
+                            <InfoTip label={t("Machine proposal")} align="end" className="-my-1">
+                              <strong className="block font-semibold">{t("Machine proposal")}</strong>
+                              <span className="mt-0.5 block">{t("the rule engine's status; not a human decision")}</span>
+                            </InfoTip>
                             <Badge
                               tone={
                                 machineStatus === "UNVERIFIED"
@@ -3716,7 +3712,6 @@ export function ProductDesk() {
                             )}
                           </div>
                           {review && <p className="mt-2 break-words text-sm">{t("Human decision")}: {review.reason} · {comparisonTime(review.reviewedAt)}</p>}
-                          <p className="mt-1 text-xs text-muted">{t("Findings source:")} {" "}{analysis.source === "http" ? t("live graph service") : t("approved replay file")} · {shortId(finding.id)}</p>
                           {related ? <button className="mt-4 min-h-11 text-left text-sm text-accent underline" onClick={() => document.getElementById(`finding-${related.id}`)?.focus()}>{comparisonReference(related.id, locale)}</button>
                             : <p className="mt-4 max-w-prose leading-relaxed">{findingScope(translateFinding(locale, finding.reason), relatedClaims, locale)}</p>}
                           <details open={!related || !!review} className="group" key={`${finding.id}:${!!related}`}>
@@ -3768,12 +3763,12 @@ export function ProductDesk() {
                           </div>
                           {relatedClaims.length > 0 && (
                             <form
+                              aria-label={t("Record human review")}
                               className="mt-5 flex flex-col gap-4 border-t border-line pt-4"
                               onSubmit={(event) => reviewClaim(event)}
                             >
                               <input type="hidden" name="findingId" value={finding.id} />
                               <input type="hidden" name="findingReason" value={finding.reason} />
-                              <p className="text-xs text-muted">{t("Record a human decision for a claim in this finding.")}</p>
                               <Field label={t("Claim to review")}>
                                 <select name="claimId" className={inputClass} defaultValue={relatedClaims[0].id}
                                   onChange={({currentTarget}) => {
